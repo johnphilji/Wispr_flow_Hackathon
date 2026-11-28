@@ -1,7 +1,5 @@
 /**
- * ChatThread – interactive follow-up dialogue UI.
- * Displays assistant & user bubbles, quick-reply chips matching the current question,
- * a mic button (reusing speech.ts) and a text input for answers.
+ * ChatThread – warm notebook follow-up dialogue UI, localized.
  */
 
 "use client";
@@ -9,11 +7,13 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import type { ChatMessage, QuickReplyChip } from "@/lib/dialogue";
 import type { AppLang } from "@/lib/lang";
+import { getTranslations } from "@/lib/i18n";
 import {
   createRecognizer,
   isSpeechSupported,
   type RecognizerController,
 } from "@/lib/speech";
+import { Button, Card, Chip, Icon } from "@/components/ui";
 
 interface ChatThreadProps {
   messages: ChatMessage[];
@@ -30,6 +30,7 @@ export function ChatThread({
   onSendAnswer,
   onProceedToConfirm,
 }: ChatThreadProps) {
+  const t = getTranslations(lang);
   const [inputValue, setInputValue] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
@@ -115,74 +116,79 @@ export function ChatThread({
     !done && lastMessage?.sender === "assistant" ? lastMessage.chips : undefined;
 
   return (
-    <div className="rounded-2xl border border-brand-border bg-white overflow-hidden flex flex-col">
-      {/* Chat bubbles */}
+    <Card raised className="p-0 overflow-hidden flex flex-col">
       <div
-        className="p-4 space-y-3 max-h-[380px] overflow-y-auto"
+        className="p-4 space-y-4 max-h-[380px] overflow-y-auto"
         aria-live="polite"
       >
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            className={[
-              "flex",
-              m.sender === "user" ? "justify-end" : "justify-start",
-            ].join(" ")}
-          >
+        {messages.map((m) => {
+          const isUser = m.sender === "user";
+          return (
             <div
+              key={m.id}
               className={[
-                "max-w-[85%] rounded-2xl px-4 py-3 text-[18px] leading-snug break-words",
-                m.sender === "user"
-                  ? "bg-brand-teal text-white rounded-br-sm"
-                  : "bg-brand-bg border border-brand-border text-brand-text rounded-bl-sm",
+                "flex items-end gap-2",
+                isUser ? "justify-end" : "justify-start",
               ].join(" ")}
             >
-              {m.text}
+              {!isUser && (
+                <div
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-full bg-primary-tint text-primary-ink font-bold text-caption flex items-center justify-center shrink-0"
+                >
+                  A
+                </div>
+              )}
+
+              <div
+                className={[
+                  "max-w-[82%] rounded-card px-4 py-3 text-body leading-snug break-words",
+                  isUser
+                    ? "bg-primary-tint text-ink rounded-br-[6px]"
+                    : "bg-bg-deep text-ink rounded-bl-[6px]",
+                ].join(" ")}
+              >
+                {m.text}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         <div ref={bottomRef} />
       </div>
 
-      {/* Quick-reply chips */}
       {activeChips && activeChips.length > 0 && (
         <div className="px-4 pb-3 flex flex-wrap gap-2">
           {activeChips.map((chip) => (
-            <button
+            <Chip
               key={chip.label}
-              type="button"
               aria-label={`Quick reply: ${chip.label}`}
               onClick={() => handleChipClick(chip)}
-              className="rounded-full border border-teal-700 bg-teal-50 px-4 py-2.5 min-h-[56px] text-[16px] font-semibold text-teal-900 hover:bg-teal-100 active:scale-95 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-teal-700"
             >
               {chip.label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
 
-      {/* Error message */}
       {micError && (
-        <p role="alert" className="px-4 pb-2 text-[16px] text-brand-error font-medium">
+        <p role="alert" className="px-4 pb-2 text-caption text-danger font-semibold">
           {micError}
         </p>
       )}
 
-      {/* Answer input or Proceed button */}
       {done ? (
-        <div className="border-t border-brand-border p-4 bg-teal-50">
-          <button
-            type="button"
-            onClick={onProceedToConfirm}
-            className="w-full rounded-2xl bg-brand-teal text-white font-bold text-[18px] px-6 py-4 min-h-[56px] hover:bg-teal-800 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-teal-700"
-          >
-            Aage badhein / Confirm Record →
-          </button>
+        <div className="border-t border-line p-4 bg-primary-tint/40">
+          <Button size="lg" fullWidth onClick={onProceedToConfirm}>
+            {t.visit.proceedToConfirm}
+          </Button>
         </div>
       ) : (
         <form
           onSubmit={handleSubmitText}
-          className="border-t border-brand-border p-3 bg-gray-50 flex items-center gap-2"
+          className="border-t border-line p-3 bg-surface flex items-center gap-2"
+          style={{
+            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+          }}
         >
           {speechAvailable && (
             <button
@@ -191,13 +197,13 @@ export function ChatThread({
               aria-label={isListening ? "Stop mic" : "Speak answer"}
               aria-pressed={isListening}
               className={[
-                "rounded-xl min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0 transition-colors",
+                "rounded-full min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0 press-feedback",
                 isListening
-                  ? "bg-brand-error text-white"
-                  : "bg-teal-50 border border-teal-300 text-teal-800 hover:bg-teal-100",
+                  ? "bg-rec text-white"
+                  : "bg-primary-tint text-primary-ink border border-primary/30",
               ].join(" ")}
             >
-              {isListening ? "■" : "🎤"}
+              <Icon name={isListening ? "stop" : "mic"} size={22} />
             </button>
           )}
 
@@ -205,22 +211,21 @@ export function ChatThread({
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Jawab likhein ya bolein…"
+            placeholder={t.visit.chatPlaceholder}
             aria-label="Answer input"
-            className="flex-1 min-w-0 rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] text-brand-text placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-700"
+            className="flex-1 min-w-0 rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-primary"
           />
 
           <button
             type="submit"
             disabled={!inputValue.trim()}
             aria-label="Send answer"
-            className="rounded-xl bg-brand-teal text-white font-bold px-5 min-w-[56px] min-h-[56px] text-[18px] hover:bg-teal-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+            className="rounded-input bg-primary text-white font-bold min-w-[56px] min-h-[56px] flex items-center justify-center hover:bg-primary-press disabled:bg-bg-deep disabled:text-ink-faint press-feedback shrink-0"
           >
-            Send
+            <Icon name="send" size={20} />
           </button>
         </form>
       )}
-    </div>
+    </Card>
   );
 }
-

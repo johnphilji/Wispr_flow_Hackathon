@@ -1,169 +1,286 @@
 /**
- * Home page – ASHA Voice Register
- *
- * One obvious action: start a household visit.
- * Language selector persisted to localStorage under "asha.lang".
- * DisclaimerBanner on every page via layout.
+ * Home (/) – Warm notebook home screen, fully localized to the selected language.
  */
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LANG_OPTIONS, getLangOption, type AppLang } from "@/lib/lang";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import { listRecords } from "@/lib/storage";
+import { listHouseholds } from "@/lib/households";
 import {
-  LANG_OPTIONS,
-  getLang,
-  setLang,
-  type AppLang,
-} from "@/lib/lang";
+  BottomSheet,
+  Button,
+  Card,
+  Chip,
+  Icon,
+  Orb,
+} from "@/components/ui";
 
 export default function HomePage() {
-  const [lang, setLangState] = useState<AppLang>("hi");
-  const [mounted, setMounted] = useState(false);
+  const router = useRouter();
+  const [lang, setAppLang] = useAppLang();
+  const [recordCount, setRecordCount] = useState<number>(0);
+  const [householdCount, setHouseholdCount] = useState<number>(0);
+  const [langSheetOpen, setLangSheetOpen] = useState(false);
+  const [privacySheetOpen, setPrivacySheetOpen] = useState(false);
 
-  // Read persisted preference after hydration (avoids SSR mismatch)
   useEffect(() => {
-    setLangState(getLang());
-    setMounted(true);
+    setRecordCount(listRecords().length);
+    setHouseholdCount(listHouseholds().length);
   }, []);
 
-  function handleLangChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const value = e.target.value as AppLang;
-    setLangState(value);
-    setLang(value);
+  function handleSelectLang(next: AppLang) {
+    setAppLang(next);
+    setLangSheetOpen(false);
   }
 
+  const currentLang = getLangOption(lang);
+  const t = getTranslations(lang);
+
   return (
-    <main className="flex flex-col items-center min-h-[calc(100dvh-theme(spacing.14))] px-4 pt-10 pb-16 max-w-lg mx-auto w-full">
-
-      {/* ── App identity ─────────────────────────────────────────────── */}
-      <div className="text-center mb-10 space-y-2">
-        {/* Teal circle avatar */}
-        <div
-          aria-hidden="true"
-          className="mx-auto w-16 h-16 rounded-full bg-teal-700 flex items-center justify-center mb-4"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="white"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            width={32}
-            height={32}
-            aria-hidden="true"
-          >
-            <path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 1 1-8 0V5a4 4 0 0 1 4-4z" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" />
-          </svg>
-        </div>
-
-        <h1 className="text-[26px] font-bold text-gray-900 leading-tight">
-          ASHA Voice Register
-        </h1>
-        <p className="text-[18px] text-gray-500 leading-snug">
-          Ghar ka daura darj karein
-          <br />
-          <span className="text-[16px]">Record your household visit</span>
-        </p>
-      </div>
-
-      {/* ── Primary CTA ───────────────────────────────────────────────── */}
-      <Link
-        href="/visit"
-        className={[
-          "w-full rounded-2xl bg-teal-700 text-white text-center font-bold leading-snug",
-          "px-6 py-5 text-[20px]",
-          "min-h-[72px] flex flex-col items-center justify-center gap-0.5",
-          "hover:bg-teal-800 active:scale-[0.98] transition-colors",
-          "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-700",
-          "shadow-sm",
-        ].join(" ")}
-        aria-label="Start household visit"
-      >
-        <span>Ghar ka daura shuru karein</span>
-        <span className="text-[16px] font-normal opacity-85">
-          Start household visit
-        </span>
-      </Link>
-
-      {/* ── Language selector ─────────────────────────────────────────── */}
-      <div className="mt-8 w-full space-y-2">
-        <label
-          htmlFor="lang-select"
-          className="block text-[18px] font-semibold text-gray-700"
-        >
-          Bhaasha / Language
-        </label>
-
-        <div className="relative">
-          <select
-            id="lang-select"
-            value={mounted ? lang : "hi"}
-            onChange={handleLangChange}
-            className={[
-              "w-full appearance-none rounded-xl border border-gray-300 bg-white",
-              "px-4 pr-10 text-[18px] text-gray-900 font-medium",
-              "min-h-[56px] cursor-pointer",
-              "focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700",
-            ].join(" ")}
-            aria-describedby="lang-note"
-          >
-            {LANG_OPTIONS.map((opt) => (
-              <option key={opt.code} value={opt.code}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          {/* Custom dropdown chevron */}
+    <main className="min-h-[calc(100dvh-44px)] bg-bg text-ink px-5 py-5 max-w-[480px] mx-auto flex flex-col gap-6 screen-enter">
+      {/* ── Top row: Logo mark, app name, language chip ───────────────────── */}
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-3 flex items-center"
+            className="w-10 h-10 rounded-[12px] bg-primary flex items-center justify-center shrink-0 shadow-soft"
           >
             <svg
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              width={18}
-              height={18}
-              className="text-gray-400"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
             >
+              <rect x="9" y="4" width="6" height="10" rx="3" fill="#FFFDF9" />
               <path
-                fillRule="evenodd"
-                d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z"
-                clipRule="evenodd"
+                d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3M9.5 20h5"
+                stroke="#FFFDF9"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+              <path
+                d="M17.5 4.5c2 0 3.5 1.5 3.5 3.5-2 0-3.5-1.5-3.5-3.5Z"
+                fill="#E3F0EC"
               />
             </svg>
           </div>
+          <span className="text-h2 font-bold text-ink truncate">
+            ASHA Saathi
+          </span>
         </div>
 
-        <p id="lang-note" className="text-[15px] text-gray-500 leading-snug">
-          Recognition quality varies by language and accent.
-          <br />
-          Pehchaan ki gunvatta bhaasha aur uchhaaran par nirbhar hai.
-        </p>
-      </div>
-
-      {/* ── Secondary link ────────────────────────────────────────────── */}
-      <div className="mt-auto pt-10 w-full text-center">
-        <Link
-          href="/registers"
-          className={[
-            "inline-flex flex-col items-center justify-center",
-            "w-full rounded-xl border border-gray-300 bg-white",
-            "px-6 py-4 min-h-[56px]",
-            "text-[18px] font-medium text-gray-700",
-            "hover:border-teal-700 hover:text-teal-800 hover:bg-teal-50",
-            "transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700",
-          ].join(" ")}
+        <Chip
+          onClick={() => setLangSheetOpen(true)}
+          aria-label={`Change language: ${currentLang.label}`}
+          className="shrink-0"
         >
-          <span>Purane record dekhein</span>
-          <span className="text-[15px] font-normal text-gray-500">
-            Saved registers
+          <Icon name="globe" size={16} />
+          <span className="uppercase">{lang}</span>
+          <Icon name="chevron-down" size={16} />
+        </Chip>
+      </header>
+
+      {/* ── Hero ──────────────────────────────────────────────────────────── */}
+      <section className="space-y-1.5 pt-2 text-center">
+        <h1 className="text-display text-ink">{t.home.greeting}</h1>
+        <p className="text-body font-semibold text-ink">{t.home.heroLine}</p>
+      </section>
+
+      {/* ── Dominant 168px Orb CTA ────────────────────────────────────────── */}
+      <section className="flex flex-col items-center gap-4 py-2">
+        <div className="relative flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="absolute w-[232px] h-[232px] rounded-full border border-line bg-primary-tint/20"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute w-[200px] h-[200px] rounded-full border border-primary/20 bg-primary-tint/35"
+          />
+          <Orb
+            size={168}
+            state="idle"
+            onClick={() => router.push("/visit")}
+            ariaLabel={t.home.startVisit}
+          />
+        </div>
+
+        <Link
+          href="/visit"
+          className="text-center rounded-card px-4 py-2 min-h-[48px] inline-flex items-center hover:bg-bg-deep transition-colors"
+        >
+          <span className="text-h2 font-bold text-primary-ink">
+            {t.home.startVisit}
           </span>
         </Link>
+      </section>
+
+      {/* ── Households & Saved registers cards ───────────────────────────── */}
+      <div className="space-y-3">
+        <Link href="/households" className="block group">
+          <Card
+            raised
+            className="flex items-center justify-between gap-3 min-h-[72px] group-hover:border-primary transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-primary-tint text-primary-ink flex items-center justify-center shrink-0">
+                <Icon name="home" size={20} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-body font-bold text-ink truncate">
+                  {lang === "en"
+                    ? "Households & Timelines"
+                    : lang === "mr"
+                    ? "कुटुंबे आणि इतिहास"
+                    : "Parivar aur Visit History"}
+                </p>
+                <p className="text-secondary text-ink-soft truncate">
+                  {householdCount}{" "}
+                  {householdCount === 1 ? "household" : "households"}
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center justify-center rounded-full bg-bg-deep text-ink font-bold px-3 py-1 text-caption shrink-0">
+              {householdCount} →
+            </span>
+          </Card>
+        </Link>
+
+        <Link href="/registers" className="block group">
+          <Card
+            raised
+            className="flex items-center justify-between gap-3 min-h-[72px] group-hover:border-primary transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-primary-tint text-primary-ink flex items-center justify-center shrink-0">
+                <Icon name="file" size={20} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-body font-bold text-ink truncate">
+                  {t.home.savedRegisters}
+                </p>
+                <p className="text-secondary text-ink-soft truncate">
+                  {recordCount}{" "}
+                  {recordCount === 1
+                    ? t.home.recordSingular
+                    : t.home.recordPlural}
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center justify-center rounded-full bg-bg-deep text-ink font-bold px-3 py-1 text-caption shrink-0">
+              {recordCount} →
+            </span>
+          </Card>
+        </Link>
       </div>
+
+      {/* ── 3-step How it works ───────────────────────────────────────────── */}
+      <Card className="space-y-3">
+        <p className="text-caption font-bold text-ink-soft uppercase tracking-wide">
+          {t.home.howItWorks}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:text-center">
+          <div className="rounded-input bg-bg p-3 flex sm:flex-col items-center gap-3 sm:gap-1">
+            <div className="w-9 h-9 rounded-full bg-primary-tint text-primary-ink flex items-center justify-center shrink-0">
+              <Icon name="mic" size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-secondary font-bold text-ink">
+                {t.home.step1Title}
+              </p>
+              <p className="text-caption text-ink-soft leading-snug">
+                {t.home.step1Desc}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-input bg-bg p-3 flex sm:flex-col items-center gap-3 sm:gap-1">
+            <div className="w-9 h-9 rounded-full bg-primary-tint text-primary-ink flex items-center justify-center shrink-0">
+              <Icon name="help" size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-secondary font-bold text-ink">
+                {t.home.step2Title}
+              </p>
+              <p className="text-caption text-ink-soft leading-snug">
+                {t.home.step2Desc}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-input bg-bg p-3 flex sm:flex-col items-center gap-3 sm:gap-1">
+            <div className="w-9 h-9 rounded-full bg-primary-tint text-primary-ink flex items-center justify-center shrink-0">
+              <Icon name="check" size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-secondary font-bold text-ink">
+                {t.home.step3Title}
+              </p>
+              <p className="text-caption text-ink-soft leading-snug">
+                {t.home.step3Desc}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* ── Footer link: Privacy and limitations ──────────────────────────── */}
+      <footer className="mt-auto pt-2 pb-4 text-center">
+        <button
+          type="button"
+          onClick={() => setPrivacySheetOpen(true)}
+          className="inline-flex items-center justify-center min-h-[48px] px-4 text-secondary font-semibold text-primary-ink underline hover:text-primary-press"
+        >
+          {t.home.privacyLink}
+        </button>
+      </footer>
+
+      {/* ── Language BottomSheet ──────────────────────────────────────────── */}
+      <BottomSheet
+        open={langSheetOpen}
+        onClose={() => setLangSheetOpen(false)}
+        title={t.home.chooseLangTitle}
+      >
+        <div className="space-y-3">
+          {LANG_OPTIONS.map((opt) => (
+            <Button
+              key={opt.code}
+              variant={opt.code === lang ? "primary" : "secondary"}
+              fullWidth
+              onClick={() => handleSelectLang(opt.code)}
+              className="justify-between"
+            >
+              <span>{opt.label}</span>
+              {opt.code === lang && <Icon name="check" size={20} />}
+            </Button>
+          ))}
+          <p className="text-caption text-ink-soft pt-1">{t.home.langNote}</p>
+        </div>
+      </BottomSheet>
+
+      {/* ── Privacy & Limitations BottomSheet ─────────────────────────────── */}
+      <BottomSheet
+        open={privacySheetOpen}
+        onClose={() => setPrivacySheetOpen(false)}
+        title={t.home.privacyTitle}
+      >
+        <ul className="space-y-2.5 text-secondary text-ink list-disc list-inside">
+          {t.home.privacyPoints.map((pt) => (
+            <li key={pt}>{pt}</li>
+          ))}
+        </ul>
+        <div className="pt-4">
+          <Button fullWidth onClick={() => setPrivacySheetOpen(false)}>
+            {t.home.gotIt}
+          </Button>
+        </div>
+      </BottomSheet>
     </main>
   );
 }

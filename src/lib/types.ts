@@ -53,6 +53,43 @@ export interface VisitDraft {
   lang: AppLang;
   values: VisitValues;
   meta: Record<FieldKey, FieldMeta>;
+  household_id?: string;
+  correction_history?: CorrectionEntry[];
+}
+
+export type FollowUpStatus = "pending" | "completed" | "not_completed";
+
+export interface FollowUpAction {
+  id: string;
+  household_id: string;
+  visit_id?: string;
+  title: string;
+  due_date?: string;
+  due_date_raw?: string;
+  date_ambiguous?: boolean;
+  status: FollowUpStatus;
+  note?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CorrectionEntry {
+  field: FieldKey;
+  previous_value: string | number | boolean | undefined;
+  new_value: string | number | boolean | undefined;
+  source: "voice" | "manual" | "self_correction";
+  source_phrase?: string;
+  timestamp: string;
+}
+
+export interface HouseholdProfile {
+  id: string;
+  name: string;
+  normalized_name: string;
+  village?: string;
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 /** A single household visit record */
@@ -62,6 +99,8 @@ export interface VisitRecord {
   updated_at: string; // ISO-8601
   input_mode: InputMode;
   lang?: AppLang;
+  household_id?: string;
+  correction_history?: CorrectionEntry[];
 
   // --- Structured values + metadata ---
   values?: VisitValues;

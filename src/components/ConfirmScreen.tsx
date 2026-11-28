@@ -1,77 +1,65 @@
 /**
- * ConfirmScreen – Step 3 review & explicit confirmation screen.
- *
- * - Renders all fields as cards with value, status chip, source phrase, and a "Change" button
- *   that opens FieldEditor inline.
- * - Supports spoken or typed single-field corrections via applyCorrectionUtterance().
- * - Highlights assumed values (visit_date and proposed next_visit) and requires individual
- *   confirmation before enabling "Sahi hai, save karein".
- * - Shows visible list of missing and assumed fields.
- * - Optional read-back using speechSynthesis (hidden if no voice is available; text always shown).
+ * ConfirmScreen – Step 3 grouped review & confirmation screen, localized.
  */
 
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import type { FieldKey, Status, VisitDraft } from "@/lib/types";
-import { FIELD_ORDER } from "@/lib/extract";
+import type { CorrectionEntry, FieldKey, Status, VisitDraft, VisitRecord } from "@/lib/types";
 import { applyCorrectionUtterance, type QuickReplyChip } from "@/lib/dialogue";
 import { formatDisplayDate } from "@/lib/dates";
-import { createRecognizer, isSpeechSupported, type RecognizerController } from "@/lib/speech";
-import { FieldCard } from "./FieldCard";
+import { getTranslations } from "@/lib/i18n";
+import {
+  createRecognizer,
+  isSpeechSupported,
+  type RecognizerController,
+} from "@/lib/speech";
+import {
+  BottomSheet,
+  Button,
+  Card,
+  Chip,
+  Icon,
+  StatusPill,
+} from "./ui";
 import { FieldEditor } from "./FieldEditors";
 import { InputModeTag } from "./InputModeTag";
+import { VisitComparisonCard } from "./VisitComparisonCard";
 
 interface ConfirmScreenProps {
   draft: VisitDraft;
+  previousVisit?: VisitRecord | null;
   onUpdateDraft: (updated: VisitDraft) => void;
   onConfirmSave: (finalDraft: VisitDraft) => void;
   onBackToChat: () => void;
 }
 
-const ASSUMED_KEYS: FieldKey[] = ["visit_date", "next_visit"];
-
-const FIELD_DISPLAY_NAMES: Record<FieldKey, string> = {
-  woman_name: "Mahila ka Naam",
-  pregnancy_month: "Garbh ka Mahina",
-  weight_kg: "Wajan (kg)",
-  iron_given: "Iron ki Goli",
-  hemoglobin: "Hemoglobin (Hb)",
-  next_visit: "Agali Mulaakat",
-  blood_pressure: "Blood Pressure",
-  visit_date: "Mulaakat ki Taareekh",
-};
-
 function buildReadBackText(draft: VisitDraft): string {
   const v = draft.values;
   const parts: string[] = [];
-  if (v.woman_name) parts.push(`Naam ${v.woman_name}.`);
-  if (v.pregnancy_month !== undefined) parts.push(`Mahina ${v.pregnancy_month}.`);
-  if (v.weight_kg !== undefined) parts.push(`Wajan ${v.weight_kg} kilo.`);
+  if (v.woman_name) parts.push(`${v.woman_name}.`);
+  if (v.pregnancy_month !== undefined) parts.push(`Month ${v.pregnancy_month}.`);
+  if (v.weight_kg !== undefined) parts.push(`Weight ${v.weight_kg} kg.`);
   if (v.iron_given !== undefined) {
-    parts.push(`Iron ki goli ${v.iron_given ? "di hai" : "nahi di"}.`);
+    parts.push(`Iron ${v.iron_given ? "given" : "not given"}.`);
   }
-  if (v.hemoglobin === "not_recorded") {
-    parts.push("Hemoglobin check nahi hua.");
-  } else if (v.hemoglobin !== undefined) {
-    parts.push(`Hemoglobin ${v.hemoglobin}.`);
-  }
-  if (v.next_visit) {
-    parts.push(`Agli visit ${formatDisplayDate(v.next_visit)}.`);
-  }
-  if (v.visit_date) {
-    parts.push(`Visit date ${formatDisplayDate(v.visit_date)}.`);
-  }
+  if (v.hemoglobin === "not_recorded") parts.push("Hemoglobin not checked.");
+  else if (v.hemoglobin !== undefined) parts.push(`Hemoglobin ${v.hemoglobin}.`);
+  if (v.next_visit) parts.push(`Next visit ${formatDisplayDate(v.next_visit)}.`);
+  if (v.visit_date) parts.push(`Visit date ${formatDisplayDate(v.visit_date)}.`);
   return parts.join(" ");
 }
 
 export function ConfirmScreen({
   draft,
+  previousVisit = null,
   onUpdateDraft,
   onConfirmSave,
   onBackToChat,
 }: ConfirmScreenProps) {
+  const t = getTranslations(draft.lang);
   const [editingField, setEditingField] = useState<FieldKey | null>(null);
+  const [highlightedKeys, setHighlightedKeys] = useState<FieldKey[]>([]);
   const [correctionInput, setCorrectionInput] = useState("");
   const [correctionFeedback, setCorrectionFeedback] = useState<{
     text: string;
@@ -79,7 +67,6 @@ export function ConfirmScreen({
   } | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(false);
-
   const [hasSynthesisVoice, setHasSynthesisVoice] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -87,12 +74,10 @@ export function ConfirmScreen({
 
   useEffect(() => {
     setSpeechAvailable(isSpeechSupported());
-
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const checkVoices = () => {
         try {
-          const voices = window.speechSynthesis.getVoices();
-          setHasSynthesisVoice(voices.length > 0);
+          setHasSynthesisVoice(window.speechSynthesis.getVoices().length > 0);
         } catch {
           setHasSynthesisVoice(false);
         }
@@ -100,7 +85,6 @@ export function ConfirmScreen({
       checkVoices();
       window.speechSynthesis.onvoiceschanged = checkVoices;
     }
-
     return () => {
       recognizerRef.current?.abort();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -113,32 +97,56 @@ export function ConfirmScreen({
     };
   }, []);
 
+  function flashHighlight(keys: FieldKey[]) {
+    setHighlightedKeys(keys);
+    setTimeout(() => setHighlightedKeys([]), 2200);
+  }
+
+  function formatRowValue(
+    key: FieldKey,
+    val: string | number | boolean | undefined
+  ): string {
+    if (val === undefined || val === null || val === "") return "—";
+    if (key === "iron_given" && typeof val === "boolean") {
+      return val ? t.values.yes : t.values.no;
+    }
+    if (key === "weight_kg") return `${val} kg`;
+    if (key === "hemoglobin") {
+      return val === "not_recorded" ? t.values.notChecked : `${val} g/dL`;
+    }
+    if ((key === "visit_date" || key === "next_visit") && typeof val === "string") {
+      return formatDisplayDate(val);
+    }
+    return String(val);
+  }
+
   function handleSaveFieldEdit(
     key: FieldKey,
     newValue: string | number | boolean | undefined,
     newStatus: Status,
     note?: string
   ) {
+    const prevVal = draft.values[key];
+    const entry: CorrectionEntry = {
+      field: key,
+      previous_value: prevVal,
+      new_value: newValue,
+      source: "manual",
+      timestamp: new Date().toISOString(),
+    };
     const nextDraft: VisitDraft = {
       ...draft,
       values: { ...draft.values },
       meta: { ...draft.meta },
+      correction_history: [...(draft.correction_history ?? []), entry],
     };
+    if (newValue === undefined) delete nextDraft.values[key];
+    else (nextDraft.values as Record<string, unknown>)[key] = newValue;
 
-    if (newValue === undefined) {
-      delete nextDraft.values[key];
-    } else {
-      (nextDraft.values as Record<string, unknown>)[key] = newValue;
-    }
-
-    nextDraft.meta[key] = {
-      ...nextDraft.meta[key],
-      status: newStatus,
-      note,
-    };
-
+    nextDraft.meta[key] = { ...nextDraft.meta[key], status: newStatus, note };
     onUpdateDraft(nextDraft);
     setEditingField(null);
+    flashHighlight([key]);
   }
 
   function handleConfirmAssumed(key: FieldKey) {
@@ -153,6 +161,7 @@ export function ConfirmScreen({
       note: undefined,
     };
     onUpdateDraft(nextDraft);
+    flashHighlight([key]);
   }
 
   function handleCorrectionSubmit(utteranceText?: string) {
@@ -161,6 +170,9 @@ export function ConfirmScreen({
     const res = applyCorrectionUtterance(draft, text);
     onUpdateDraft(res.draft);
     setCorrectionFeedback({ text: res.reply, chips: res.chips });
+    if (res.updatedFields.length > 0) {
+      flashHighlight(res.updatedFields);
+    }
     setCorrectionInput("");
   }
 
@@ -170,12 +182,11 @@ export function ConfirmScreen({
       setIsListening(false);
       return;
     }
-
     recognizerRef.current?.abort();
     const controller = createRecognizer({
       lang: draft.lang,
-      onInterim: (t) => {
-        if (t) setCorrectionInput(t);
+      onInterim: (txt) => {
+        if (txt) setCorrectionInput(txt);
       },
       onFinal: (finalChunk) => {
         if (finalChunk) {
@@ -184,29 +195,26 @@ export function ConfirmScreen({
           handleCorrectionSubmit(finalChunk);
         }
       },
-      onError: () => {
-        setIsListening(false);
-      },
-      onEnd: () => {
-        setIsListening(false);
-      },
+      onError: () => setIsListening(false),
+      onEnd: () => setIsListening(false),
     });
     recognizerRef.current = controller;
     setIsListening(true);
     controller.start();
   }
 
-  const readBackText = buildReadBackText(draft);
-
   function handleReadBack() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(readBackText);
+      const utter = new SpeechSynthesisUtterance(buildReadBackText(draft));
       const voices = window.speechSynthesis.getVoices();
-      const hiVoice = voices.find((v) => v.lang.startsWith("hi") || v.lang.startsWith("en-IN"));
+      const hiVoice = voices.find(
+        (v) => v.lang.startsWith("hi") || v.lang.startsWith("en-IN")
+      );
       if (hiVoice) utter.voice = hiVoice;
-      utter.lang = draft.lang === "mr" ? "mr-IN" : draft.lang === "en" ? "en-IN" : "hi-IN";
+      utter.lang =
+        draft.lang === "mr" ? "mr-IN" : draft.lang === "en" ? "en-IN" : "hi-IN";
       utter.onstart = () => setIsSpeaking(true);
       utter.onend = () => setIsSpeaking(false);
       utter.onerror = () => setIsSpeaking(false);
@@ -216,116 +224,76 @@ export function ConfirmScreen({
     }
   }
 
-  const missingFields = FIELD_ORDER.filter(
-    (k) => draft.meta[k].status === "missing"
-  );
-  const assumedFields = FIELD_ORDER.filter(
-    (k) => draft.meta[k].status === "assumed"
-  );
+  const groups: Array<{
+    title: string;
+    subtitle: string;
+    keys: FieldKey[];
+  }> = [
+    {
+      title: t.confirm.groups.pehchaan.title,
+      subtitle: t.confirm.groups.pehchaan.subtitle,
+      keys: ["woman_name", "visit_date"],
+    },
+    {
+      title: t.confirm.groups.garbhavastha.title,
+      subtitle: t.confirm.groups.garbhavastha.subtitle,
+      keys: [
+        "pregnancy_month",
+        "weight_kg",
+        "iron_given",
+        "hemoglobin",
+        "blood_pressure",
+      ],
+    },
+    {
+      title: t.confirm.groups.agliVisit.title,
+      subtitle: t.confirm.groups.agliVisit.subtitle,
+      keys: ["next_visit"],
+    },
+  ];
+
   const hasWomanName =
     Boolean(draft.values.woman_name?.trim()) &&
     draft.meta.woman_name.status !== "missing";
   const hasVisitDate = Boolean(draft.values.visit_date);
-  const allAssumedConfirmed = ASSUMED_KEYS.every(
-    (k) => draft.meta[k].status !== "assumed"
-  );
-  const canSave = hasWomanName && hasVisitDate && allAssumedConfirmed;
+  const visitAssumed = draft.meta.visit_date.status === "assumed";
+  const nextAssumed = draft.meta.next_visit.status === "assumed";
+  const canSave = hasWomanName && hasVisitDate && !visitAssumed && !nextAssumed;
+
+  let blockingMessage = "";
+  if (!hasWomanName) {
+    blockingMessage = t.confirm.blockingName;
+  } else if (nextAssumed) {
+    blockingMessage = t.confirm.blockingNextVisit;
+  } else if (visitAssumed) {
+    blockingMessage = t.confirm.blockingVisitDate;
+  }
 
   return (
-    <section aria-label="Review and confirm visit record" className="space-y-6">
-      {/* Header */}
+    <section aria-label="Review and confirm visit record" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[22px] font-bold text-brand-text">
-            Jaanch aur Confirm karein
-          </h2>
-          <p className="text-[15px] text-gray-500">
-            Review every field and confirm assumed dates before saving
-          </p>
+          <h2 className="text-h1 text-ink">{t.confirm.title}</h2>
+          <p className="text-secondary text-ink-soft">{t.confirm.subtitle}</p>
         </div>
-        <InputModeTag mode={draft.input_mode} />
+        <InputModeTag mode={draft.input_mode} size="sm" />
       </div>
 
       {draft.input_mode === "simulated" && (
-        <div className="rounded-lg bg-amber-100 border border-amber-400 px-3 py-2 text-[14px] font-semibold text-amber-900">
-          ⚠️ Simulated demo narration – not live voice
+        <div className="rounded-input bg-[#FCEFD2] px-3.5 py-2 text-caption font-semibold text-[#7A4B00]">
+          {t.visit.simulatedBanner}
         </div>
       )}
 
-      {/* Read-back text (always shown) + optional audio button */}
-      <div className="rounded-2xl bg-teal-50 border border-teal-200 px-4 py-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="font-bold text-[16px] text-teal-900">
-            Saaransh / Summary
-          </p>
-          {hasSynthesisVoice && (
-            <button
-              type="button"
-              onClick={handleReadBack}
-              className="rounded-xl bg-white border border-teal-300 px-4 py-2 min-h-[56px] text-[16px] font-semibold text-teal-900 hover:bg-teal-100 transition-colors"
-            >
-              {isSpeaking ? "🔊 Sunaa raha hoon…" : "🔊 Suniye / Read back"}
-            </button>
-          )}
-        </div>
-        <p className="text-[18px] text-brand-text leading-relaxed">
-          {readBackText}
-        </p>
-      </div>
-
-      {/* Missing & Assumed summary */}
-      {(missingFields.length > 0 || assumedFields.length > 0) && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-300 px-4 py-4 space-y-3">
-          {assumedFields.length > 0 && (
-            <div className="space-y-2">
-              <p className="font-bold text-[16px] text-amber-900">
-                ⚠️ Assumed values — save karne se pehle confirm karein:
-              </p>
-              <div className="space-y-2">
-                {assumedFields.map((k) => (
-                  <div
-                    key={k}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-amber-300 px-3 py-2.5"
-                  >
-                    <div>
-                      <p className="font-bold text-[16px] text-brand-text">
-                        {FIELD_DISPLAY_NAMES[k]}:{" "}
-                        {formatDisplayDate(String(draft.values[k] ?? ""))}
-                      </p>
-                      {draft.meta[k].note && (
-                        <p className="text-[13px] text-amber-800">
-                          {draft.meta[k].note}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmAssumed(k)}
-                      className="rounded-xl bg-brand-teal text-white font-bold px-4 py-2 min-h-[56px] text-[16px] hover:bg-teal-800 transition-colors"
-                    >
-                      ✓ Sahi hai / Confirm
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {missingFields.length > 0 && (
-            <div>
-              <p className="font-semibold text-[15px] text-gray-700">
-                Missing fields:{" "}
-                {missingFields.map((k) => FIELD_DISPLAY_NAMES[k]).join(", ")}
-              </p>
-            </div>
-          )}
-        </div>
+      {/* Factual comparison with previous confirmed visit */}
+      {previousVisit && (
+        <VisitComparisonCard previousVisit={previousVisit} current={draft} />
       )}
 
-      {/* Voice / text single-field correction bar */}
-      <div className="rounded-2xl bg-white border border-brand-border px-4 py-4 space-y-3">
-        <p className="font-bold text-[16px] text-brand-text">
-          Kuch badalna hai? Bolein ya likhein (e.g. &ldquo;Weight 56 kilo hai&rdquo;)
+      {/* Voice/text correction bar */}
+      <Card className="space-y-2.5">
+        <p className="text-secondary font-bold text-ink">
+          {t.confirm.correctionPrompt}
         </p>
         <div className="flex items-center gap-2">
           {speechAvailable && (
@@ -335,13 +303,13 @@ export function ConfirmScreen({
               aria-label={isListening ? "Stop correction mic" : "Speak correction"}
               aria-pressed={isListening}
               className={[
-                "rounded-xl min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0",
+                "rounded-full min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0 press-feedback",
                 isListening
-                  ? "bg-brand-error text-white"
-                  : "bg-teal-50 border border-teal-300 text-teal-800",
+                  ? "bg-rec text-white"
+                  : "bg-primary-tint text-primary-ink border border-primary/30",
               ].join(" ")}
             >
-              {isListening ? "■" : "🎤"}
+              <Icon name={isListening ? "stop" : "mic"} size={22} />
             </button>
           )}
           <input
@@ -354,32 +322,29 @@ export function ConfirmScreen({
                 handleCorrectionSubmit();
               }
             }}
-            placeholder="e.g. Weight 56 kilo hai"
+            placeholder={t.confirm.correctionPlaceholder}
             aria-label="Correction input"
-            className="flex-1 min-w-0 rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] focus:outline-none focus:ring-2 focus:ring-teal-700"
+            className="flex-1 min-w-0 rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
-          <button
-            type="button"
+          <Button
+            size="md"
             disabled={!correctionInput.trim()}
             onClick={() => handleCorrectionSubmit()}
-            className="rounded-xl bg-brand-teal text-white font-bold px-5 min-h-[56px] text-[16px] disabled:opacity-40"
           >
-            Update
-          </button>
+            {t.confirm.updateBtn}
+          </Button>
         </div>
 
         {correctionFeedback && (
           <div className="space-y-2" aria-live="polite">
-            <p className="text-[16px] font-medium text-teal-900 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2">
+            <p className="text-secondary font-semibold text-primary-ink bg-primary-tint rounded-input px-3 py-2">
               {correctionFeedback.text}
             </p>
             {correctionFeedback.chips && (
               <div className="flex flex-wrap gap-2">
                 {correctionFeedback.chips.map((c) => (
-                  <button
+                  <Chip
                     key={c.value}
-                    type="button"
-                    aria-label={`Edit ${c.label}`}
                     onClick={() => {
                       const mapField: Record<string, FieldKey> = {
                         naam: "woman_name",
@@ -392,97 +357,149 @@ export function ConfirmScreen({
                       const target = mapField[c.value];
                       if (target) setEditingField(target);
                     }}
-                    className="rounded-full border border-teal-700 bg-teal-50 px-4 py-2 min-h-[56px] text-[16px] font-semibold text-teal-900"
                   >
                     {c.label}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             )}
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* All field cards with Change button & inline editor */}
-      <div className="space-y-3">
-        {FIELD_ORDER.map((key) => {
-          const isEditing = editingField === key;
-          const isAssumed = draft.meta[key].status === "assumed";
-          return (
-            <div
-              key={key}
-              className={
-                isAssumed
-                  ? "rounded-2xl ring-2 ring-amber-400"
-                  : undefined
-              }
-            >
-              <FieldCard
-                fieldKey={key}
-                value={draft.values[key]}
-                meta={draft.meta[key]}
-              />
-              <div className="px-4 pb-3 -mt-2 bg-white rounded-b-2xl border-x border-b border-brand-border">
-                {!isEditing ? (
-                  <button
-                    type="button"
-                    onClick={() => setEditingField(key)}
-                    className="rounded-xl border border-gray-300 bg-gray-50 px-4 py-2 min-h-[56px] text-[16px] font-semibold text-teal-800 hover:bg-teal-50 hover:border-teal-700 transition-colors"
-                  >
-                    ✏️ Change / Badlein
-                  </button>
-                ) : (
-                  <FieldEditor
-                    fieldKey={key}
-                    currentValue={draft.values[key]}
-                    onSave={(val, status, note) =>
-                      handleSaveFieldEdit(key, val, status, note)
-                    }
-                    onCancel={() => setEditingField(null)}
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* Grouped Cards */}
+      {groups.map((group) => (
+        <div key={group.title} className="space-y-2">
+          <div>
+            <h3 className="text-h2 font-bold text-ink">{group.title}</h3>
+            <p className="text-caption text-ink-soft">{group.subtitle}</p>
+          </div>
 
-      {/* Explicit Save button */}
+          <Card className="p-0 overflow-hidden divide-y divide-line">
+            {group.keys.map((key) => {
+              const meta = draft.meta[key];
+              const isAssumed = meta.status === "assumed";
+              const isHighlighted = highlightedKeys.includes(key);
+
+              return (
+                <div
+                  key={key}
+                  className={[
+                    "p-4 space-y-2 transition-colors",
+                    isHighlighted
+                      ? "bg-primary-tint/35"
+                      : isAssumed
+                      ? "bg-[#FCEFD2]/45"
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-body font-bold text-ink leading-tight">
+                      {t.fields[key]}
+                    </p>
+                    <StatusPill status={meta.status} />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-h2 font-semibold text-ink">
+                      {formatRowValue(key, draft.values[key])}
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      {isAssumed && (
+                        <Button
+                          size="md"
+                          onClick={() => handleConfirmAssumed(key)}
+                        >
+                          {t.confirm.theekHai}
+                        </Button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEditingField(key)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-bg-deep border border-line px-3.5 py-2 min-h-[48px] text-caption font-semibold text-primary-ink hover:border-primary press-feedback"
+                      >
+                        <Icon name="edit" size={15} />
+                        <span>{t.confirm.editBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {meta.source_phrase && (
+                    <p className="text-caption text-ink-soft bg-bg rounded-input px-3 py-1.5 border border-line">
+                      <span className="font-semibold">
+                        {t.registers.heardLabel}
+                      </span>{" "}
+                      &ldquo;{meta.source_phrase}&rdquo;
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </Card>
+        </div>
+      ))}
+
+      {/* ActionBar */}
       <div className="space-y-3 pt-2">
-        {!canSave && (
-          <p className="text-[15px] font-medium text-amber-800 text-center">
-            {!hasWomanName
-              ? "Save karne ke liye Mahila ka Naam zaroori hai."
-              : !allAssumedConfirmed
-              ? "Upar diye gaye assumed dates ko pehle confirm karein."
-              : "Sab zaroori fields bharein."}
+        {!canSave && blockingMessage && (
+          <p className="text-secondary font-semibold text-[#7A4B00] text-center">
+            {blockingMessage}
           </p>
         )}
 
-        <button
-          type="button"
+        {hasSynthesisVoice && (
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            onClick={handleReadBack}
+          >
+            <Icon name="speaker" size={20} />
+            <span>
+              {isSpeaking ? t.confirm.readingBack : t.confirm.readBackBtn}
+            </span>
+          </Button>
+        )}
+
+        <Button
+          size="lg"
+          fullWidth
           disabled={!canSave}
           onClick={() => onConfirmSave(draft)}
-          className={[
-            "w-full rounded-2xl px-6 py-4 min-h-[64px] font-bold text-[20px] text-white transition-colors",
-            "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-700",
-            canSave
-              ? "bg-brand-teal hover:bg-teal-800 active:scale-[0.99]"
-              : "bg-gray-300 text-gray-500 cursor-not-allowed",
-          ].join(" ")}
         >
-          Sahi hai, save karein
-        </button>
+          {t.confirm.saveBtn}
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="md"
+          fullWidth
           onClick={onBackToChat}
-          className="w-full rounded-xl border border-gray-300 bg-white px-6 py-4 min-h-[56px] text-[18px] font-semibold text-gray-700 hover:border-teal-700 hover:bg-teal-50 transition-colors"
         >
-          ← Wapas / Back to Chat
-        </button>
+          {t.confirm.backToChat}
+        </Button>
       </div>
+
+      {/* BottomSheet field editor */}
+      <BottomSheet
+        open={editingField !== null}
+        onClose={() => setEditingField(null)}
+        title={editingField ? t.fields[editingField] : t.confirm.editBtn}
+      >
+        {editingField && (
+          <FieldEditor
+            fieldKey={editingField}
+            currentValue={draft.values[editingField]}
+            onSave={(val, status, note) =>
+              handleSaveFieldEdit(editingField, val, status, note)
+            }
+            onCancel={() => setEditingField(null)}
+          />
+        )}
+      </BottomSheet>
     </section>
   );
 }
-

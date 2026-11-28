@@ -1,139 +1,93 @@
 /**
- * FieldCard – displays a single extracted field with:
- * - Hindi (Roman) label in bold + smaller English subtitle
- * - Formatted value (or "—" when missing)
- * - Status chip (extracted, assumed, needs_check, missing, confirmed, not_recorded)
- * - Exact source phrase from the transcript when available
+ * FieldCard – displays a single extracted field using warm notebook Card & StatusPill, localized.
  */
 
 "use client";
 
 import React from "react";
-import type { FieldKey, FieldMeta, Status } from "@/lib/types";
+import type { FieldKey, FieldMeta } from "@/lib/types";
 import { formatDisplayDate } from "@/lib/dates";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import { Card, StatusPill } from "@/components/ui";
 
 interface FieldCardProps {
   fieldKey: FieldKey;
   value: string | number | boolean | undefined;
   meta: FieldMeta;
+  highlighted?: boolean;
 }
 
-const FIELD_LABELS: Record<FieldKey, { hindi: string; english: string }> = {
-  woman_name: { hindi: "Mahila ka Naam", english: "Woman's Name" },
-  pregnancy_month: { hindi: "Garbh ka Mahina", english: "Pregnancy Month" },
-  weight_kg: { hindi: "Wajan", english: "Weight (kg)" },
-  iron_given: { hindi: "Iron ki Goli", english: "Iron Tablets Given" },
-  hemoglobin: { hindi: "Hemoglobin (Hb)", english: "Hemoglobin" },
-  next_visit: { hindi: "Agali Mulaakat", english: "Next Visit" },
-  blood_pressure: { hindi: "Blood Pressure", english: "Blood Pressure (optional)" },
-  visit_date: { hindi: "Mulaakat ki Taareekh", english: "Visit Date" },
-};
+export function FieldCard({
+  fieldKey,
+  value,
+  meta,
+  highlighted = false,
+}: FieldCardProps) {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
 
-const STATUS_BADGES: Record<Status, { label: string; className: string }> = {
-  extracted: {
-    label: "extracted",
-    className: "bg-teal-50 text-teal-800 border-teal-300",
-  },
-  assumed: {
-    label: "assumed",
-    className: "bg-amber-50 text-amber-800 border-amber-300",
-  },
-  needs_check: {
-    label: "typo check",
-    className: "bg-red-50 text-brand-error border-red-300",
-  },
-  missing: {
-    label: "missing",
-    className: "bg-gray-100 text-gray-600 border-gray-300",
-  },
-  confirmed: {
-    label: "confirmed",
-    className: "bg-teal-100 text-teal-900 border-teal-400",
-  },
-  not_recorded: {
-    label: "not recorded",
-    className: "bg-gray-100 text-gray-700 border-gray-300",
-  },
-};
+  let displayValue = "—";
+  if (value !== undefined && value !== null && value !== "") {
+    if (fieldKey === "iron_given" && typeof value === "boolean") {
+      displayValue = value ? t.values.yes : t.values.no;
+    } else if (fieldKey === "weight_kg" && typeof value === "number") {
+      displayValue = `${value} kg`;
+    } else if (fieldKey === "hemoglobin") {
+      displayValue =
+        value === "not_recorded" ? t.values.notChecked : `${value} g/dL`;
+    } else if (
+      (fieldKey === "visit_date" || fieldKey === "next_visit") &&
+      typeof value === "string"
+    ) {
+      displayValue = formatDisplayDate(value);
+    } else {
+      displayValue = String(value);
+    }
+  }
 
-function formatFieldValue(
-  key: FieldKey,
-  value: string | number | boolean | undefined
-): string {
-  if (value === undefined || value === null || value === "") {
-    return "—";
-  }
-  if (key === "iron_given" && typeof value === "boolean") {
-    return value ? "Haan / Yes" : "Nahin / No";
-  }
-  if (key === "weight_kg" && typeof value === "number") {
-    return `${value} kg`;
-  }
-  if (key === "pregnancy_month" && typeof value === "number") {
-    return `${value}`;
-  }
-  if (key === "hemoglobin") {
-    if (value === "not_recorded") return "Jaanch nahi hui / Not checked";
-    return `${value} g/dL`;
-  }
-  if ((key === "visit_date" || key === "next_visit") && typeof value === "string") {
-    return formatDisplayDate(value);
-  }
-  return String(value);
-}
-
-export function FieldCard({ fieldKey, value, meta }: FieldCardProps) {
-  const labels = FIELD_LABELS[fieldKey];
-  const badge = STATUS_BADGES[meta.status];
-  const displayValue = formatFieldValue(fieldKey, value);
   const isMissing = meta.status === "missing";
 
   return (
-    <div
+    <Card
       className={[
-        "rounded-2xl border bg-white px-4 py-4 space-y-2",
-        meta.status === "needs_check" ? "border-red-300" : "border-brand-border",
-      ].join(" ")}
+        "space-y-2 transition-colors",
+        highlighted
+          ? "ring-2 ring-primary bg-primary-tint/30"
+          : meta.status === "needs_check"
+          ? "border-[#8A2E14]/40 bg-[#FBE0D8]/20"
+          : meta.status === "assumed"
+          ? "border-[#7A4B00]/40 bg-[#FCEFD2]/35"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-bold text-[18px] text-brand-text leading-tight">
-            {labels.hindi}
-          </p>
-          <p className="text-[14px] text-gray-500 leading-tight">
-            {labels.english}
-          </p>
-        </div>
-
-        <span
-          className={[
-            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-semibold shrink-0",
-            badge.className,
-          ].join(" ")}
-        >
-          {badge.label}
-        </span>
+        <p className="font-bold text-body text-ink leading-tight">
+          {t.fields[fieldKey]}
+        </p>
+        <StatusPill status={meta.status} />
       </div>
 
       <p
         className={[
-          "text-[20px] font-semibold",
-          isMissing ? "text-gray-400 italic" : "text-brand-text",
+          "text-h2 font-semibold break-words",
+          isMissing ? "text-ink-faint italic" : "text-ink",
         ].join(" ")}
       >
         {displayValue}
       </p>
 
       {meta.note && (
-        <p className="text-[14px] text-amber-800 font-medium">{meta.note}</p>
+        <p className="text-caption text-[#7A4B00] font-semibold">{meta.note}</p>
       )}
 
       {meta.source_phrase && (
-        <p className="text-[14px] text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5">
-          Source: &ldquo;{meta.source_phrase}&rdquo;
+        <p className="text-caption text-ink-soft bg-bg rounded-input px-3 py-1.5 border border-line">
+          <span className="font-semibold">{t.registers.heardLabel}</span>{" "}
+          &ldquo;{meta.source_phrase}&rdquo;
         </p>
       )}
-    </div>
+    </Card>
   );
 }
-

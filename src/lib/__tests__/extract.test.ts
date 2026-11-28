@@ -135,5 +135,17 @@ describe("extractDraft", () => {
     expect(extractDraft("Parso jaana hai.", "hi", FIXED_NOW).values.next_visit).toBe(addDaysISO(base, 2));
     expect(extractDraft("5 din baad jaana hai.", "hi", FIXED_NOW).values.next_visit).toBe(addDaysISO(base, 5));
   });
+
+  test("13. Self-correction in speech picks corrected value", () => {
+    const r = extractDraft(
+      "Saatva mahina nahi, aathva mahina. Wajan 52 kilo nahi, 54 kilo hai.",
+      "hi",
+      FIXED_NOW
+    );
+    expect(r.values.pregnancy_month).toBe(8);
+    expect(r.meta.pregnancy_month.source_phrase).toBe("aathva mahina");
+    expect(r.values.weight_kg).toBe(54);
+    expect(r.meta.weight_kg.source_phrase).toBe("54 kilo");
+  });
 });
 

@@ -1,12 +1,16 @@
 /**
- * FieldEditors – field-specific inline editors for ConfirmScreen.
- * Supports number inputs, yes/no/not-recorded buttons, date picker, and text input.
+ * FieldEditors – field-specific editors for BottomSheet editing.
+ * - month & weight: 56px +/- stepper + numeric input + Not recorded
+ * - iron: SegmentedControl (Haan / Nahi / Not recorded)
+ * - hemoglobin: numeric input + Not recorded toggle
+ * - dates: native date input
  */
 
 "use client";
 
 import React, { useState } from "react";
 import type { FieldKey, FieldMeta, Status } from "@/lib/types";
+import { Button, Icon, SegmentedControl } from "@/components/ui";
 
 interface FieldEditorProps {
   fieldKey: FieldKey;
@@ -31,6 +35,21 @@ export function FieldEditor({
       : String(currentValue);
   const [textVal, setTextVal] = useState(initialStr);
 
+  const [ironChoice, setIronChoice] = useState<"yes" | "no" | "not_recorded">(
+    currentValue === true
+      ? "yes"
+      : currentValue === false
+      ? "no"
+      : "not_recorded"
+  );
+
+  function stepNumber(delta: number, min: number, max: number) {
+    const cur = parseFloat(textVal);
+    const base = Number.isNaN(cur) ? (fieldKey === "weight_kg" ? 50 : 5) : cur;
+    const next = Math.min(max, Math.max(min, Number((base + delta).toFixed(1))));
+    setTextVal(String(next));
+  }
+
   function handleSaveNumber(minOk: number, maxOk: number, typoLabel: string) {
     const parsed = parseFloat(textVal);
     if (Number.isNaN(parsed)) return;
@@ -42,123 +61,133 @@ export function FieldEditor({
     );
   }
 
-  function handleSaveHb() {
-    const parsed = parseFloat(textVal);
-    if (Number.isNaN(parsed) || parsed <= 0) return;
-    onSave(parsed, "confirmed");
-  }
-
   return (
-    <div className="mt-3 pt-3 border-t border-brand-border space-y-3">
+    <div className="space-y-4">
       {fieldKey === "woman_name" && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <input
             type="text"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
             placeholder="Mahila ka naam likhein"
             aria-label="Edit woman's name"
-            className="w-full rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] focus:outline-none focus:ring-2 focus:ring-teal-700"
+            className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              fullWidth
               disabled={!textVal.trim()}
               onClick={() => onSave(textVal.trim(), "confirmed")}
-              className="flex-1 rounded-xl bg-brand-teal text-white font-bold px-4 min-h-[56px] text-[18px] disabled:opacity-40"
             >
               Save
-            </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-300 bg-white px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-            >
+            </Button>
+            <Button variant="secondary" onClick={onCancel}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {(fieldKey === "pregnancy_month" || fieldKey === "weight_kg") && (
-        <div className="space-y-2">
-          <input
-            type="number"
-            step={fieldKey === "weight_kg" ? "0.1" : "1"}
-            value={textVal}
-            onChange={(e) => setTextVal(e.target.value)}
-            placeholder={
-              fieldKey === "weight_kg" ? "Wajan (kg)" : "Mahina (1-9)"
-            }
-            aria-label={`Edit ${fieldKey}`}
-            className="w-full rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] focus:outline-none focus:ring-2 focus:ring-teal-700"
-          />
-          <div className="flex flex-wrap gap-2">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
+              aria-label="Decrease"
+              onClick={() =>
+                fieldKey === "weight_kg"
+                  ? stepNumber(-1, 1, 250)
+                  : stepNumber(-1, 1, 12)
+              }
+              className="rounded-input bg-bg-deep border border-line min-w-[56px] min-h-[56px] flex items-center justify-center text-ink press-feedback"
+            >
+              <Icon name="minus" size={22} />
+            </button>
+
+            <input
+              type="number"
+              step={fieldKey === "weight_kg" ? "0.5" : "1"}
+              value={textVal}
+              onChange={(e) => setTextVal(e.target.value)}
+              placeholder={
+                fieldKey === "weight_kg" ? "Wajan (kg)" : "Mahina (1-9)"
+              }
+              aria-label={`Edit ${fieldKey}`}
+              className="flex-1 min-w-0 text-center rounded-input border border-line bg-surface-raised px-3 py-3 min-h-[56px] text-h2 font-bold text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+
+            <button
+              type="button"
+              aria-label="Increase"
+              onClick={() =>
+                fieldKey === "weight_kg"
+                  ? stepNumber(1, 1, 250)
+                  : stepNumber(1, 1, 12)
+              }
+              className="rounded-input bg-bg-deep border border-line min-w-[56px] min-h-[56px] flex items-center justify-center text-ink press-feedback"
+            >
+              <Icon name="plus" size={22} />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              className="flex-1"
               disabled={!textVal.trim()}
               onClick={() =>
                 fieldKey === "weight_kg"
-                  ? handleSaveNumber(25, 150, "Typo check: weight outside 25–150 kg")
+                  ? handleSaveNumber(
+                      25,
+                      150,
+                      "Typo check: weight outside 25–150 kg"
+                    )
                   : handleSaveNumber(1, 9, "Typo check: month outside 1–9")
               }
-              className="flex-1 rounded-xl bg-brand-teal text-white font-bold px-4 min-h-[56px] text-[18px] disabled:opacity-40"
             >
               Save
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               onClick={() => onSave(undefined, "not_recorded")}
-              className="rounded-xl border border-gray-300 bg-gray-100 px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
             >
               Not recorded
-            </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-300 bg-white px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-            >
-              Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {fieldKey === "iron_given" && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onSave(true, "confirmed")}
-            className="flex-1 rounded-xl bg-brand-teal text-white font-bold px-4 min-h-[56px] text-[18px]"
-          >
-            Haan / Yes
-          </button>
-          <button
-            type="button"
-            onClick={() => onSave(false, "confirmed")}
-            className="flex-1 rounded-xl bg-amber-100 border border-amber-400 text-amber-900 font-bold px-4 min-h-[56px] text-[18px]"
-          >
-            Nahi / No
-          </button>
-          <button
-            type="button"
-            onClick={() => onSave(undefined, "not_recorded")}
-            className="rounded-xl border border-gray-300 bg-gray-100 px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-          >
-            Not recorded
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-xl border border-gray-300 bg-white px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-          >
-            Cancel
-          </button>
+        <div className="space-y-4">
+          <SegmentedControl
+            ariaLabel="Iron tablets given"
+            value={ironChoice}
+            onChange={setIronChoice}
+            options={[
+              { value: "yes", label: "Haan" },
+              { value: "no", label: "Nahi" },
+              { value: "not_recorded", label: "Not recorded" },
+            ]}
+          />
+          <div className="flex gap-2">
+            <Button
+              fullWidth
+              onClick={() => {
+                if (ironChoice === "yes") onSave(true, "confirmed");
+                else if (ironChoice === "no") onSave(false, "confirmed");
+                else onSave(undefined, "not_recorded");
+              }}
+            >
+              Save
+            </Button>
+            <Button variant="secondary" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
 
       {fieldKey === "hemoglobin" && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <input
             type="number"
             step="0.1"
@@ -166,106 +195,84 @@ export function FieldEditor({
             onChange={(e) => setTextVal(e.target.value)}
             placeholder="Hemoglobin (e.g. 10.5)"
             aria-label="Edit hemoglobin"
-            className="w-full rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] focus:outline-none focus:ring-2 focus:ring-teal-700"
+            className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
+              className="flex-1"
               disabled={!textVal.trim()}
-              onClick={handleSaveHb}
-              className="flex-1 rounded-xl bg-brand-teal text-white font-bold px-4 min-h-[56px] text-[18px] disabled:opacity-40"
+              onClick={() => {
+                const parsed = parseFloat(textVal);
+                if (!Number.isNaN(parsed) && parsed > 0) {
+                  onSave(parsed, "confirmed");
+                }
+              }}
             >
               Save
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               onClick={() => onSave("not_recorded", "not_recorded")}
-              className="rounded-xl border border-gray-300 bg-gray-100 px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
             >
               Not recorded
-            </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-300 bg-white px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-            >
-              Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {(fieldKey === "visit_date" || fieldKey === "next_visit") && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <input
             type="date"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
             aria-label={`Edit ${fieldKey}`}
-            className="w-full rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] focus:outline-none focus:ring-2 focus:ring-teal-700"
+            className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
+              className="flex-1"
               disabled={!textVal}
               onClick={() => onSave(textVal, "confirmed")}
-              className="flex-1 rounded-xl bg-brand-teal text-white font-bold px-4 min-h-[56px] text-[18px] disabled:opacity-40"
             >
               Save
-            </button>
+            </Button>
             {fieldKey === "next_visit" && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => onSave(undefined, "not_recorded")}
-                className="rounded-xl border border-gray-300 bg-gray-100 px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
               >
                 Not recorded
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-300 bg-white px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-            >
-              Cancel
-            </button>
           </div>
         </div>
       )}
 
       {fieldKey === "blood_pressure" && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <input
             type="text"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
             placeholder="e.g. 120/80"
             aria-label="Edit blood pressure"
-            className="w-full rounded-xl border border-brand-border bg-white px-4 py-3 min-h-[56px] text-[18px] focus:outline-none focus:ring-2 focus:ring-teal-700"
+            className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
+              className="flex-1"
               disabled={!textVal.trim()}
               onClick={() => onSave(textVal.trim(), "confirmed")}
-              className="flex-1 rounded-xl bg-brand-teal text-white font-bold px-4 min-h-[56px] text-[18px] disabled:opacity-40"
             >
               Save
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               onClick={() => onSave(undefined, "not_recorded")}
-              className="rounded-xl border border-gray-300 bg-gray-100 px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
             >
               Not recorded
-            </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-300 bg-white px-4 min-h-[56px] text-[16px] font-semibold text-gray-700"
-            >
-              Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -274,4 +281,3 @@ export function FieldEditor({
 }
 
 export type FieldEditorMetaUpdate = Pick<FieldMeta, "status" | "note">;
-

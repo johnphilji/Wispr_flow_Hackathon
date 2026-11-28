@@ -7,6 +7,7 @@
  */
 
 import type { FieldKey, VisitDraft } from "./types";
+import type { AppLang } from "./lang";
 import { extractDraft } from "./extract";
 import { parseHindiNumber, parseHindiOrdinal } from "./hindiNumbers";
 import { addDaysISO, todayISO } from "./dates";
@@ -47,15 +48,55 @@ export const QUESTION_ORDER: FieldKey[] = [
   "next_visit",
 ];
 
-const QUESTIONS: Record<FieldKey, string> = {
-  woman_name: "Kis ka record bana rahi hoon? Naam bataiye.",
-  pregnancy_month: "Kaun sa mahina chal raha hai?",
-  weight_kg: "Wajan kitna hai?",
-  iron_given: "Iron ki goli di hain?",
-  hemoglobin: "Hemoglobin ki reading mili?",
-  next_visit: "Agli visit kab karni hai?",
-  blood_pressure: "Blood pressure kitna hai?",
-  visit_date: "Mulaakat ki taareekh kya hai?",
+const QUESTIONS_BY_LANG: Record<AppLang, Record<FieldKey, string>> = {
+  hi: {
+    woman_name: "Kis ka record bana rahi hoon? Naam bataiye.",
+    pregnancy_month: "Kaun sa mahina chal raha hai?",
+    weight_kg: "Wajan kitna hai?",
+    iron_given: "Iron ki goli di hain?",
+    hemoglobin: "Hemoglobin ki reading mili?",
+    next_visit: "Agli visit kab karni hai?",
+    blood_pressure: "Blood pressure kitna hai?",
+    visit_date: "Mulaakat ki taareekh kya hai?",
+  },
+  en: {
+    woman_name: "Whose visit record is this? Please tell me her name.",
+    pregnancy_month: "Which month of pregnancy is she in?",
+    weight_kg: "What is her weight (in kg)?",
+    iron_given: "Were iron tablets given?",
+    hemoglobin: "Was hemoglobin tested? What was the reading?",
+    next_visit: "When is the next visit?",
+    blood_pressure: "What is the blood pressure?",
+    visit_date: "What is the visit date?",
+  },
+  mr: {
+    woman_name: "कोणाची नोंद बनवायची आहे? नाव सांगा.",
+    pregnancy_month: "गर्भाचा कितवा महिना चालू आहे?",
+    weight_kg: "वजन किती आहे (kg)?",
+    iron_given: "लोहाच्या गोळ्या दिल्या का?",
+    hemoglobin: "हिमोग्लोबिनची तपासणी झाली का? वाचन सांगा.",
+    next_visit: "पुढील भेट कधी करायची आहे?",
+    blood_pressure: "रक्तदाब (BP) किती आहे?",
+    visit_date: "भेटीची तारीख काय आहे?",
+  },
+};
+
+const QUESTIONS = QUESTIONS_BY_LANG.hi;
+
+function getQuestion(lang: AppLang, field: FieldKey): string {
+  return (QUESTIONS_BY_LANG[lang] ?? QUESTIONS_BY_LANG.hi)[field];
+}
+
+const DONE_MSG_BY_LANG: Record<AppLang, string> = {
+  hi: "Sab jaankari mil gayi. Ab ek baar check kar lijiye.",
+  en: "All details captured. Please review and confirm.",
+  mr: "सर्व माहिती मिळाली आहे. कृपया एकदा तपासून पहा.",
+};
+
+const BULK_MSG_BY_LANG: Record<AppLang, string> = {
+  hi: "Baaki bachi jaankari ko 'not recorded' kar dein?",
+  en: "Mark the remaining fields as 'not recorded'?",
+  mr: "उरलेली माहिती 'नोंद नाही' (not recorded) म्हणून ठेवायची का?",
 };
 
 const FIELD_SHORT_NAMES: Record<FieldKey, string> = {
@@ -93,15 +134,83 @@ const CHIPS_FOR_FIELD: Partial<Record<FieldKey, QuickReplyChip[]>> = {
   ],
 };
 
+function getChipsForField(lang: AppLang, field: FieldKey): QuickReplyChip[] | undefined {
+  if (lang === "en") {
+    const enMap: Partial<Record<FieldKey, QuickReplyChip[]>> = {
+      pregnancy_month: [
+        { label: "5th month", value: "5va mahina" },
+        { label: "7th month", value: "7va mahina" },
+        { label: "9th month", value: "9va mahina" },
+        { label: "Not recorded", value: "not recorded" },
+      ],
+      weight_kg: [{ label: "Not recorded", value: "not recorded" }],
+      iron_given: [
+        { label: "Yes", value: "Haan" },
+        { label: "No", value: "Nahi" },
+        { label: "Not recorded", value: "not recorded" },
+      ],
+      hemoglobin: [
+        { label: "Not checked", value: "Check nahi hua" },
+        { label: "Not recorded", value: "not recorded" },
+      ],
+      next_visit: [
+        { label: "Next week", value: "Agle hafte" },
+        { label: "Tomorrow", value: "Kal" },
+        { label: "Not recorded", value: "not recorded" },
+      ],
+    };
+    return enMap[field];
+  }
+  if (lang === "mr") {
+    const mrMap: Partial<Record<FieldKey, QuickReplyChip[]>> = {
+      pregnancy_month: [
+        { label: "५वा महिना", value: "5va mahina" },
+        { label: "७वा महिना", value: "7va mahina" },
+        { label: "९वा महिना", value: "9va mahina" },
+        { label: "नोंद नाही", value: "not recorded" },
+      ],
+      weight_kg: [{ label: "नोंद नाही", value: "not recorded" }],
+      iron_given: [
+        { label: "होय", value: "Haan" },
+        { label: "नाही", value: "Nahi" },
+        { label: "नोंद नाही", value: "not recorded" },
+      ],
+      hemoglobin: [
+        { label: "तपासणी नाही", value: "Check nahi hua" },
+        { label: "नोंद नाही", value: "not recorded" },
+      ],
+      next_visit: [
+        { label: "पुढच्या आठवड्यात", value: "Agle hafte" },
+        { label: "उद्या", value: "Kal" },
+        { label: "नोंद नाही", value: "not recorded" },
+      ],
+    };
+    return mrMap[field];
+  }
+  return CHIPS_FOR_FIELD[field];
+}
+
 const YES_NO_CHIPS: QuickReplyChip[] = [
   { label: "Haan", value: "Haan" },
   { label: "Nahi", value: "Nahi" },
 ];
 
+function getYesNoChips(lang: AppLang): QuickReplyChip[] {
+  if (lang === "en") return [{ label: "Yes", value: "Haan" }, { label: "No", value: "Nahi" }];
+  if (lang === "mr") return [{ label: "होय", value: "Haan" }, { label: "नाही", value: "Nahi" }];
+  return YES_NO_CHIPS;
+}
+
 const BULK_OFFER_CHIPS: QuickReplyChip[] = [
   { label: "Haan", value: "Haan" },
   { label: "Nahi, ek ek poochho", value: "Nahi, ek ek poochho" },
 ];
+
+function getBulkOfferChips(lang: AppLang): QuickReplyChip[] {
+  if (lang === "en") return [{ label: "Yes", value: "Haan" }, { label: "No, ask one by one", value: "Nahi, ek ek poochho" }];
+  if (lang === "mr") return [{ label: "होय", value: "Haan" }, { label: "नाही, एक एक विचारा", value: "Nahi, ek ek poochho" }];
+  return BULK_OFFER_CHIPS;
+}
 
 let msgCounter = 0;
 function makeMsg(
@@ -152,6 +261,7 @@ function finishState(state: DialogueState): {
   state: DialogueState;
   messages: ChatMessage[];
 } {
+  const lang = state.draft.lang;
   return {
     state: {
       ...state,
@@ -160,7 +270,7 @@ function finishState(state: DialogueState): {
       done: true,
     },
     messages: [
-      makeMsg("assistant", "Sab jaankari mil gayi. Ab ek baar check kar lijiye."),
+      makeMsg("assistant", DONE_MSG_BY_LANG[lang] ?? DONE_MSG_BY_LANG.hi),
     ],
   };
 }
@@ -169,10 +279,17 @@ function advanceToNextQuestion(state: DialogueState): {
   state: DialogueState;
   messages: ChatMessage[];
 } {
+  const lang = state.draft.lang;
   // 1. Check any pending typo-check field first
   const typoField = findNextNeedsCheck(state.draft);
   if (typoField) {
     const val = state.draft.values[typoField];
+    const typoText =
+      lang === "en"
+        ? `${FIELD_SHORT_NAMES[typoField]} is ${val} — Is this right?`
+        : lang === "mr"
+        ? `${FIELD_SHORT_NAMES[typoField]} ${val} दिले आहे — हे बरोबर आहे का?`
+        : `${FIELD_SHORT_NAMES[typoField]} ${val} diya hai — Ye sahi hai?`;
     return {
       state: {
         ...state,
@@ -180,13 +297,7 @@ function advanceToNextQuestion(state: DialogueState): {
         currentField: typoField,
         retryCount: 0,
       },
-      messages: [
-        makeMsg(
-          "assistant",
-          `${FIELD_SHORT_NAMES[typoField]} ${val} diya hai — Ye sahi hai?`,
-          YES_NO_CHIPS
-        ),
-      ],
+      messages: [makeMsg("assistant", typoText, getYesNoChips(lang))],
     };
   }
 
@@ -216,8 +327,8 @@ function advanceToNextQuestion(state: DialogueState): {
       messages: [
         makeMsg(
           "assistant",
-          "Baaki bachi jaankari ko 'not recorded' kar dein?",
-          BULK_OFFER_CHIPS
+          BULK_MSG_BY_LANG[lang] ?? BULK_MSG_BY_LANG.hi,
+          getBulkOfferChips(lang)
         ),
       ],
     };
@@ -237,7 +348,11 @@ function advanceToNextQuestion(state: DialogueState): {
       retryCount: 0,
     },
     messages: [
-      makeMsg("assistant", QUESTIONS[nextField], CHIPS_FOR_FIELD[nextField]),
+      makeMsg(
+        "assistant",
+        getQuestion(lang, nextField),
+        getChipsForField(lang, nextField)
+      ),
     ],
   };
 }

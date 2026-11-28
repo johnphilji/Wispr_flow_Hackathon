@@ -1,84 +1,88 @@
 /**
- * TranscriptBox – editable textarea for the visit narration.
- * Interim speech text is shown in grey while speaking and appended as final text arrives.
- * Includes a Clear button (56px+ touch target).
+ * TranscriptBox – warm notebook Card with auto-growing 20px editable textarea,
+ * localized to the active language.
  */
 
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import { Card, Icon } from "@/components/ui";
 
 interface TranscriptBoxProps {
   value: string;
   interimText: string;
   onChange: (newValue: string) => void;
-  onClear: () => void;
   isListening?: boolean;
   isSimulated?: boolean;
+  textareaRef?: React.RefObject<HTMLTextAreaElement>;
 }
 
 export function TranscriptBox({
   value,
   interimText,
   onChange,
-  onClear,
   isListening = false,
   isSimulated = false,
+  textareaRef,
 }: TranscriptBoxProps) {
-  const hasContent = value.length > 0 || interimText.length > 0;
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
+  const internalRef = useRef<HTMLTextAreaElement | null>(null);
+  const activeRef = textareaRef ?? internalRef;
+
+  useEffect(() => {
+    const el = activeRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(140, el.scrollHeight)}px`;
+  }, [value, activeRef]);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
+    <Card raised className="p-0 overflow-hidden space-y-0">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-line bg-bg/50">
         <label
           htmlFor="visit-transcript"
-          className="block text-[18px] font-bold text-brand-text"
+          className="inline-flex items-center gap-1.5 text-secondary font-bold text-ink"
         >
-          Vivaran / Transcript
+          <Icon name="edit" size={16} className="text-ink-soft" />
+          <span>{t.visit.transcriptLabel}</span>
         </label>
 
-        {hasContent && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="rounded-xl border border-brand-border bg-white px-4 py-2 min-h-[56px] min-w-[80px] text-[16px] font-semibold text-gray-700 hover:border-brand-error hover:text-brand-error transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
-            aria-label="Clear transcript"
+        {isSimulated && (
+          <span
+            role="status"
+            className="inline-flex items-center gap-1 rounded-full bg-[#FCEFD2] text-[#7A4B00] px-3 py-1 text-caption font-semibold"
           >
-            Clear / Saaf karein
-          </button>
+            {t.visit.simulatedChip}
+          </span>
         )}
       </div>
 
       {isSimulated && (
-        <div
-          role="status"
-          className="rounded-lg bg-amber-100 border border-amber-400 px-3 py-2 text-[14px] font-semibold text-amber-900"
-        >
-          ⚠️ Simulated demo narration – not live voice
+        <div className="bg-[#FCEFD2]/60 border-b border-line px-4 py-2 text-caption font-semibold text-[#7A4B00]">
+          {t.visit.simulatedBanner}
         </div>
       )}
 
-      <div className="rounded-2xl border border-brand-border bg-white overflow-hidden focus-within:ring-2 focus-within:ring-teal-700 focus-within:border-teal-700">
-        <textarea
-          id="visit-transcript"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Yahan bolein ya apni mulaakat ka vivaran type karein…"
-          rows={5}
-          className="w-full px-4 py-3 text-[18px] leading-relaxed text-brand-text bg-white placeholder:text-gray-400 resize-y focus:outline-none min-h-[140px]"
-        />
+      <textarea
+        ref={activeRef}
+        id="visit-transcript"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t.visit.transcriptPlaceholder}
+        rows={4}
+        className="w-full px-4 py-3 text-[20px] leading-[30px] text-ink bg-surface-raised placeholder:text-ink-faint resize-none focus:outline-none min-h-[140px]"
+      />
 
-        {/* Interim live text shown in grey while speaking */}
-        {(isListening || interimText.length > 0) && (
-          <div
-            aria-live="polite"
-            className="border-t border-brand-border bg-gray-50 px-4 py-2.5 text-[18px] text-gray-500 italic min-h-[44px]"
-          >
-            {interimText ? interimText : "Sun raha hoon…"}
-          </div>
-        )}
-      </div>
-    </div>
+      {(isListening || interimText.length > 0) && (
+        <div
+          aria-live="polite"
+          className="border-t border-line bg-bg px-4 py-2.5 text-body text-ink-soft italic"
+        >
+          {interimText || t.visit.listeningShort}
+        </div>
+      )}
+    </Card>
   );
 }
-

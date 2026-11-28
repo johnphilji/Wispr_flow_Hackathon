@@ -1,34 +1,28 @@
 /**
- * DigitalRecordView – structured digital record projection of a VisitRecord.
- * Shows labelled field cards with status, inline "Edit field" action,
- * and a read-only JSON preview with Copy button.
+ * DigitalRecordView – structured digital record projection, localized.
  */
 
 "use client";
 
 import React, { useState } from "react";
-import type { FieldKey, Status, VisitRecord } from "@/lib/types";
+import type { FieldKey, VisitRecord } from "@/lib/types";
 import { toDigitalRecord } from "@/lib/record";
-import { FieldCard } from "./FieldCard";
-import { FieldEditor } from "./FieldEditors";
+import { getTranslations, useAppLang } from "@/lib/i18n";
 import { InputModeTag } from "./InputModeTag";
+import { Button, Card, Icon, StatusPill, Toast } from "./ui";
 
 interface DigitalRecordViewProps {
   record: VisitRecord;
-  onEditField?: (
-    key: FieldKey,
-    newValue: string | number | boolean | undefined,
-    newStatus: Status,
-    note?: string
-  ) => void;
+  onRequestEditField?: (key: FieldKey) => void;
 }
 
 export function DigitalRecordView({
   record,
-  onEditField,
+  onRequestEditField,
 }: DigitalRecordViewProps) {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
   const digital = toDigitalRecord(record);
-  const [editingKey, setEditingKey] = useState<FieldKey | null>(null);
   const [copied, setCopied] = useState(false);
 
   const jsonText = JSON.stringify(digital.json, null, 2);
@@ -37,7 +31,7 @@ export function DigitalRecordView({
     try {
       await navigator.clipboard.writeText(jsonText);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 2500);
     } catch {
       // Clipboard unavailable
     }
@@ -50,70 +44,77 @@ export function DigitalRecordView({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-[20px] font-bold text-brand-text">
-            2. Structured Digital Record
+          <h3 className="text-h2 font-bold text-ink">
+            {t.registers.digitalViewTitle}
           </h3>
-          <p className="text-[14px] text-amber-800 font-medium">
-            Illustrative structured record – not connected to any government system
+          <p className="text-caption text-ink-soft">
+            {t.registers.digitalCaption}
           </p>
         </div>
         <InputModeTag mode={digital.input_mode} size="sm" />
       </div>
 
-      {/* Field cards with Edit field action */}
-      <div className="space-y-3">
-        {digital.fields.map((f) => {
-          const isEditing = editingKey === f.key;
-          const meta = record.meta?.[f.key] ?? { status: f.status };
-          return (
-            <div key={f.key}>
-              <FieldCard fieldKey={f.key} value={f.value} meta={meta} />
-              {onEditField && (
-                <div className="px-4 pb-3 -mt-2 bg-white rounded-b-2xl border-x border-b border-brand-border">
-                  {!isEditing ? (
-                    <button
-                      type="button"
-                      onClick={() => setEditingKey(f.key)}
-                      className="rounded-xl border border-gray-300 bg-gray-50 px-4 py-2 min-h-[56px] text-[16px] font-semibold text-teal-800 hover:bg-teal-50 hover:border-teal-700 transition-colors"
-                    >
-                      ✏️ Edit field
-                    </button>
-                  ) : (
-                    <FieldEditor
-                      fieldKey={f.key}
-                      currentValue={f.value}
-                      onSave={(val, status, note) => {
-                        onEditField(f.key, val, status, note);
-                        setEditingKey(null);
-                      }}
-                      onCancel={() => setEditingKey(null)}
-                    />
-                  )}
-                </div>
+      {/* Grouped field rows */}
+      <Card className="p-0 overflow-hidden divide-y divide-line">
+        {digital.fields.map((f) => (
+          <div key={f.key} className="px-4 py-4 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-body font-bold text-ink leading-tight">
+                {t.fields[f.key]}
+              </p>
+              <StatusPill status={f.status} />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-h2 font-semibold text-ink break-words min-w-0">
+                {f.displayValue}
+              </p>
+
+              {onRequestEditField && (
+                <button
+                  type="button"
+                  onClick={() => onRequestEditField(f.key)}
+                  aria-label={`Edit ${t.fields[f.key]}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-bg-deep border border-line px-3.5 py-2 min-h-[48px] text-caption font-semibold text-primary-ink hover:border-primary press-feedback shrink-0"
+                >
+                  <Icon name="edit" size={15} />
+                  <span>{t.confirm.editBtn}</span>
+                </button>
               )}
             </div>
-          );
-        })}
-      </div>
 
-      {/* Read-only JSON preview + Copy button */}
-      <div className="rounded-2xl border border-brand-border bg-white overflow-hidden">
-        <div className="flex items-center justify-between gap-2 px-4 py-3 bg-gray-50 border-b border-brand-border">
-          <span className="text-[15px] font-bold text-gray-700">
-            JSON Preview (read-only)
-          </span>
-          <button
-            type="button"
-            onClick={handleCopyJson}
-            className="rounded-xl border border-teal-700 bg-teal-50 px-4 py-2 min-h-[56px] text-[15px] font-semibold text-teal-900 hover:bg-teal-100 transition-colors"
-          >
-            {copied ? "✓ Copied" : "Copy JSON"}
-          </button>
-        </div>
-        <pre className="p-4 text-[13px] leading-relaxed text-gray-800 overflow-x-auto bg-white">
-          {jsonText}
-        </pre>
-      </div>
+            {f.source_phrase && (
+              <p className="text-caption text-ink-soft bg-bg rounded-input px-3 py-1.5 border border-line">
+                <span className="font-semibold">{t.registers.heardLabel}</span>{" "}
+                &ldquo;{f.source_phrase}&rdquo;
+              </p>
+            )}
+          </div>
+        ))}
+      </Card>
+
+      {/* Collapsible JSON preview + Copy button + Toast */}
+      <Card className="space-y-3">
+        <details>
+          <summary className="cursor-pointer font-bold text-secondary text-ink min-h-[48px] flex items-center justify-between">
+            <span>{t.registers.jsonPreview}</span>
+          </summary>
+
+          <div className="pt-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button variant="secondary" size="md" onClick={handleCopyJson}>
+                <Icon name="copy" size={18} />
+                <span>{t.registers.copyJson}</span>
+              </Button>
+              {copied && <Toast message={t.registers.copiedJson} tone="success" />}
+            </div>
+
+            <pre className="p-3 rounded-input bg-bg border border-line text-caption leading-relaxed text-ink overflow-x-auto">
+              {jsonText}
+            </pre>
+          </div>
+        </details>
+      </Card>
     </section>
   );
 }

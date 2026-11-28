@@ -60,6 +60,7 @@ function capitaliseRomanName(raw: string): string {
 const NAME_STOPWORDS = new Set([
   "aaj", "kal", "parso", "unke", "unka", "unki", "is", "us", "yahan", "wahan",
   "mein", "main", "hum", "ham", "mere", "meri", "apne", "apni", "kisi",
+  "nahi", "nahin", "नहीं",
   "आज", "कल", "परसों", "उनके", "उनका", "उनकी", "इस", "उस", "मैं", "हम", "मेरे", "अपने",
 ]);
 
@@ -156,47 +157,58 @@ export function extractDraft(
     if (values.woman_name) break;
   }
 
-  // 3. pregnancy_month
+  // 3. pregnancy_month (use last match to honour self-corrections like "saatva mahina nahi, aathva mahina")
   const monthTokenPattern = `(${ORDINAL_WORDS_PATTERN}|${NUMBER_WORDS_PATTERN}|\\d+(?:st|nd|rd|th)?)`;
   const monthRegex = new RegExp(
     `${monthTokenPattern}\\s+(?:mahina|mahine|month|महीना|महीने)`,
-    "i"
+    "gi"
   );
-  const monthMatch = monthRegex.exec(norm);
-  if (monthMatch) {
-    const parsed = parseHindiOrdinal(monthMatch[1]);
+  let monthMatch: RegExpExecArray | null;
+  let lastMonthMatch: RegExpExecArray | null = null;
+  while ((monthMatch = monthRegex.exec(norm)) !== null) {
+    lastMonthMatch = monthMatch;
+  }
+  if (lastMonthMatch) {
+    const parsed = parseHindiOrdinal(lastMonthMatch[1]);
     if (parsed !== null) {
       values.pregnancy_month = parsed;
       meta.pregnancy_month = {
         status: parsed < 1 || parsed > 9 ? "needs_check" : "extracted",
-        source_phrase: orig.slice(monthMatch.index, monthMatch.index + monthMatch[0].length),
+        source_phrase: orig.slice(
+          lastMonthMatch.index,
+          lastMonthMatch.index + lastMonthMatch[0].length
+        ),
         note: parsed < 1 || parsed > 9 ? "Typo check: month outside 1–9" : undefined,
       };
     }
   }
 
-  // 4. weight_kg
+  // 4. weight_kg (use last match to honour self-corrections)
   const numOrWord = `(\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`;
   const weightPatterns: Array<{ regex: RegExp; group: number }> = [
     {
-      regex: new RegExp(`${numOrWord}\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`, "i"),
+      regex: new RegExp(`${numOrWord}\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`, "gi"),
       group: 1,
     },
     {
-      regex: new RegExp(`(?:wajan|weight|wt|वजन|वज़न)\\s*(?:hai|है|:|-)?\\s*${numOrWord}`, "i"),
+      regex: new RegExp(`(?:wajan|weight|wt|वजन|वज़न)\\s*(?:hai|है|:|-)?\\s*${numOrWord}`, "gi"),
       group: 1,
     },
   ];
 
   for (const { regex, group } of weightPatterns) {
-    const wm = regex.exec(norm);
-    if (wm) {
-      const val = parseHindiNumber(wm[group]);
+    let wm: RegExpExecArray | null;
+    let lastWm: RegExpExecArray | null = null;
+    while ((wm = regex.exec(norm)) !== null) {
+      lastWm = wm;
+    }
+    if (lastWm) {
+      const val = parseHindiNumber(lastWm[group]);
       if (val !== null) {
         values.weight_kg = val;
         meta.weight_kg = {
           status: val < 25 || val > 150 ? "needs_check" : "extracted",
-          source_phrase: orig.slice(wm.index, wm.index + wm[0].length),
+          source_phrase: orig.slice(lastWm.index, lastWm.index + lastWm[0].length),
           note: val < 25 || val > 150 ? "Typo check: weight outside 25–150 kg" : undefined,
         };
         break;

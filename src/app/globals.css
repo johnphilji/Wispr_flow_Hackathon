@@ -2,70 +2,156 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Design tokens ────────────────────────────────── */
+/* ── Warm Notebook Design Tokens ─────────────────── */
 :root {
-  --color-bg: #FAF7F2;
-  --color-text: #1F2937;
-  --color-teal: #0F766E;
-  --color-border: #E5DED3;
-  --color-warning: #B54708;
-  --color-error: #B42318;
+  --bg: #FBF6EE;
+  --bg-deep: #F4EBDD;
+  --surface: #FFFDF9;
+  --surface-raised: #FFFFFF;
+  --line: #E8DDCB;
+
+  --ink: #2A2420;
+  --ink-soft: #5E554C;
+  --ink-faint: #8A8074;
+
+  --primary: #2C7A6E;
+  --primary-press: #236459;
+  --primary-tint: #E3F0EC;
+  --primary-ink: #1D5C52;
+
+  --rec: #C8643C;
+  --rec-tint: #FBE5D6;
+
+  --danger: #B42318;
 }
 
 /* ── Base ─────────────────────────────────────────── */
 html {
   font-size: 18px;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans",
+    "Noto Sans Devanagari", system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
 body {
   min-height: 100dvh;
-  background-color: var(--color-bg);
+  background-color: var(--bg);
+  color: var(--ink);
   overflow-x: hidden;
 }
 
-/* ── Mic listening ring animation ────────────────── */
-@keyframes mic-pulse {
-  0%   { transform: scale(1);   opacity: 0.7; }
-  50%  { transform: scale(1.25); opacity: 0.3; }
-  100% { transform: scale(1);   opacity: 0.7; }
+/* ── Inputs (18px+ prevents iOS zoom) ────────────── */
+input,
+textarea,
+select {
+  font-size: 18px;
+  line-height: 28px;
 }
 
-.mic-ring {
-  animation: mic-pulse 1.4s ease-in-out infinite;
-}
-
-/* Respect prefers-reduced-motion */
-@media (prefers-reduced-motion: reduce) {
-  .mic-ring {
-    animation: none;
-    opacity: 0.4;
-  }
-}
-
-/* ── Utility overrides ───────────────────────────── */
-.text-brand-text  { color: var(--color-text); }
-.bg-brand-bg      { background-color: var(--color-bg); }
-.bg-brand-teal    { background-color: var(--color-teal); }
-.border-brand-border { border-color: var(--color-border); }
-.text-brand-teal  { color: var(--color-teal); }
-.text-brand-warning { color: var(--color-warning); }
-.text-brand-error { color: var(--color-error); }
-
-/* Touch target minimum & visible keyboard focus rings */
-button, a[role="button"] {
-  min-height: 56px;
+/* ── Touch targets & focus rings ─────────────────── */
+button,
+a[role="button"],
+summary {
+  min-height: 48px;
+  touch-action: manipulation;
 }
 
 :focus-visible {
-  outline: 3px solid #0F766E;
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* ── Motion (strictly purposeful) ────────────────── */
+@keyframes mic-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+}
+
+@keyframes screen-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.mic-ring {
+  animation: mic-pulse 1.5s ease-in-out infinite;
+}
+
+.screen-enter {
+  animation: screen-fade 180ms ease-out;
+}
+
+.check-scale-in {
+  animation: check-pop 220ms ease-out forwards;
+}
+
+.press-feedback {
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.press-feedback:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .mic-ring,
+  .screen-enter,
+  .check-scale-in {
+    animation: none !important;
+  }
+  .mic-ring {
+    opacity: 0.45;
+  }
+  .press-feedback,
+  .press-feedback:active:not(:disabled) {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ── Legacy utility aliases ──────────────────────── */
+.text-brand-text { color: var(--ink); }
+.bg-brand-bg { background-color: var(--bg); }
+.bg-brand-teal { background-color: var(--primary); }
+.border-brand-border { border-color: var(--line); }
+.text-brand-teal { color: var(--primary); }
+.text-brand-warning { color: #7A4B00; }
+.text-brand-error { color: var(--danger); }
 
 /* ── Print stylesheet for RegisterView ───────────── */
 @media print {
@@ -102,4 +188,3 @@ button, a[role="button"] {
     background: #ffffff !important;
   }
 }
-

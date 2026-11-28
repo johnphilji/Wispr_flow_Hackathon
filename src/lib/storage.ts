@@ -103,6 +103,8 @@ export function saveRecord(input: VisitDraft | VisitRecord): VisitRecord {
       updated_at: now,
       input_mode: draft.input_mode,
       lang: draft.lang,
+      household_id: draft.household_id,
+      correction_history: draft.correction_history,
       values: { ...draft.values },
       meta: { ...draft.meta },
       beneficiary_name: draft.values.woman_name,
