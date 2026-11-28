@@ -1,0 +1,184 @@
+/**
+ * Core domain types for ASHA Voice Register.
+ * All fields are explicitly optional – missing = missing; we never invent values.
+ */
+
+import type { AppLang } from "./lang";
+
+export type InputMode =
+  | "microphone"
+  | "microphone_edited"
+  | "typed"
+  | "simulated";
+
+export type FieldKey =
+  | "woman_name"
+  | "pregnancy_month"
+  | "weight_kg"
+  | "iron_given"
+  | "hemoglobin"
+  | "next_visit"
+  | "blood_pressure"
+  | "visit_date";
+
+export type Status =
+  | "extracted"
+  | "assumed"
+  | "needs_check"
+  | "missing"
+  | "confirmed"
+  | "not_recorded";
+
+export interface FieldMeta {
+  status: Status;
+  source_phrase?: string;
+  proposed_iso?: string;
+  note?: string;
+}
+
+export interface VisitValues {
+  woman_name?: string;
+  pregnancy_month?: number;
+  weight_kg?: number;
+  iron_given?: boolean;
+  hemoglobin?: number | "not_recorded";
+  next_visit?: string; // ISO YYYY-MM-DD (proposed)
+  blood_pressure?: string;
+  visit_date?: string; // ISO YYYY-MM-DD
+}
+
+export interface VisitDraft {
+  transcript: string;
+  input_mode: InputMode;
+  lang: AppLang;
+  values: VisitValues;
+  meta: Record<FieldKey, FieldMeta>;
+}
+
+/** A single household visit record */
+export interface VisitRecord {
+  id: string;
+  created_at: string; // ISO-8601
+  updated_at: string; // ISO-8601
+  input_mode: InputMode;
+  lang?: AppLang;
+
+  // --- Structured values + metadata ---
+  values?: VisitValues;
+  meta?: Partial<Record<FieldKey, FieldMeta>>;
+
+  // --- Household ---
+  household_name?: string;       // परिवार का नाम
+  village?: string;              // गाँव
+  ward_number?: string;          // वार्ड / मोहल्ला
+
+  // --- Beneficiary ---
+  beneficiary_name?: string;     // लाभार्थी का नाम
+  age?: number;                  // आयु (वर्ष)
+  sex?: "M" | "F" | "Other";    // लिंग
+
+  // --- Visit ---
+  visit_date?: string;           // मुलाकात तारीख (YYYY-MM-DD)
+  visit_date_assumed?: boolean;  // true if defaulted to today (shown as "assumed")
+  purpose?: string;              // मुलाकात का उद्देश्य
+
+  // --- Maternal health (only shown if applicable) ---
+  is_pregnant?: boolean;         // गर्भवती?
+  pregnancy_month?: number;      // गर्भ का महीना (1-9)
+
+  // --- Child health (only shown if beneficiary is child) ---
+  child_weight_kg?: number;      // वजन (kg)
+  immunisation_given?: string;   // टीका दिया
+
+  // --- Services ---
+  services_provided?: string;    // सेवाएँ दी गईं
+  referral?: string;             // रेफरल
+
+  // --- Follow-up ---
+  next_visit_date?: string;      // अगली मुलाकात (YYYY-MM-DD)
+  notes?: string;                // नोट्स
+
+  // --- Honesty metadata ---
+  raw_narration?: string;        // verbatim transcript
+  confirmed?: boolean;           // worker explicitly confirmed the record
+}
+
+/** An in-progress draft (before confirmation) */
+export interface Draft {
+  id: string;
+  input_mode: InputMode;
+  fields: Partial<VisitRecord>;
+  raw_narration?: string;
+  pending_field?: keyof VisitRecord; // which field we are asking about
+  typo_check?: TypoCheck;
+  /** Fields that the worker has already confirmed as correct (typo check passed) */
+  typo_cleared?: Set<keyof VisitRecord>;
+  created_at: string;
+}
+
+export interface TypoCheck {
+  field: keyof VisitRecord;
+  value: number;
+  question: string; // e.g. "Vajan 18 kg – ye sahi hai? (typo check)"
+}
+
+/** Dialogue state machine states */
+export type DialoguePhase =
+  | "idle"
+  | "listening"
+  | "extracting"
+  | "asking_followup"
+  | "typo_check"
+  | "awaiting_confirmation"
+  | "confirmed"
+  | "error";
+
+export interface DialogueState {
+  phase: DialoguePhase;
+  draft: Draft | null;
+  saved_record: VisitRecord | null;
+  message: string; // message to show the worker
+  error?: string;
+}
+
+/** Fields in priority order for follow-up questions */
+export const REQUIRED_FIELDS: Array<keyof VisitRecord> = [
+  "beneficiary_name",
+  "village",
+  "visit_date",
+  "purpose",
+];
+
+export const OPTIONAL_FOLLOWUP_FIELDS: Array<keyof VisitRecord> = [
+  "household_name",
+  "age",
+  "sex",
+  "ward_number",
+  "is_pregnant",
+  "pregnancy_month",
+  "child_weight_kg",
+  "immunisation_given",
+  "services_provided",
+  "referral",
+  "next_visit_date",
+];
+
+/** Human-readable prompts for each field (Hindi Roman / Hinglish) */
+export const FIELD_PROMPTS: Partial<Record<keyof VisitRecord, string>> = {
+  beneficiary_name: "Labhaarthi ka naam kya hai?",
+  household_name: "Parivar ka naam kya hai?",
+  village: "Gaon / mohalla kya hai?",
+  ward_number: "Ward number kya hai?",
+  age: "Labhaarthi ki umar kya hai?",
+  sex: "Labhaarthi stri hain, purush hain, ya kuch aur?",
+  visit_date: "Mulaakat ki taareekh kya hai?",
+  purpose: "Is mulaakat ka uddeshy kya tha?",
+  is_pregnant: "Kya labhaarthi garbhavati hain? (haan / nahin)",
+  pregnancy_month: "Garbh ka konsa mahina chal raha hai?",
+  child_weight_kg: "Bachche ka vajan kitna hai (kg mein)?",
+  immunisation_given: "Kaun sa teeka diya gaya?",
+  services_provided: "Kaun si sevaen di gayin?",
+  referral: "Kya referral kiya gaya? Kahan?",
+  next_visit_date: "Agali mulaakat ki taareekh kya rahegi?",
+  notes: "Koi aur note likhna chahenge?",
+};

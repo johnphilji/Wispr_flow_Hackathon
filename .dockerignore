@@ -1,0 +1,30 @@
+# Ignore everything that shouldn't go into the Docker build context
+
+# Git
+.git
+.gitignore
+
+# Node
+node_modules
+
+# Next.js build output (rebuilt inside Docker)
+.next
+out
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Tests / docs
+README.md
+*.test.ts
+jest.config.js
+

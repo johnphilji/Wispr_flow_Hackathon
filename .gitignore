@@ -1,0 +1,28 @@
+# ── Node / npm ──────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Next.js & TypeScript build artifacts ────────────────
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# ── Testing & coverage ──────────────────────────────────
+coverage/
+
+# ── Env files (never commit secrets) ───────────────────
+.env
+.env.*
+!.env.example
+
+# ── OS / editor ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

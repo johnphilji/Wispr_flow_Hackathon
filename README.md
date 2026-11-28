@@ -1,1 +1,110 @@
-# Wispr_flow_Hackathon
+# ASHA Voice Register
+
+ASHA Voice Register is a voice-first digital register prototype built for ASHA (Accredited Social Health Activist) workers in India. A worker narrates a household visit in Hindi, Hinglish, English, or Marathi; the app extracts structured fields in the browser using rule-based matching with exact source phrases, asks one short follow-up question at a time for missing fields, supports single-field voice or text corrections, requires explicit confirmation, saves records locally to `localStorage`, and renders each saved record as both a traditional register-style table and a structured digital record.
+
+---
+
+## Quickstart
+
+**No keys needed.** There are no environment variables, API keys, databases, or external backends.
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:3000** in **Google Chrome** or **Microsoft Edge**.
+
+### Local development (without Docker)
+
+```bash
+npm install
+npm run dev   # http://localhost:3000
+```
+
+Requires Node.js 20+.
+
+---
+
+## Using the Microphone
+
+- Use **Google Chrome** or **Microsoft Edge** (the Web Speech API `SpeechRecognition` / `webkitSpeechRecognition` is not supported in Firefox or all mobile browsers).
+- **Internet connection required**: Browser speech recognition sends audio to the browser vendor's speech service.
+- **Microphone permission**: Allow microphone access in the browser address bar when prompted. If denied or offline, you can type directly into the transcript box at any time.
+
+---
+
+## Simulated Demo Narrations
+
+Inside `/visit`, a collapsed **"Demo narrations (simulated) – not live voice"** section provides three synthetic narrations (complete Hinglish, incomplete Hinglish, and Devanagari Hindi) so judges can test extraction, follow-up questions, corrections, and saving without a microphone.
+
+- Simulated narrations are always tagged `input_mode: "simulated"` (even if edited) and display a **"Simulated demo narration – not live voice"** / **"Simulated input"** badge everywhere they appear, including in `/registers` and `/registers/[id]`.
+
+---
+
+## Honest Limitations
+
+- **Speech recognition quality** on Hindi, Hinglish, and Marathi varies by speaker accent, code-switching, and background noise.
+- **Rule-based extraction** covers common phrasing (names, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, next visit) without any LLM or paid API; unusual phrasing may require answering a follow-up question or editing a field.
+- **Illustrative layouts only**: Both the register view and the structured digital record are illustrative prototypes—not an official government register.
+- **No government integration**: Nothing is connected to any government portal or external health system.
+- **Local browser storage only**: Confirmed records are stored in `localStorage` (`asha.records.v1`). Clearing browser storage removes them, and the app starts empty with no seeded records.
+- **No medical advice**: The app performs no diagnosis or normal/abnormal clinical judgements; the only checks are typo checks (weight outside 25–150 kg or pregnancy month outside 1–9).
+
+---
+
+## Project Structure
+
+```text
+src/
+  app/
+    layout.tsx                  # Root layout + DisclaimerBanner on every page
+    page.tsx                    # Home screen (CTA, language selector, saved registers link)
+    globals.css                 # Tailwind base, design tokens, mic-ring, print stylesheet
+    visit/page.tsx              # 3-step visit flow (capture -> follow-up chat -> confirm & save)
+    registers/page.tsx          # Saved records list (newest first)
+    registers/[id]/page.tsx     # Dual-view detail page (RegisterView + DigitalRecordView + edit/delete)
+  components/
+    AppHeader.tsx               # Sticky header with back & home navigation
+    DisclaimerBanner.tsx        # Top disclaimer banner
+    MicButton.tsx               # 76px mic button with accessible labels & pulsing ring
+    TranscriptBox.tsx           # Editable transcript textarea + grey interim live text
+    FieldCard.tsx               # Field card with bilingual label, value, status chip, source phrase
+    FieldEditors.tsx            # Field-specific inline editors (number, yes/no, date, text)
+    ChatThread.tsx              # Follow-up dialogue bubbles, quick-reply chips, mic & text input
+    ConfirmScreen.tsx           # Review & confirm screen with assumed-date checks & read-back
+    RegisterView.tsx            # Traditional register-style table projection + print button
+    DigitalRecordView.tsx       # Structured digital record projection + JSON preview + Copy
+    InputModeTag.tsx            # microphone / microphone_edited / typed / simulated badge
+  data/
+    demo-narrations.ts          # 3 synthetic demo narrations
+  lib/
+    types.ts                    # Core TypeScript types
+    lang.ts                     # Language preference (localStorage "asha.lang")
+    speech.ts                   # Web Speech API wrapper + error mapping + input_mode helper
+    hindiNumbers.ts             # Hindi number words (1–100), ordinals (1–9), Devanagari digits
+    dates.ts                    # Local-calendar ISO & display date helpers
+    extract.ts                  # Rule-based field extractor with exact source offsets
+    dialogue.ts                 # Pure follow-up & single-field correction state machine
+    storage.ts                  # localStorage CRUD with validation & try/catch
+    record.ts                   # Pure toRegisterRow() and toDigitalRecord() projections
+    __tests__/
+      extract.test.ts           # Extraction unit tests
+      dialogue.test.ts          # Dialogue & correction unit tests
+      storage.test.ts           # Persistence & corruption-recovery unit tests
+      record.test.ts            # Dual-view projection unit tests
+  __tests__/
+    speech.test.ts              # Speech helper & input_mode unit tests
+Dockerfile                      # Multi-stage node:20-alpine build (non-root, port 3000)
+docker-compose.yml              # Single "web" service on 3000:3000 (no env_file)
+.env.example                    # Comment only (no keys needed)
+```
+
+---
+
+## Running Tests & Lint
+
+```bash
+npm test       # Vitest unit tests (41 tests)
+npm run lint   # ESLint
+npm run build  # Production Next.js build
+```
