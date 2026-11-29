@@ -9,6 +9,7 @@
 
 import type { AppLang } from "./lang";
 import type { FieldKey, FieldMeta, VisitDraft, VisitValues } from "./types";
+import type { Mention } from "./live/types";
 import { todayISO, addDaysISO } from "./dates";
 import {
   convertDevanagariDigits,
@@ -335,5 +336,248 @@ export function extractDraft(
   void lang;
 
   return { values, meta };
+}
+
+/**
+ * findMentions(text, lang) – Returns ALL mentions in order with exact [start, end)
+ * offsets into the ORIGINAL text. Used by the Live Register reconciliation engine.
+ */
+export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
+  void lang;
+  const orig = text;
+  const norm = buildSearchString(orig);
+  const mentions: Mention[] = [];
+
+  const FRAC_PREFIX = "(?:sawa|सवा|saadhe|sadhe|साढ़े|साढे|paune|पौने)";
+  const FRAC_STANDALONE = "(?:dhai|ढाई|dedh|डेढ़|डेढ)";
+  const NUM_EXPR = `(?:${FRAC_PREFIX}\\s+(?:\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})|${FRAC_STANDALONE}|\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`;
+
+  // 1. woman_name mentions
+  const nameRegexes: Array<{ regex: RegExp; group: number }> = [
+    {
+      regex: /(?:^|[\s,।.])([^\s,।.]+(?:\s+[^\s,।.]+)?)\s+(?:ke|ki|ka)\s+ghar/gi,
+      group: 1,
+    },
+    {
+      regex: /(?:^|[\s,।.])([^\s,।.]+(?:\s+[^\s,।.]+)?)\s+(?:के|की|का)\s+घर/gi,
+      group: 1,
+    },
+    {
+      regex: /(?:naam|नाम)\s+([^\s,।.]+)/gi,
+      group: 1,
+    },
+  ];
+  for (const { regex, group } of nameRegexes) {
+    let m: RegExpExecArray | null;
+    while ((m = regex.exec(norm)) !== null) {
+      const candidateRaw = m[group].trim();
+      const words = candidateRaw.split(/\s+/).filter((w) => !NAME_STOPWORDS.has(w));
+      if (words.length === 0) continue;
+      const chosen = words[words.length - 1];
+      if (!chosen || NAME_STOPWORDS.has(chosen)) continue;
+      if (["ghar", "घर", "mahila", "महिला", "doctor"].includes(chosen)) continue;
+
+      const rawFirstWord = candidateRaw.split(/\s+/)[0];
+      let startIdx = m.index + (/^[\s,।.]/.test(m[0][0]) ? 1 : 0);
+      if (NAME_STOPWORDS.has(rawFirstWord)) {
+        const idxInOrig = norm.indexOf(chosen, startIdx);
+        if (idxInOrig !== -1) startIdx = idxInOrig;
+      }
+      const endIdx = m.index + m[0].length;
+      mentions.push({
+        field: "woman_name",
+        kind: "typed",
+        value: capitaliseRomanName(chosen),
+        start: startIdx,
+        end: endIdx,
+        phrase: orig.slice(startIdx, endIdx),
+      });
+    }
+  }
+
+  // 2. pregnancy_month mentions
+  const monthTokenPattern = `(${ORDINAL_WORDS_PATTERN}|${NUMBER_WORDS_PATTERN}|\\d+(?:st|nd|rd|th)?)`;
+  const monthRegex = new RegExp(
+    `${monthTokenPattern}\\s+(?:mahina|mahine|month|महीना|महीने)`,
+    "gi"
+  );
+  let mm: RegExpExecArray | null;
+  while ((mm = monthRegex.exec(norm)) !== null) {
+    const parsed = parseHindiOrdinal(mm[1]);
+    if (parsed !== null) {
+      mentions.push({
+        field: "pregnancy_month",
+        kind: "typed",
+        value: parsed,
+        start: mm.index,
+        end: mm.index + mm[0].length,
+        phrase: orig.slice(mm.index, mm.index + mm[0].length),
+      });
+    }
+  }
+
+  // 3. weight_kg mentions
+  const weightRegexes: Array<{ regex: RegExp; group: number }> = [
+    {
+      regex: new RegExp(`(${NUM_EXPR})\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`, "gi"),
+      group: 1,
+    },
+    {
+      regex: new RegExp(`(?:wajan|weight|wt|वजन|वज़न)\\s*(?:hai|है|:|-)?\\s*(${NUM_EXPR})`, "gi"),
+      group: 1,
+    },
+  ];
+  for (const { regex, group } of weightRegexes) {
+    let wm: RegExpExecArray | null;
+    while ((wm = regex.exec(norm)) !== null) {
+      const val = parseHindiNumber(wm[group]);
+      if (val !== null) {
+        mentions.push({
+          field: "weight_kg",
+          kind: "typed",
+          value: val,
+          start: wm.index,
+          end: wm.index + wm[0].length,
+          phrase: orig.slice(wm.index, wm.index + wm[0].length),
+        });
+      }
+    }
+  }
+
+  // 4. iron_given mentions
+  const ironRegex =
+    /(?:iron|आयरन|folic|ifa|goli|गोली|tablet|tablets)[^।.\n]{0,45}?(?:nahi\s+|nahin\s+|not\s+|नहीं\s+)?(?:diye|diya|di|दिए|दिया|दी|given)(?:\s+(?:hain|hai|हैं|है))?/gi;
+  let im: RegExpExecArray | null;
+  while ((im = ironRegex.exec(norm)) !== null) {
+    const clause = im[0];
+    const hasNeg = /(?:^|\s)(?:nahi|nahin|na|not|नहीं|न)(?:\s|$)/i.test(clause);
+    mentions.push({
+      field: "iron_given",
+      kind: "typed",
+      value: !hasNeg,
+      start: im.index,
+      end: im.index + im[0].length,
+      phrase: orig.slice(im.index, im.index + im[0].length),
+    });
+  }
+
+  // 5. hemoglobin mentions
+  const hbNotCheckedRe =
+    /(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन)[^।.\n]{0,40}?(?:(?:check|jaanch)\s+nahi(?:\s+(?:hua|hui|kiya|ki))?|nahi\s+(?:hua|hui|kiya)|not\s+(?:checked|done)|(?:जांच\s+)?नहीं\s+(?:हुआ|हुई|किया))/gi;
+  let hbn: RegExpExecArray | null;
+  while ((hbn = hbNotCheckedRe.exec(norm)) !== null) {
+    mentions.push({
+      field: "hemoglobin",
+      kind: "typed",
+      value: "not_recorded",
+      start: hbn.index,
+      end: hbn.index + hbn[0].length,
+      phrase: orig.slice(hbn.index, hbn.index + hbn[0].length),
+    });
+  }
+  const hbNumRe = new RegExp(
+    `(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन)\\s*(?:hai|is|:|-|का)?\\s*(${NUM_EXPR})`,
+    "gi"
+  );
+  let hbm: RegExpExecArray | null;
+  while ((hbm = hbNumRe.exec(norm)) !== null) {
+    const val = parseHindiNumber(hbm[1]);
+    if (val !== null) {
+      mentions.push({
+        field: "hemoglobin",
+        kind: "typed",
+        value: val,
+        start: hbm.index,
+        end: hbm.index + hbm[0].length,
+        phrase: orig.slice(hbm.index, hbm.index + hbm[0].length),
+      });
+    }
+  }
+
+  // 6. blood_pressure mentions
+  const bpRe = /\b(\d{2,3})\s*\/\s*(\d{2,3})\b/g;
+  let bpm: RegExpExecArray | null;
+  while ((bpm = bpRe.exec(norm)) !== null) {
+    mentions.push({
+      field: "blood_pressure",
+      kind: "typed",
+      value: `${bpm[1]}/${bpm[2]}`,
+      start: bpm.index,
+      end: bpm.index + bpm[0].length,
+      phrase: orig.slice(bpm.index, bpm.index + bpm[0].length),
+    });
+  }
+
+  // 7. Temporal mentions (bare_temporal — grounded in reconcile with direction/context)
+  const temporalRegexes: RegExp[] = [
+    /(?:^|[\s,।.])((?:pichhle|pichle|पिछले|last|agle|agale|अगले|next)\s+(?:hafte|hafta|हफ्ते|हफ़्ते|week|ravivar|raviwar|itwar|somvar|somwar|mangalvar|mangalwar|budhvar|budhwar|guruvar|guruwar|brihaspativar|veervar|shukravar|shanivar|shaniwar|monday|tuesday|wednesday|thursday|friday|saturday|sunday|रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार))(?=[\s,।.]|$)/gi,
+    new RegExp(
+      `(${NUM_EXPR})\\s+(?:din|dino|day|days|दिन|hafte|hafta|week|weeks|हफ्ते|हफ़्ते|mahine|mahina|month|months|महीने|महीना)\\s+(?:pehle|pahle|पहले|ago|baad|bad|बाद|later)`,
+      "gi"
+    ),
+    /\b(\d{1,2})\s+(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर)(?:\s+\d{4})?\b/gi,
+    /(?:^|[\s,।.])(kal|कल|parso|परसों|aaj|आज|tomorrow|yesterday)(?=[\s,।.]|$)/gi,
+  ];
+  for (const tre of temporalRegexes) {
+    let tm: RegExpExecArray | null;
+    while ((tm = tre.exec(norm)) !== null) {
+      const leadOffset = /^[\s,।.]/.test(tm[0][0]) ? 1 : 0;
+      const start = tm.index + leadOffset;
+      const end = tm.index + tm[0].length;
+      const phrase = orig.slice(start, end);
+      mentions.push({
+        kind: "bare_temporal",
+        value: phrase,
+        start,
+        end,
+        phrase,
+      });
+    }
+  }
+
+  // 8. Bare numbers (non-overlapping with typed/temporal mentions)
+  const bareNumRe = new RegExp(
+    `(?:^|[\\s,।.])(${NUM_EXPR})(?=[\\s,।.]|$)`,
+    "gi"
+  );
+  let bnm: RegExpExecArray | null;
+  while ((bnm = bareNumRe.exec(norm)) !== null) {
+    const leadOffset = /^[\s,।.]/.test(bnm[0][0]) ? 1 : 0;
+    const start = bnm.index + leadOffset;
+    const end = bnm.index + bnm[0].length;
+    const overlaps = mentions.some((m) => !(end <= m.start || start >= m.end));
+    if (overlaps) continue;
+    const val = parseHindiNumber(bnm[1]);
+    if (val !== null) {
+      mentions.push({
+        kind: "bare_number",
+        value: val,
+        start,
+        end,
+        phrase: orig.slice(start, end),
+      });
+    }
+  }
+
+  // Sort by start offset, preferring typed mentions on exact start ties
+  mentions.sort((a, b) => {
+    if (a.start !== b.start) return a.start - b.start;
+    if (a.kind === "typed" && b.kind !== "typed") return -1;
+    if (b.kind === "typed" && a.kind !== "typed") return 1;
+    return b.end - a.end;
+  });
+
+  // Remove overlapping bare mentions contained inside typed mentions
+  const deduped: Mention[] = [];
+  for (const m of mentions) {
+    const prev = deduped[deduped.length - 1];
+    if (prev && m.start < prev.end) {
+      // Keep the higher-priority one (already sorted typed-first)
+      continue;
+    }
+    deduped.push(m);
+  }
+
+  return deduped;
 }
 

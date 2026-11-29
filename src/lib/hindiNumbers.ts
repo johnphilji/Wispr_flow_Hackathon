@@ -163,9 +163,9 @@ export const HINDI_ORDINALS: Record<string, number> = {
   "नौवा": 9, "नौवां": 9, "नौवाँ": 9, ninth: 9, "9th": 9, "9va": 9,
 };
 
-/** Parse a number token (digits, Devanagari digits, or Hindi/English number word). */
+/** Parse a number token or fraction phrase (digits, Devanagari digits, Hindi words, or sawa/saadhe/paune/dhai/dedh). */
 export function parseHindiNumber(token: string): number | null {
-  const cleaned = convertDevanagariDigits(token.trim().toLowerCase());
+  const cleaned = convertDevanagariDigits(token.trim().toLowerCase()).replace(/\s+/g, " ");
   if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
     const val = parseFloat(cleaned);
     return Number.isNaN(val) ? null : val;
@@ -173,6 +173,23 @@ export function parseHindiNumber(token: string): number | null {
   if (cleaned in HINDI_NUMBER_WORDS) {
     return HINDI_NUMBER_WORDS[cleaned];
   }
+
+  // Standalone Hindi fractions
+  if (cleaned === "dedh" || cleaned === "डेढ़" || cleaned === "डेढ") return 1.5;
+  if (cleaned === "dhai" || cleaned === "ढाई") return 2.5;
+  if (cleaned === "sawa" || cleaned === "सवा") return 1.25;
+
+  // Compound fractions: sawa N, saadhe/sadhe N, paune N
+  const fracM = /^(sawa|सवा|saadhe|sadhe|साढ़े|साढे|paune|पौने)\s+(.+)$/i.exec(cleaned);
+  if (fracM) {
+    const prefix = fracM[1].toLowerCase();
+    const base = parseHindiNumber(fracM[2]);
+    if (base === null) return null;
+    if (prefix === "sawa" || prefix === "सवा") return base + 0.25;
+    if (prefix === "paune" || prefix === "पौने") return base - 0.25;
+    return base + 0.5;
+  }
+
   return null;
 }
 

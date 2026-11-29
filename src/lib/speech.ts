@@ -10,6 +10,7 @@
 
 import type { AppLang } from "./lang";
 import type { InputMode } from "./types";
+import type { AsrEvent } from "./live/types";
 
 /** Pure helper for input_mode transitions when transcript is edited manually */
 export function nextInputModeOnEdit(
@@ -41,6 +42,7 @@ export interface RecognizerOptions {
   lang: AppLang;
   onInterim: (text: string) => void;
   onFinal: (text: string) => void;
+  onEvent?: (event: AsrEvent) => void;
   onError: (friendlyMessage: string) => void;
   onEnd: () => void;
 }
@@ -124,9 +126,11 @@ export function mapSpeechError(errorCode: string): string | null {
 }
 
 export function createRecognizer(options: RecognizerOptions): RecognizerController {
-  const { lang, onInterim, onFinal, onError, onEnd } = options;
+  const { lang, onInterim, onFinal, onEvent, onError, onEnd } = options;
   let recognition: SpeechRecognitionLike | null = null;
   let isActive = false;
+  let startedAt = 0;
+  let lastFinalChunk = "";
 
   function start() {
     if (isActive) {
@@ -145,6 +149,8 @@ export function createRecognizer(options: RecognizerOptions): RecognizerControll
       instance.interimResults = true;
       instance.lang = SPEECH_LANG_MAP[lang] ?? "hi-IN";
       instance.maxAlternatives = 1;
+      startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+      lastFinalChunk = "";
 
       instance.onresult = (event: SpeechRecognitionEventLike) => {
         let interimBatch = "";
@@ -160,10 +166,22 @@ export function createRecognizer(options: RecognizerOptions): RecognizerControll
           }
         }
 
-        if (finalBatch) {
-          onFinal(finalBatch.trim());
+        const elapsed = Math.round(
+          (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt
+        );
+
+        const cleanFinal = finalBatch.trim();
+        if (cleanFinal && cleanFinal !== lastFinalChunk) {
+          lastFinalChunk = cleanFinal;
+          onFinal(cleanFinal);
+          onEvent?.({ kind: "final", text: cleanFinal, t: elapsed });
         }
-        onInterim(interimBatch.trim());
+
+        const cleanInterim = interimBatch.trim();
+        onInterim(cleanInterim);
+        if (cleanInterim) {
+          onEvent?.({ kind: "interim", text: cleanInterim, t: elapsed });
+        }
       };
 
       instance.onerror = (event: SpeechRecognitionErrorEventLike) => {

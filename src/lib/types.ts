@@ -4,6 +4,7 @@
  */
 
 import type { AppLang } from "./lang";
+import type { Correction as LiveCorrection, FieldEvent as LiveFieldEvent } from "./live/types";
 
 export type InputMode =
   | "microphone"
@@ -43,6 +44,7 @@ export interface VisitValues {
   iron_given?: boolean;
   hemoglobin?: number | "not_recorded";
   next_visit?: string; // ISO YYYY-MM-DD (proposed)
+  last_visit_date?: string; // ISO YYYY-MM-DD
   blood_pressure?: string;
   visit_date?: string; // ISO YYYY-MM-DD
 }
@@ -55,6 +57,8 @@ export interface VisitDraft {
   meta: Record<FieldKey, FieldMeta>;
   household_id?: string;
   correction_history?: CorrectionEntry[];
+  history?: LiveFieldEvent[];
+  corrections?: LiveCorrection[];
 }
 
 export type FollowUpStatus = "pending" | "completed" | "not_completed";
@@ -101,6 +105,9 @@ export interface VisitRecord {
   lang?: AppLang;
   household_id?: string;
   correction_history?: CorrectionEntry[];
+  history?: LiveFieldEvent[];
+  corrections?: LiveCorrection[];
+  last_visit_date?: string;
 
   // --- Structured values + metadata ---
   values?: VisitValues;

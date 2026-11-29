@@ -1,0 +1,185 @@
+/**
+ * HighlightedTranscript – Renders live ASR text with per-field coloured spans
+ * (overlapping spans resolved by priority), muted interim tail, and an editable
+ * fallback textarea. Always shows the simulated label when inputMode === "simulated".
+ */
+
+"use client";
+
+import React, { useState } from "react";
+import type { LiveField, LiveState } from "@/lib/live/types";
+import type { InputMode } from "@/lib/types";
+import { Card, Icon } from "@/components/ui";
+
+interface HighlightedTranscriptProps {
+  state: LiveState;
+  inputMode: InputMode | null;
+  onManualTextChange: (text: string) => void;
+  textareaRef?: React.RefObject<HTMLTextAreaElement>;
+}
+
+const FIELD_SPAN_STYLE: Record<LiveField, string> = {
+  woman_name: "bg-[#E3F0EC] text-[#1D5C52]",
+  pregnancy_month: "bg-[#FCEFD2] text-[#7A4B00]",
+  weight_kg: "bg-[#E3F0EC] text-[#1D5C52]",
+  iron_given: "bg-[#EFE6D6] text-[#2A2420]",
+  hemoglobin: "bg-[#FBE0D8] text-[#8A2E14]",
+  next_visit: "bg-[#FCEFD2] text-[#7A4B00]",
+  last_visit_date: "bg-[#EFE6D6] text-[#5E554C]",
+  blood_pressure: "bg-[#E3F0EC] text-[#1D5C52]",
+  visit_date: "bg-[#EFE6D6] text-[#5E554C]",
+};
+
+interface SpanSegment {
+  text: string;
+  field?: LiveField;
+  isInterim?: boolean;
+}
+
+function buildHighlightedSegments(state: LiveState): SpanSegment[] {
+  const full = [state.finalText, state.interimText].filter(Boolean).join(" ");
+  if (!full) return [];
+
+  const finalLen = state.finalText.length;
+
+  // Collect active spans sorted by start ascending (longer/settled first on tie)
+  const spans: Array<{ field: LiveField; start: number; end: number }> = [];
+  for (const [field, fs] of Object.entries(state.fields) as Array<
+    [LiveField, LiveState["fields"][LiveField]]
+  >) {
+    if (fs.span && fs.value !== null && fs.status !== "missing") {
+      const [s, e] = fs.span;
+      if (s >= 0 && e <= full.length && s < e) {
+        spans.push({ field, start: s, end: e });
+      }
+    }
+  }
+  spans.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // Resolve overlaps by priority (earlier/first-sorted wins)
+  const nonOverlapping: typeof spans = [];
+  for (const sp of spans) {
+    const prev = nonOverlapping[nonOverlapping.length - 1];
+    if (prev && sp.start < prev.end) continue;
+    nonOverlapping.push(sp);
+  }
+
+  const segments: SpanSegment[] = [];
+  let cursor = 0;
+
+  for (const sp of nonOverlapping) {
+    if (sp.start > cursor) {
+      segments.push({
+        text: full.slice(cursor, sp.start),
+        isInterim: cursor >= finalLen && state.interimText.length > 0,
+      });
+    }
+    segments.push({
+      text: full.slice(sp.start, sp.end),
+      field: sp.field,
+      isInterim: sp.start >= finalLen && state.interimText.length > 0,
+    });
+    cursor = sp.end;
+  }
+
+  if (cursor < full.length) {
+    segments.push({
+      text: full.slice(cursor),
+      isInterim: cursor >= finalLen && state.interimText.length > 0,
+    });
+  }
+
+  return segments;
+}
+
+export function HighlightedTranscript({
+  state,
+  inputMode,
+  onManualTextChange,
+  textareaRef,
+}: HighlightedTranscriptProps) {
+  const [editing, setEditing] = useState(false);
+  const fullText = [state.finalText, state.interimText]
+    .filter(Boolean)
+    .join(" ");
+  const segments = buildHighlightedSegments(state);
+
+  return (
+    <Card raised className="p-0 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line bg-bg/60">
+        <span className="inline-flex items-center gap-1.5 text-secondary font-bold text-ink">
+          <Icon name="mic" size={16} className="text-primary-ink" />
+          <span>Live Transcript</span>
+        </span>
+
+        <div className="flex items-center gap-2">
+          {inputMode === "simulated" && (
+            <span className="rounded-full bg-[#FCEFD2] text-[#7A4B00] px-2.5 py-0.5 text-caption font-semibold">
+              Simulated
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full bg-surface border border-line px-3 py-1 min-h-[40px] text-caption font-semibold text-primary-ink hover:border-primary"
+          >
+            <Icon name="edit" size={14} />
+            <span>{editing ? "Highlight view" : "Type / Edit"}</span>
+          </button>
+        </div>
+      </div>
+
+      {inputMode === "simulated" && (
+        <div className="bg-[#FCEFD2]/60 border-b border-line px-4 py-2 text-caption font-semibold text-[#7A4B00]">
+          Simulated demo narration – not live voice
+        </div>
+      )}
+
+      {editing ? (
+        <textarea
+          ref={textareaRef}
+          value={fullText}
+          onChange={(e) => onManualTextChange(e.target.value)}
+          placeholder="Yahan aapki baat dikhegi"
+          aria-label="Editable visit transcript"
+          rows={4}
+          className="w-full px-4 py-3 text-[20px] leading-[30px] text-ink bg-surface-raised placeholder:text-ink-faint resize-y focus:outline-none min-h-[140px]"
+        />
+      ) : (
+        <div
+          className="px-4 py-3 text-[20px] leading-[32px] min-h-[120px] text-ink break-words"
+          onClick={() => setEditing(true)}
+          role="region"
+          aria-label="Highlighted spoken transcript"
+        >
+          {segments.length === 0 ? (
+            <span className="text-ink-faint">Yahan aapki baat dikhegi</span>
+          ) : (
+            segments.map((seg, i) =>
+              seg.field ? (
+                <mark
+                  key={i}
+                  className={[
+                    "rounded px-1.5 py-0.5 font-semibold",
+                    FIELD_SPAN_STYLE[seg.field],
+                    seg.isInterim ? "opacity-75 italic" : "",
+                  ].join(" ")}
+                >
+                  {seg.text}
+                </mark>
+              ) : (
+                <span
+                  key={i}
+                  className={seg.isInterim ? "text-ink-soft italic" : undefined}
+                >
+                  {seg.text}
+                </span>
+              )
+            )
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+

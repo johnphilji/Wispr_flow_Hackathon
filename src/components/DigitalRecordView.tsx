@@ -93,6 +93,23 @@ export function DigitalRecordView({
         ))}
       </Card>
 
+      {/* Corrections section */}
+      {record.corrections && record.corrections.length > 0 && (
+        <Card className="space-y-2">
+          <h4 className="text-secondary font-bold text-ink">Corrections</h4>
+          <ul className="space-y-1 text-caption text-ink-soft">
+            {record.corrections.map((c, idx) => (
+              <li key={`${c.field}-${idx}`}>
+                <span className="font-semibold text-ink">{c.field}:</span>{" "}
+                <del>{String(c.from)}</del> →{" "}
+                <strong className="text-ink">{String(c.to)}</strong>{" "}
+                <span className="opacity-80">(&ldquo;{c.cue}&rdquo;)</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {/* Collapsible JSON preview + Copy button + Toast */}
       <Card className="space-y-3">
         <details>

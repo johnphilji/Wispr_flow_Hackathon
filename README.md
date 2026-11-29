@@ -41,6 +41,18 @@ Inside `/visit`, a collapsed **"Demo narrations (simulated) – not live voice"*
 
 ---
 
+## Live Register
+
+While the health worker speaks (or replays the simulated timeline via **"Replay recorded demo (simulated)"**), `reconcile(state, event, refDate)` in `src/lib/live/reconcile.ts` updates the structured visit record live and deterministically:
+
+- **Live & Tentative vs Settled**: Interim speech recognition events (`kind: "interim"`) render tentative fields (`border-dashed` + `"sun raha hoon"` badge), while finalized events (`kind: "final"`) settle fields (`border-solid`) and emit `aria-live="polite"` announcements.
+- **Self-Corrections & Provenance**: Spoken self-corrections (e.g., `"saatva mahina nahi, aathva mahina"`) update the field value, preserve an append-only `corrections` log (`<del>{from}</del> → <strong>{to}</strong>`), and highlight the exact source phrase in the transcript.
+- **Relative Date Grounding**: Hinglish and Hindi relative dates (`"aaj"`, `"kal"`, `"parso"`, `"agle mahine"`, `"pichle hafte"`, `"15 din baad"`) are resolved to exact `YYYY-MM-DD` dates using local calendar arithmetic (`src/lib/live/grounder.ts`), with `resolvedFrom` provenance and single-item inline ambiguity resolution when needed.
+- **Manual Locks**: Manually edited fields are locked so subsequent speech events never overwrite a worker's explicit edit.
+- **Deterministic Replay**: Run `npx tsx scripts/verify-demo.ts` to replay `DEMO_TIMELINE` against multiple reference dates with zero network calls or LLMs.
+
+---
+
 ## Honest Limitations
 
 - **Speech recognition quality** on Hindi, Hinglish, and Marathi varies by speaker accent, code-switching, and background noise.

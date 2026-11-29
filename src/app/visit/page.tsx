@@ -1,9 +1,7 @@
 /**
- * /visit – Calm, thumb-friendly 3-step voice experience with Household Continuity:
- * - Reads optional ?householdId=... to show previous confirmed visit & pending follow-ups
- * - Step 1: Bolo (Mic Orb, auto-growing TranscriptBox, Demo narrations BottomSheet)
- * - Step 2: Poocho (Progress strip + BottomSheet/side panel FieldCards + ChatThread)
- * - Step 3: Pakki karo (Grouped ConfirmScreen + Change Comparison + Follow-up + Explicit Save)
+ * /visit – Live Register (Step 1) + Follow-up Clarification (Step 2) + Confirm (Step 3).
+ * Uses deterministic reconcile(state, event) for live field extraction, self-corrections,
+ * temporal grounding, and provenance.
  */
 
 "use client";
@@ -12,7 +10,8 @@ import React, { Suspense, useEffect, useRef, useState, useCallback } from "react
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { MicButton, type MicState } from "@/components/MicButton";
-import { TranscriptBox } from "@/components/TranscriptBox";
+import { HighlightedTranscript } from "@/components/live/HighlightedTranscript";
+import { LiveRecord } from "@/components/live/LiveRecord";
 import { FieldCard } from "@/components/FieldCard";
 import { ChatThread } from "@/components/ChatThread";
 import { ConfirmScreen } from "@/components/ConfirmScreen";
@@ -25,17 +24,16 @@ import {
   Stepper,
   type StepIndex,
 } from "@/components/ui";
-import { DEMO_NARRATIONS } from "@/data/demo-narrations";
+import { ASR_TIMELINES, replay, type AsrTimeline } from "@/data/asr-timelines";
 import { getLangOption } from "@/lib/lang";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import {
   createRecognizer,
   isSpeechSupported,
-  nextInputModeOnEdit,
   UNSUPPORTED_BROWSER_MESSAGE,
   type RecognizerController,
 } from "@/lib/speech";
-import { extractDraft, FIELD_ORDER } from "@/lib/extract";
+import { FIELD_ORDER } from "@/lib/extract";
 import {
   QUESTION_ORDER,
   start as startDialogue,
@@ -54,13 +52,20 @@ import {
   getPendingFollowUps,
   updateFollowUpStatus,
 } from "@/lib/followups";
-import { formatDisplayDate } from "@/lib/dates";
+import { formatDisplayDate, todayISO } from "@/lib/dates";
+import {
+  createInitialLiveState,
+  lockField,
+  reconcile,
+  resolveAmbiguity,
+} from "@/lib/live/reconcile";
+import { liveStateToVisitDraft } from "@/lib/live/bridge";
+import type { LiveField, LiveState } from "@/lib/live/types";
 import type {
   FieldKey,
   FollowUpAction,
   HouseholdProfile,
   InputMode,
-  VisitDraft,
   VisitRecord,
 } from "@/lib/types";
 
@@ -73,6 +78,7 @@ function VisitFlowInner() {
 
   const [lang] = useAppLang();
   const t = getTranslations(lang);
+  const [refDate] = useState(() => todayISO());
 
   const [household, setHousehold] = useState<HouseholdProfile | null>(null);
   const [previousVisit, setPreviousVisit] = useState<VisitRecord | null>(null);
@@ -82,9 +88,11 @@ function VisitFlowInner() {
   const [micState, setMicState] = useState<MicState>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [transcript, setTranscript] = useState<string>("");
-  const [interimText, setInterimText] = useState<string>("");
+  const [liveState, setLiveState] = useState<LiveState>(() =>
+    createInitialLiveState(todayISO())
+  );
   const [inputMode, setInputMode] = useState<InputMode | null>(null);
+  const [isReplaying, setIsReplaying] = useState(false);
 
   const [step, setStep] = useState<StepIndex>(1);
   const [demoSheetOpen, setDemoSheetOpen] = useState(false);
@@ -95,6 +103,7 @@ function VisitFlowInner() {
   const [highlightedKey, setHighlightedKey] = useState<FieldKey | null>(null);
 
   const recognizerRef = useRef<RecognizerController | null>(null);
+  const cancelReplayRef = useRef<(() => void) | null>(null);
   const transcriptRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -110,6 +119,8 @@ function VisitFlowInner() {
     return () => {
       recognizerRef.current?.abort();
       recognizerRef.current = null;
+      cancelReplayRef.current?.();
+      cancelReplayRef.current = null;
     };
   }, [householdIdParam]);
 
@@ -120,100 +131,126 @@ function VisitFlowInner() {
       return;
     }
 
+    cancelReplayRef.current?.();
+    setIsReplaying(false);
     setErrorMsg(null);
     recognizerRef.current?.abort();
 
     const controller = createRecognizer({
       lang,
-      onInterim: (text) => setInterimText(text),
-      onFinal: (finalChunk) => {
-        setTranscript((prev) => {
-          const trimmedPrev = prev.trim();
-          return trimmedPrev ? `${trimmedPrev} ${finalChunk}` : finalChunk;
-        });
-        setInputMode((prevMode) =>
-          prevMode === "simulated"
+      onInterim: () => {},
+      onFinal: () => {},
+      onEvent: (ev) => {
+        setInputMode((prev) =>
+          prev === "simulated"
             ? "simulated"
-            : prevMode === "microphone_edited"
+            : prev === "microphone_edited"
             ? "microphone_edited"
             : "microphone"
         );
+        setLiveState((prev) => reconcile(prev, ev, refDate));
       },
       onError: (friendlyMessage) => {
         setMicState("error");
         setErrorMsg(friendlyMessage);
-        setInterimText("");
       },
       onEnd: () => {
         setMicState((prev) => (prev === "listening" ? "idle" : prev));
-        setInterimText("");
       },
     });
 
     recognizerRef.current = controller;
     setMicState("listening");
     controller.start();
-  }, [lang]);
+  }, [lang, refDate]);
 
   const handleStopMic = useCallback(() => {
     recognizerRef.current?.stop();
     setMicState("idle");
-    setInterimText("");
   }, []);
 
-  function handleTranscriptChange(newValue: string) {
-    setTranscript(newValue);
-    setInputMode((prev) => nextInputModeOnEdit(prev, newValue));
+  function handleManualTextChange(newText: string) {
+    cancelReplayRef.current?.();
+    setIsReplaying(false);
+    setInputMode((prev) => {
+      if (prev === "simulated") return "simulated";
+      if (prev === "microphone" || prev === "microphone_edited") {
+        return "microphone_edited";
+      }
+      return newText.trim() ? "typed" : null;
+    });
+    const fresh = createInitialLiveState(refDate);
+    setLiveState(
+      newText.trim()
+        ? reconcile(fresh, { kind: "final", text: newText, t: 0 }, refDate)
+        : fresh
+    );
   }
 
   function handleClear() {
     recognizerRef.current?.abort();
+    cancelReplayRef.current?.();
+    setIsReplaying(false);
     setMicState("idle");
     setErrorMsg(null);
-    setTranscript("");
-    setInterimText("");
+    setLiveState(createInitialLiveState(refDate));
     setInputMode(null);
   }
 
-  function handleSelectDemo(text: string) {
+  function handleReplayTimeline(timeline: AsrTimeline) {
     recognizerRef.current?.abort();
+    cancelReplayRef.current?.();
     setMicState("idle");
     setErrorMsg(null);
-    setInterimText("");
-    setTranscript(text);
-    setInputMode("simulated");
     setDemoSheetOpen(false);
+
+    setLiveState(createInitialLiveState(refDate));
+    setInputMode("simulated");
+    setIsReplaying(true);
+
+    const lastT = timeline.events[timeline.events.length - 1]?.t ?? 0;
+    const cancel = replay(
+      timeline.events,
+      (ev) => {
+        setLiveState((prev) => reconcile(prev, ev, refDate));
+        if (ev.t >= lastT) {
+          setIsReplaying(false);
+        }
+      },
+      1.5
+    );
+    cancelReplayRef.current = cancel;
   }
 
   function handleContinueToStep2() {
-    if (!transcript.trim()) return;
+    const fullText = [liveState.finalText, liveState.interimText]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    if (!fullText) return;
+
     recognizerRef.current?.abort();
+    cancelReplayRef.current?.();
+    setIsReplaying(false);
     setMicState("idle");
-    setInterimText("");
 
     const finalMode: InputMode = inputMode ?? "typed";
     setInputMode(finalMode);
 
-    const trimmed = transcript.trim();
-    const { values, meta } = extractDraft(trimmed, lang);
+    const visitDraft = liveStateToVisitDraft(
+      liveState,
+      finalMode,
+      lang,
+      household?.id
+    );
 
-    // If opened from an existing household profile and name wasn't repeated, carry profile name
-    if (household && !values.woman_name) {
-      values.woman_name = household.name;
-      meta.woman_name = {
+    if (household && !visitDraft.values.woman_name) {
+      visitDraft.values.woman_name = household.name;
+      visitDraft.meta.woman_name = {
         status: "confirmed",
         note: "From household profile",
       };
     }
-
-    const visitDraft: VisitDraft = {
-      transcript: trimmed,
-      input_mode: finalMode,
-      lang,
-      values,
-      meta,
-      household_id: household?.id,
-    };
 
     try {
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(visitDraft));
@@ -250,7 +287,9 @@ function VisitFlowInner() {
   }
 
   const langOption = getLangOption(lang);
-  const canContinue = transcript.trim().length > 0;
+  const hasTranscript =
+    [liveState.finalText, liveState.interimText].filter(Boolean).join("").trim()
+      .length > 0;
   const activeDraft = dialogueState?.draft;
 
   const answeredCount = activeDraft
@@ -263,7 +302,11 @@ function VisitFlowInner() {
   return (
     <>
       <AppHeader
-        title={household ? `${t.visit.headerTitle}: ${household.name}` : t.visit.headerTitle}
+        title={
+          household
+            ? `${t.visit.headerTitle}: ${household.name}`
+            : t.visit.headerTitle
+        }
         subtitle={langOption.label}
         showBack
         showHome
@@ -274,7 +317,7 @@ function VisitFlowInner() {
           <Stepper currentStep={step} />
         </div>
 
-        {/* Household Continuity Context Banner (when opened from a household) */}
+        {/* Household Continuity Context Banner */}
         {household && (previousVisit || pendingFollowUps.length > 0) && step < 3 && (
           <div className="max-w-[480px] mx-auto space-y-3">
             {previousVisit && (
@@ -338,10 +381,22 @@ function VisitFlowInner() {
           </div>
         )}
 
-        {/* ── STEP 1 ─────────────────────────────────────────────────────── */}
+        {/* ── STEP 1: LIVE REGISTER ──────────────────────────────────────── */}
         {step === 1 && (
           <div className="max-w-[480px] mx-auto space-y-5">
-            <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => handleReplayTimeline(ASR_TIMELINES[0])}
+                disabled={isReplaying}
+              >
+                {isReplaying
+                  ? "Replaying demo…"
+                  : "Replay recorded demo (simulated)"}
+              </Button>
+            </div>
 
             <Card className="space-y-2 bg-bg-deep/55">
               <p className="text-secondary text-ink">{t.visit.step1Hint}</p>
@@ -375,15 +430,26 @@ function VisitFlowInner() {
               </div>
             )}
 
-            <TranscriptBox
-              value={transcript}
-              interimText={interimText}
-              onChange={handleTranscriptChange}
-              isListening={micState === "listening"}
-              isSimulated={inputMode === "simulated"}
+            {/* Highlighted Transcript */}
+            <HighlightedTranscript
+              state={liveState}
+              inputMode={inputMode}
+              onManualTextChange={handleManualTextChange}
               textareaRef={transcriptRef}
             />
 
+            {/* Live Record Cards */}
+            <LiveRecord
+              state={liveState}
+              onLockField={(field: LiveField, val) =>
+                setLiveState((prev) => lockField(prev, field, val))
+              }
+              onResolveAmbiguity={(field, val) =>
+                setLiveState((prev) => resolveAmbiguity(prev, field, val))
+              }
+            />
+
+            {/* Sticky Thumb-Zone ActionBar */}
             <div
               className="sticky bottom-0 z-10 bg-bg/95 border-t border-line pt-4 pb-3 space-y-4 -mx-5 px-5"
               style={{
@@ -400,7 +466,7 @@ function VisitFlowInner() {
               </div>
 
               <div className="flex items-center gap-2">
-                {transcript.length > 0 && (
+                {hasTranscript && (
                   <Button variant="ghost" size="lg" onClick={handleClear}>
                     {t.visit.clear}
                   </Button>
@@ -408,7 +474,7 @@ function VisitFlowInner() {
                 <Button
                   size="lg"
                   fullWidth
-                  disabled={!canContinue}
+                  disabled={!hasTranscript}
                   onClick={handleContinueToStep2}
                 >
                   {t.visit.continueBtn}
@@ -423,20 +489,19 @@ function VisitFlowInner() {
             >
               <div className="space-y-3">
                 <p className="text-caption font-semibold text-[#7A4B00] bg-[#FCEFD2] rounded-input px-3 py-2">
-                  {t.visit.demoSheetBanner}
+                  Simulated demo narration – not live voice
                 </p>
-                {DEMO_NARRATIONS.map((demo) => (
+                {ASR_TIMELINES.map((tl) => (
                   <button
-                    key={demo.id}
+                    key={tl.id}
                     type="button"
-                    onClick={() => handleSelectDemo(demo.text)}
+                    onClick={() => handleReplayTimeline(tl)}
                     className="w-full text-left rounded-card border border-line bg-surface p-4 min-h-[56px] hover:border-primary hover:bg-primary-tint/30 press-feedback space-y-1"
                   >
                     <p className="text-body font-bold text-primary-ink">
-                      {demo.label}
+                      {tl.label}
                     </p>
-                    <p className="text-caption text-ink-soft">{demo.subtitle}</p>
-                    <p className="text-secondary text-ink">{demo.text}</p>
+                    <p className="text-caption text-ink-soft">{tl.description}</p>
                   </button>
                 ))}
               </div>
@@ -580,7 +645,6 @@ function VisitFlowInner() {
                   household_id: profile.id,
                 });
 
-                // Carry forward confirmed next_visit as a follow-up action
                 if (
                   finalDraft.values.next_visit &&
                   finalDraft.meta.next_visit.status === "confirmed"
