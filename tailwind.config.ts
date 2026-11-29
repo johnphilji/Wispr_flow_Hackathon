@@ -78,8 +78,9 @@ const config: Config = {
         sheet: "28px",
       },
       boxShadow: {
-        soft: "0 1px 2px rgba(74,52,28,0.06)",
-        warm: "0 1px 2px rgba(74,52,28,0.06), 0 8px 24px rgba(74,52,28,0.08)",
+        soft: "0 1px 3px rgba(44,34,20,0.07), 0 1px 2px rgba(44,34,20,0.05)",
+        warm: "0 2px 4px rgba(44,34,20,0.06), 0 8px 28px rgba(44,34,20,0.10)",
+        card: "0 1px 2px rgba(44,34,20,0.06), 0 4px 16px rgba(44,34,20,0.08)",
       },
       minHeight: {
         touch: "56px",

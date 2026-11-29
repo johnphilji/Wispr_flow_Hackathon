@@ -3,7 +3,6 @@
  */
 
 import React from "react";
-import { Card } from "./Card";
 
 interface EmptyStateProps {
   hindiTitle: string;
@@ -17,43 +16,32 @@ export function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <Card className="text-center py-8 px-5 space-y-4">
+    <div className="rounded-[24px] border border-line bg-surface-raised shadow-card text-center py-12 px-6 space-y-5 mt-4">
       <div
         aria-hidden="true"
-        className="mx-auto w-16 h-16 rounded-full bg-bg-deep flex items-center justify-center"
+        className="mx-auto w-20 h-20 rounded-full bg-primary-tint flex items-center justify-center shadow-soft"
       >
         <svg
-          width="32"
-          height="32"
-          viewBox="0 0 32 32"
+          width="40"
+          height="40"
+          viewBox="0 0 40 40"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <rect
-            x="6"
-            y="4"
-            width="20"
-            height="24"
-            rx="4"
-            stroke="#2C7A6E"
-            strokeWidth="2.2"
-          />
-          <path
-            d="M11 11H21M11 16H21M11 21H17"
-            stroke="#5E554C"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
+          <rect x="8" y="6" width="24" height="28" rx="5" stroke="#2C7A6E" strokeWidth="2.5" />
+          <path d="M14 15H26M14 20H26M14 25H20" stroke="#2C7A6E" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="30" cy="12" r="6" fill="#E3F0EC" stroke="#2C7A6E" strokeWidth="1.5" />
+          <path d="M28 12l1.5 1.5L32 10" stroke="#2C7A6E" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
 
-      <div className="space-y-1">
-        <h2 className="text-h2 font-bold text-ink">{hindiTitle}</h2>
-        <p className="text-secondary text-ink-soft">{englishSubtitle}</p>
+      <div className="space-y-1.5">
+        <h2 className="text-[20px] font-bold text-ink">{hindiTitle}</h2>
+        <p className="text-[15px] text-ink-soft leading-snug max-w-[260px] mx-auto">{englishSubtitle}</p>
       </div>
 
-      {action && <div className="pt-2">{action}</div>}
-    </Card>
+      {action && <div className="pt-1">{action}</div>}
+    </div>
   );
 }
 

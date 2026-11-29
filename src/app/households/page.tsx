@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
-import { Avatar, Button, Card, EmptyState } from "@/components/ui";
+import { Avatar, Button, EmptyState } from "@/components/ui";
 import { useAppLang } from "@/lib/i18n";
 import {
   getHouseholdTimeline,
@@ -47,11 +47,13 @@ export default function HouseholdsPage() {
     <>
       <AppHeader title={title} showBack showHome />
 
-      <main className="max-w-[480px] mx-auto px-5 py-6 space-y-5 screen-enter">
+      <main className="max-w-[480px] mx-auto px-5 py-5 screen-enter">
         {!loaded ? (
-          <Card className="py-10 text-center text-body text-ink-soft">
-            Loading…
-          </Card>
+          <div className="space-y-3 mt-2">
+            {[1,2,3].map(i => (
+              <div key={i} className="rounded-[20px] border border-line bg-surface-raised h-24 animate-pulse" />
+            ))}
+          </div>
         ) : profiles.length === 0 ? (
           <EmptyState
             hindiTitle={
@@ -71,18 +73,20 @@ export default function HouseholdsPage() {
             }
           />
         ) : (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-secondary font-semibold text-ink-soft">
-                {profiles.length}{" "}
-                {profiles.length === 1 ? "household" : "households"}
-              </p>
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div>
+                <p className="text-[17px] font-bold text-ink">
+                  {profiles.length} {profiles.length === 1 ? "household" : "households"}
+                </p>
+                <p className="text-caption text-ink-soft">Tap to view visit history</p>
+              </div>
               <Link href="/visit">
-                <Button size="md">+ Naya daura</Button>
+                <Button size="md">+ New visit</Button>
               </Link>
             </div>
 
-            <ul className="space-y-3">
+            <ul className="space-y-3" aria-label="Household profiles">
               {profiles.map((p) => {
                 const visits = getHouseholdTimeline(p.id);
                 const latest = visits[0];
@@ -93,39 +97,34 @@ export default function HouseholdsPage() {
                 return (
                   <li key={p.id}>
                     <Link href={`/households/${p.id}`} className="block group">
-                      <Card
-                        raised
-                        className="min-h-[64px] flex items-start gap-3.5 group-hover:border-primary transition-colors"
-                      >
-                        <Avatar name={p.name} />
-                        <div className="flex-1 min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="text-h2 font-bold text-ink break-words">
-                              {p.name}
-                            </h2>
-                            {p.is_demo && (
-                              <span className="rounded-full bg-[#FCEFD2] text-[#7A4B00] px-2.5 py-0.5 text-caption font-semibold">
-                                Demo data
-                              </span>
+                      <div className="rounded-[20px] border border-line bg-surface-raised shadow-card group-hover:border-primary group-hover:shadow-warm transition-all duration-150 p-4">
+                        <div className="flex items-start gap-3.5">
+                          <Avatar name={p.name} />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
+                              <h2 className="text-[17px] font-bold text-ink break-words">{p.name}</h2>
+                              {p.is_demo && (
+                                <span className="rounded-full bg-[#FCEFD2] text-[#7A4B00] px-2.5 py-0.5 text-[12px] font-semibold">
+                                  Demo
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[14px] text-ink-soft">
+                              {visits.length} {visits.length === 1 ? "visit" : "visits"}
+                              {latestDate ? ` · Last: ${formatDisplayDate(latestDate)}` : ""}
+                            </p>
+                            {pending.length > 0 && (
+                              <div className="mt-2">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEFD2] border border-[#F0D89A] text-[#7A4B00] px-3 py-1 text-[12px] font-semibold">
+                                  <span>⏳</span>
+                                  {pending.length} pending follow-up{pending.length === 1 ? "" : "s"}
+                                </span>
+                              </div>
                             )}
                           </div>
-
-                          <p className="text-secondary text-ink-soft">
-                            {visits.length}{" "}
-                            {visits.length === 1 ? "visit" : "visits"}
-                            {latestDate
-                              ? ` · Last: ${formatDisplayDate(latestDate)}`
-                              : ""}
-                          </p>
-
-                          {pending.length > 0 && (
-                            <span className="inline-flex items-center rounded-full bg-[#FCEFD2] text-[#7A4B00] px-3 py-1 text-caption font-semibold">
-                              {pending.length} pending follow-up
-                              {pending.length === 1 ? "" : "s"}
-                            </span>
-                          )}
+                          <span className="text-ink-faint group-hover:text-primary transition-colors mt-1 shrink-0">›</span>
                         </div>
-                      </Card>
+                      </div>
                     </Link>
                   </li>
                 );

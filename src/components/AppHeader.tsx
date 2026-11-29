@@ -23,7 +23,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <header
-      className="sticky top-0 z-20 bg-surface border-b border-line shadow-soft"
+      className="sticky top-0 z-20 bg-surface/95 backdrop-blur-sm border-b border-line shadow-soft"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 max-w-[480px] mx-auto min-h-[56px]">
@@ -33,7 +33,7 @@ export function AppHeader({
               type="button"
               onClick={() => window.history.back()}
               aria-label="Wapas / Go back"
-              className="flex items-center justify-center rounded-full min-w-[48px] min-h-[48px] text-ink hover:bg-bg-deep press-feedback shrink-0"
+              className="flex items-center justify-center rounded-full min-w-[44px] min-h-[44px] text-ink-soft hover:text-ink hover:bg-bg-deep press-feedback shrink-0 transition-colors"
             >
               <Icon name="back" size={22} />
             </button>
@@ -41,7 +41,7 @@ export function AppHeader({
         </div>
 
         <div className="flex-1 text-center min-w-0">
-          <h1 className="text-h2 font-bold text-ink leading-tight truncate">
+          <h1 className="text-[17px] font-bold text-ink leading-tight truncate">
             {title}
           </h1>
           {subtitle && (
@@ -54,7 +54,7 @@ export function AppHeader({
             <Link
               href="/"
               aria-label="Home"
-              className="flex items-center justify-center rounded-full min-w-[48px] min-h-[48px] text-ink hover:bg-bg-deep press-feedback shrink-0"
+              className="flex items-center justify-center rounded-full min-w-[44px] min-h-[44px] text-ink-soft hover:text-ink hover:bg-bg-deep press-feedback shrink-0 transition-colors"
             >
               <Icon name="home" size={20} />
             </Link>

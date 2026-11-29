@@ -23,6 +23,11 @@
   --rec-tint: #FBE5D6;
 
   --danger: #B42318;
+
+  /* Richer shadows */
+  --shadow-soft: 0 1px 3px rgba(44,34,20,0.07), 0 1px 2px rgba(44,34,20,0.05);
+  --shadow-warm: 0 2px 4px rgba(44,34,20,0.06), 0 8px 28px rgba(44,34,20,0.10);
+  --shadow-card: 0 1px 2px rgba(44,34,20,0.06), 0 4px 16px rgba(44,34,20,0.08);
 }
 
 /* ── Base ─────────────────────────────────────────── */
@@ -41,6 +46,18 @@ body {
   background-color: var(--bg);
   color: var(--ink);
   overflow-x: hidden;
+}
+
+/* Subtle page-level texture via a very light inner pattern */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(44,122,110,0.04) 0%, transparent 50%),
+    radial-gradient(circle at 80% 90%, rgba(200,100,60,0.03) 0%, transparent 50%);
 }
 
 /* ── Inputs (18px+ prevents iOS zoom) ────────────── */
