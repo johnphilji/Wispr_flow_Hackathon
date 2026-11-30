@@ -1,73 +1,98 @@
-# ASHA Voice Register
+# ASHA Saathi
 
-ASHA Voice Register is a voice-first digital register prototype built for ASHA (Accredited Social Health Activist) workers in India. A worker narrates a household visit in Hindi, Hinglish, English, or Marathi; the app extracts structured fields in the browser using rule-based matching with exact source phrases, asks one short follow-up question at a time for missing fields, supports single-field voice or text corrections, requires explicit confirmation, saves records locally to `localStorage`, and renders each saved record as both a traditional register-style table and a structured digital record.
+**From voice notes to household continuity.**
+
+ASHA Saathi is a voice-first digital companion designed for **ASHA (Accredited Social Health Activist)** workers in India. A worker speaks naturally about a household visit in **Hindi, Hinglish, English, or Marathi**; the application structures the visit record live, understands spoken self-corrections, resolves relative dates, tracks open follow-ups across visits, and preserves every record locally on the device—with **no backend, no database, no LLM, and no API keys required**.
+
+---
+
+## Why We Are Building ASHA Saathi
+
+Community health workers carry out dozens of household visits every week across maternal and child health workflows. Today, their documentation workflow creates friction on two fronts:
+
+1. **Double-entry and form fatigue**: Field workers often jot quick notes during home visits and later copy them into paper registers or rigid mobile forms, spending time tapping small fields instead of focusing on the family.
+2. **Broken continuity between visits**: Paper registers are organized chronologically by visit rather than by household, making it hard to recall what was recorded last month, what was left `not recorded` (such as a missed hemoglobin test), or which follow-up actions are still open.
+
+**ASHA Saathi** turns a single spoken visit note into a structured, verifiable record while keeping the worker in control:
+- **Remember** the previous confirmed visit and open follow-ups before speaking.
+- **Capture** today's visit by voice with live field extraction and provenance highlighting.
+- **Correct** mistakes naturally by speaking (*"saatva mahina nahi, aathva mahina"*) or tapping to edit.
+- **Confirm** explicitly before saving—never silently guessing or inventing health values.
+- **Carry forward** unresolved follow-ups and compare changes across visits.
+
+---
+
+## Core Capabilities
+
+### 1. Live Register (`reconcile(state, event, refDate)`)
+While the worker speaks (or replays a recorded timeline), `src/lib/live/reconcile.ts` updates the structured visit record deterministically in real time:
+- **Tentative vs. Settled State**: Interim speech recognition hypotheses (`kind: "interim"`) appear as tentative fields (`"sun raha hoon"`), while finalized events (`kind: "final"`) settle fields and announce updates via `aria-live="polite"`.
+- **Spoken Self-Corrections**: Understands natural Hindi/Hinglish correction cues (`nahi`, `matlab`, `sorry`)—for example, *"saatva mahina nahi, aathva mahina"* updates `pregnancy_month` from `7` to `8` and records an append-only correction entry (`7 → 8`).
+- **Source Provenance**: Every extracted value links back to the exact spoken phrase (`span` + `phrase`) and highlights it directly in the transcript.
+- **Relative Date Grounding**: Resolves Hindi, Hinglish, and English relative dates (`aaj`, `kal`, `parso`, `agle mahine`, `pichle hafte`, `teen hafte pehle`, `15 din baad`, with month-end clamping) to exact `YYYY-MM-DD` dates using local calendar arithmetic (`src/lib/live/grounder.ts`). Ambiguous bare dates trigger an inline clarification instead of guessing.
+- **Manual Edit Locks**: Manually edited fields are locked (`locked: true`) so later speech events never overwrite a worker's explicit edit.
+
+### 2. Loop-Closing Moment (`loopCloser.ts`)
+Before speaking, `/visit` displays open follow-ups and `not_recorded` items from the household's previous visit:
+- As the live engine settles a matching field (e.g., Hemoglobin or Weight), the open item ticks off **tentatively** with its source phrase highlighted.
+- When speaking stops, any remaining open items are surfaced as `"Ek baat baaki: ..."`.
+- Nothing closes automatically—Step 3 asks **"Band karein?"** so the worker explicitly confirms which follow-ups to mark completed upon saving. Unresolved items carry forward without duplicates.
+
+### 3. Household Continuity & Change Comparison
+- **Persistent Household Profiles** (`/households`, `/households/[id]`): Chronological visit timeline, previous confirmed visit summary, and follow-up management (`Overview`, `Visit History`, `Follow-ups`).
+- **Non-Diagnostic Comparison** (`src/lib/compare.ts`): Highlights what changed, stayed the same, or was newly recorded compared to the previous visit without generating medical diagnoses or clinical good/bad judgements.
+- **Dual-View Register & Digital Record** (`/registers`, `/registers/[id]`): Searchable, filterable register (table on desktop, compact cards on mobile) with printable traditional register layout (`RegisterView`), structured `DigitalRecordView`, inline field editing, corrections history, and JSON export.
 
 ---
 
 ## Quickstart
 
-**No keys needed.** There are no environment variables, API keys, databases, or external backends.
+**No API keys or `.env` file needed.** All extraction runs deterministically in the browser and persists locally in `localStorage`.
 
+### Run with Docker
 ```bash
 docker compose up --build
 ```
-
 Open **http://localhost:3000** in **Google Chrome** or **Microsoft Edge**.
 
-### Local development (without Docker)
-
+### Run Locally (Node.js 20+)
 ```bash
 npm install
 npm run dev   # http://localhost:3000
 ```
 
-Requires Node.js 20+.
-
 ---
 
-## Using the Microphone
+## Using the Microphone & Demo Mode
 
-- Use **Google Chrome** or **Microsoft Edge** (the Web Speech API `SpeechRecognition` / `webkitSpeechRecognition` is not supported in Firefox or all mobile browsers).
-- **Internet connection required**: Browser speech recognition sends audio to the browser vendor's speech service.
-- **Microphone permission**: Allow microphone access in the browser address bar when prompted. If denied or offline, you can type directly into the transcript box at any time.
-
----
-
-## Simulated Demo Narrations
-
-Inside `/visit`, a collapsed **"Demo narrations (simulated) – not live voice"** section provides three synthetic narrations (complete Hinglish, incomplete Hinglish, and Devanagari Hindi) so judges can test extraction, follow-up questions, corrections, and saving without a microphone.
-
-- Simulated narrations are always tagged `input_mode: "simulated"` (even if edited) and display a **"Simulated demo narration – not live voice"** / **"Simulated input"** badge everywhere they appear, including in `/registers` and `/registers/[id]`.
-
----
-
-## Live Register
-
-While the health worker speaks (or replays the simulated timeline via **"Replay recorded demo (simulated)"**), `reconcile(state, event, refDate)` in `src/lib/live/reconcile.ts` updates the structured visit record live and deterministically:
-
-- **Live & Tentative vs Settled**: Interim speech recognition events (`kind: "interim"`) render tentative fields (`border-dashed` + `"sun raha hoon"` badge), while finalized events (`kind: "final"`) settle fields (`border-solid`) and emit `aria-live="polite"` announcements.
-- **Self-Corrections & Provenance**: Spoken self-corrections (e.g., `"saatva mahina nahi, aathva mahina"`) update the field value, preserve an append-only `corrections` log (`<del>{from}</del> → <strong>{to}</strong>`), and highlight the exact source phrase in the transcript.
-- **Relative Date Grounding**: Hinglish and Hindi relative dates (`"aaj"`, `"kal"`, `"parso"`, `"agle mahine"`, `"pichle hafte"`, `"15 din baad"`) are resolved to exact `YYYY-MM-DD` dates using local calendar arithmetic (`src/lib/live/grounder.ts`), with `resolvedFrom` provenance and single-item inline ambiguity resolution when needed.
-- **Manual Locks**: Manually edited fields are locked so subsequent speech events never overwrite a worker's explicit edit.
-- **Deterministic Replay**: Run `npx tsx scripts/verify-demo.ts` to replay `DEMO_TIMELINE` against multiple reference dates with zero network calls or LLMs.
+- **Supported Browsers**: Use **Google Chrome** or **Microsoft Edge** for live voice input (Web Speech API `SpeechRecognition` / `webkitSpeechRecognition`). Firefox and some mobile browsers do not support `SpeechRecognition`.
+- **HTTPS / Localhost**: Browsers allow microphone access on `http://localhost:3000` and on `https://` deployments.
+- **Fallback**: If microphone permission is denied, offline, or unsupported, workers can type or edit directly in the transcript box at any time.
+- **Simulated Demo Data & Replay**:
+  - On first launch when `localStorage` is empty, `src/lib/demo-seed.ts` seeds 3 illustrative demo households, 3 visits, and 3 pending follow-ups.
+  - Inside `/visit`, **"Replay recorded demo (simulated)"** and **"Try an example (demo)"** replay pre-recorded ASR timelines (`src/data/asr-timelines.ts`) so evaluators can test live extraction, flicker handling, and self-corrections without a microphone.
 
 ---
 
 ## What Is Real vs. Simulated
 
-- **Real**: Live Chrome/Edge Web Speech API recognition (`SpeechRecognition` / `webkitSpeechRecognition`), deterministic `reconcile()` field extraction, spoken self-corrections, relative date grounding, household continuity timelines, follow-up tracking, and `localStorage` persistence.
-- **Simulated / Synthetic**: First-launch demo households and visits (`src/lib/demo-seed.ts`), plus the **"Replay recorded demo (simulated)"** timelines in `/visit` (`src/data/asr-timelines.ts`). All synthetic/replayed entries are explicitly tagged (`is_demo: true` / `input_mode: "simulated"`) and never presented as live microphone input.
+| Aspect | Real | Simulated / Synthetic |
+| --- | --- | --- |
+| **Voice Input** | Live Chrome/Edge Web Speech API recognition | Pre-recorded ASR event timelines (`src/data/asr-timelines.ts`) |
+| **Extraction & Dates** | Deterministic `reconcile()`, `findMentions()`, `groundTemporal()` | — |
+| **Data & Continuity** | `localStorage` persistence, household timelines, follow-up closure, edit locks | First-launch starter households & visits (`src/lib/demo-seed.ts`) |
+| **Honesty Tagging** | Live mic tagged `"microphone"` / `"microphone_edited"`; typed tagged `"typed"` | Demo & replayed items always tagged `is_demo: true` / `input_mode: "simulated"` |
 
 ---
 
 ## Honest Limitations
 
-- **Online Chrome/Edge speech service**: Live voice recognition uses the browser's speech service, which processes audio online and requires an internet connection.
-- **Unmeasured Hindi & Marathi accuracy**: Recognition quality on Hindi, Hinglish, and Marathi has not been formally benchmarked and varies by accent, code-switching, and background noise.
-- **Rule-based coverage**: Deterministic extraction covers common phrasing (names, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, next visit) without any LLM or paid API; unusual phrasing may require answering a follow-up question or editing a field.
-- **Unencrypted local browser storage**: Records, households, and follow-ups are stored unencrypted in `localStorage` (`asha.records.v1`, `asha.households.v1`, `asha.followups.v1`). Clearing browser storage or clicking **Delete all data** in the Privacy sheet removes them.
-- **Illustrative layouts & no government integration**: Both the register view and the structured digital record are illustrative prototypes—not an official government register and not connected to any government portal.
-- **No medical advice & no user validation yet**: The app performs no clinical diagnosis or recommendations (only basic typo checks), and has not yet undergone field validation with ASHA workers.
+- **Online speech service dependency**: Live voice recognition in Chrome/Edge sends audio to the browser vendor's online speech service and requires an internet connection.
+- **Unmeasured Hindi & Marathi ASR accuracy**: Speech recognition quality across regional accents, code-switching, and noisy outdoor environments has not been formally benchmarked.
+- **Rule-based extraction scope**: Deterministic patterns cover common phrasing for name, visit date, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, and next visit date; unusual phrasing may require answering a follow-up prompt or editing a field.
+- **Unencrypted local browser storage**: Records, households, and follow-ups are stored unencrypted in browser `localStorage` (`asha.records.v1`, `asha.households.v1`, `asha.followups.v1`). Clearing browser data or using **Privacy, Limitations & Delete All Data → Delete all data** erases them permanently.
+- **Illustrative layouts & no government integration**: Register and digital record views are prototype layouts and are not connected to any government portal or health information system.
+- **No clinical advice & no field validation yet**: The app performs no medical diagnosis or clinical recommendations (only basic typo checks), and has not yet been validated in live field trials with ASHA workers.
 
 ---
 
@@ -76,54 +101,59 @@ While the health worker speaks (or replays the simulated timeline via **"Replay 
 ```text
 src/
   app/
-    layout.tsx                  # Root layout + DisclaimerBanner on every page
-    page.tsx                    # Home screen (CTA, language selector, saved registers link)
-    globals.css                 # Tailwind base, design tokens, mic-ring, print stylesheet
-    visit/page.tsx              # 3-step visit flow (capture -> follow-up chat -> confirm & save)
-    registers/page.tsx          # Saved records list (newest first)
-    registers/[id]/page.tsx     # Dual-view detail page (RegisterView + DigitalRecordView + edit/delete)
+    layout.tsx                  # Root layout + local @fontsource fonts
+    globals.css                 # Design tokens, responsive sidebar/bottom-nav, print CSS
+    page.tsx                    # Home dashboard (stats, follow-ups, recent visits, language switcher)
+    visit/page.tsx              # 3-step voice visit (Live Register, Follow-up chat, Confirm & band karein)
+    households/page.tsx         # Searchable household list
+    households/[id]/page.tsx    # Household profile (Overview, Visit History, Follow-ups tabs)
+    followups/page.tsx          # Follow-up management (desktop table + mobile cards)
+    registers/page.tsx          # Searchable/filterable register (desktop table + mobile cards)
+    registers/[id]/page.tsx     # Dual-view detail (RegisterView + DigitalRecordView + comparison)
   components/
-    AppHeader.tsx               # Sticky header with back & home navigation
-    DisclaimerBanner.tsx        # Top disclaimer banner
-    MicButton.tsx               # 76px mic button with accessible labels & pulsing ring
-    TranscriptBox.tsx           # Editable transcript textarea + grey interim live text
-    FieldCard.tsx               # Field card with bilingual label, value, status chip, source phrase
-    FieldEditors.tsx            # Field-specific inline editors (number, yes/no, date, text)
-    ChatThread.tsx              # Follow-up dialogue bubbles, quick-reply chips, mic & text input
-    ConfirmScreen.tsx           # Review & confirm screen with assumed-date checks & read-back
-    RegisterView.tsx            # Traditional register-style table projection + print button
-    DigitalRecordView.tsx       # Structured digital record projection + JSON preview + Copy
-    InputModeTag.tsx            # microphone / microphone_edited / typed / simulated badge
+    AppShell.tsx                # Responsive Sidebar (>=768px), BottomNav (<768px), TopBar
+    PrivacySheet.tsx            # Honest privacy notice + confirmed "Delete all data"
+    live/
+      HighlightedTranscript.tsx # Transcript with colour-coded provenance spans + edit toggle
+      LiveRecord.tsx            # Tentative vs settled cards, correction chips, ambiguity & locks
+    ConfirmScreen.tsx           # Explicit review, typo checks, read-back, save
+    RegisterView.tsx            # Printable register table
+    DigitalRecordView.tsx       # Structured digital record + inline edit + JSON copy
+    VisitComparisonCard.tsx     # Non-diagnostic comparison with previous confirmed visit
   data/
-    demo-narrations.ts          # 3 synthetic demo narrations
+    asr-timelines.ts            # Deterministic replay timelines (Hinglish, flicker, Devanagari)
+    demo-narrations.ts          # Synthetic demo narrations
   lib/
-    types.ts                    # Core TypeScript types
-    lang.ts                     # Language preference (localStorage "asha.lang")
-    speech.ts                   # Web Speech API wrapper + error mapping + input_mode helper
-    hindiNumbers.ts             # Hindi number words (1–100), ordinals (1–9), Devanagari digits
-    dates.ts                    # Local-calendar ISO & display date helpers
-    extract.ts                  # Rule-based field extractor with exact source offsets
-    dialogue.ts                 # Pure follow-up & single-field correction state machine
-    storage.ts                  # localStorage CRUD with validation & try/catch
-    record.ts                   # Pure toRegisterRow() and toDigitalRecord() projections
-    __tests__/
-      extract.test.ts           # Extraction unit tests
-      dialogue.test.ts          # Dialogue & correction unit tests
-      storage.test.ts           # Persistence & corruption-recovery unit tests
-      record.test.ts            # Dual-view projection unit tests
-  __tests__/
-    speech.test.ts              # Speech helper & input_mode unit tests
+    live/
+      types.ts                  # AsrEvent, LiveState, FieldState, Correction, Ambiguity
+      reconcile.ts              # Pure reconcile(state, event, refDate), lockField, resolveAmbiguity
+      grounder.ts               # Relative date grounding + month-end clamping
+      bridge.ts                 # LiveState -> VisitDraft bridge
+      loopCloser.ts             # Phase 5 open-item tracking & tentative closure
+    extract.ts                  # Rule-based field & mention extractor with UTF-16 offsets
+    hindiNumbers.ts             # Hindi words (1-100), ordinals, Devanagari digits, fractions
+    dialogue.ts                 # Follow-up clarification state machine
+    households.ts               # Household profile CRUD & timeline queries
+    followups.ts                # Follow-up CRUD, duplicate guard & speech date parsing
+    compare.ts                  # Visit-to-visit diff computation
+    storage.ts                  # localStorage CRUD with validation
+    demo-seed.ts                # First-launch synthetic demo data seeder
+    speech.ts                   # Web Speech API wrapper + AsrEvent emission
+scripts/
+  verify-demo.ts                # CLI deterministic replay check across reference dates
 Dockerfile                      # Multi-stage node:20-alpine build (non-root, port 3000)
-docker-compose.yml              # Single "web" service on 3000:3000 (no env_file)
-.env.example                    # Comment only (no keys needed)
+docker-compose.yml              # Single "web" service on 3000:3000 (no .env required)
+.env.example                    # Documents zero required environment variables
 ```
 
 ---
 
-## Running Tests & Lint
+## Verification & Tests
 
 ```bash
-npm test       # Vitest unit tests (41 tests)
-npm run lint   # ESLint
-npm run build  # Production Next.js build
+npx tsc --noEmit               # TypeScript typecheck
+npm run lint                   # ESLint
+npm test                       # Vitest unit & component tests (13 files, 134 tests)
+npx tsx scripts/verify-demo.ts # Deterministic Live Register CLI replay
+npm run build                  # Production Next.js build
 ```
