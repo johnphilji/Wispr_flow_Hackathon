@@ -204,13 +204,12 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
         )}
 
         {search && (
-          <div className="hidden md:block flex-1 max-w-sm relative min-w-0">
-            <Search
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71817B] pointer-events-none"
-            />
+          <div className="hidden md:flex flex-1 max-w-sm items-center gap-2.5 rounded-full bg-[#F2EFE7] border border-[#E4DFD4] px-3.5 min-h-[40px] focus-within:border-[#269B83] focus-within:bg-white transition-colors min-w-0">
+            <Search size={16} className="text-[#71817B] shrink-0" />
             <input
-              className="input-field pl-10 py-1.5 text-[14px] rounded-full bg-[#F2EFE7] border-transparent min-h-[40px]"
+              type="search"
+              aria-label={search.placeholder ?? t.nav.searchPlaceholder}
+              className="flex-1 min-w-0 bg-transparent border-0 text-[14px] text-[#243431] placeholder:text-[#71817B] focus:outline-none"
               placeholder={search.placeholder ?? t.nav.searchPlaceholder}
               value={search.value}
               onChange={(e) => search.onChange(e.target.value)}
@@ -284,13 +283,12 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
       {/* Mobile Search Row (< md) when search is enabled */}
       {search && (
         <div className="md:hidden px-3 pb-2.5 w-full">
-          <div className="relative w-full">
-            <Search
-              size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71817B] pointer-events-none"
-            />
+          <div className="flex items-center gap-2.5 rounded-full bg-[#F2EFE7] border border-[#E4DFD4] px-3.5 min-h-[42px] focus-within:border-[#269B83] focus-within:bg-white transition-colors w-full">
+            <Search size={16} className="text-[#71817B] shrink-0" />
             <input
-              className="input-field pl-9 py-1.5 text-[15px] rounded-full bg-[#F2EFE7] border-transparent min-h-[40px]"
+              type="search"
+              aria-label={search.placeholder ?? t.nav.searchPlaceholder}
+              className="flex-1 min-w-0 bg-transparent border-0 text-[15px] text-[#243431] placeholder:text-[#71817B] focus:outline-none"
               placeholder={search.placeholder ?? t.nav.searchPlaceholder}
               value={search.value}
               onChange={(e) => search.onChange(e.target.value)}

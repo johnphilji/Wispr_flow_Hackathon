@@ -199,6 +199,7 @@ button, a[role="button"] {
   .page-content { padding: 14px 14px 24px; }
 }
 
+@layer components {
 /* ── Cards ───────────────────────────────── */
 .card {
   background: var(--bg-white);
@@ -348,6 +349,7 @@ button, a[role="button"] {
 .avatar-md  { width: 40px; height: 40px; font-size: 16px; }
 .avatar-lg  { width: 48px; height: 48px; font-size: 18px; }
 .avatar-xl  { width: 64px; height: 64px; font-size: 24px; }
+}
 
 /* ── Status pill colours (legacy compat) ─── */
 .status-confirmed   { background: var(--teal-50);    color: var(--teal-800); }
@@ -412,6 +414,7 @@ button, a[role="button"] {
   .mic-ring { opacity: 0.4; }
 }
 
+@layer components {
 /* ── Form inputs ─────────────────────────── */
 .input-field {
   width: 100%;
@@ -474,6 +477,7 @@ button, a[role="button"] {
 .bottom-nav-item.active {
   color: var(--teal-800);
   font-weight: 600;
+}
 }
 
 /* ── Divider ─────────────────────────────── */

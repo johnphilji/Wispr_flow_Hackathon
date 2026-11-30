@@ -168,10 +168,22 @@ export function FollowUpPanel({
                   ].join(" ")}
                 >
                   {act.status === "completed"
-                    ? "Completed"
+                    ? lang === "en"
+                      ? "Completed"
+                      : lang === "mr"
+                      ? "पूर्ण"
+                      : "Poora hua"
                     : act.status === "not_completed"
-                    ? "Not completed"
-                    : "Pending"}
+                    ? lang === "en"
+                      ? "Not completed"
+                      : lang === "mr"
+                      ? "नाही झाले"
+                      : "Nahi hua"
+                    : lang === "en"
+                    ? "Pending"
+                    : lang === "mr"
+                    ? "बाकी"
+                    : "Baaki"}
                 </span>
               </div>
 
@@ -180,19 +192,19 @@ export function FollowUpPanel({
                   selected={act.status === "completed"}
                   onClick={() => handleStatusChange(act.id, "completed")}
                 >
-                  Completed
+                  {lang === "en" ? "Completed" : lang === "mr" ? "पूर्ण" : "Poora hua"}
                 </Chip>
                 <Chip
                   selected={act.status === "pending"}
                   onClick={() => handleStatusChange(act.id, "pending")}
                 >
-                  Pending
+                  {lang === "en" ? "Pending" : lang === "mr" ? "बाकी" : "Baaki"}
                 </Chip>
                 <Chip
                   selected={act.status === "not_completed"}
                   onClick={() => handleStatusChange(act.id, "not_completed")}
                 >
-                  Not completed
+                  {lang === "en" ? "Not completed" : lang === "mr" ? "नाही झाले" : "Nahi hua"}
                 </Chip>
               </div>
             </li>
@@ -234,7 +246,13 @@ export function FollowUpPanel({
               setText(e.target.value);
               setClarification(null);
             }}
-            placeholder="Jaise: Agle hafte Hb check karwana hai"
+            placeholder={
+              lang === "en"
+                ? "e.g. Check Hb next week"
+                : lang === "mr"
+                ? "उदा. पुढच्या आठवड्यात Hb तपासा"
+                : "Jaise: Agle hafte Hb check karwana hai"
+            }
             aria-label="Follow-up action description"
             className="flex-1 min-w-0 rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
@@ -261,7 +279,11 @@ export function FollowUpPanel({
             className="flex-1 min-w-[160px] rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <Button type="submit" size="md" disabled={!text.trim()}>
-            + Add follow-up
+            {lang === "en"
+              ? "+ Add follow-up"
+              : lang === "mr"
+              ? "+ काम जोडा"
+              : "+ Follow-up jodein"}
           </Button>
         </div>
       </form>
