@@ -1,5 +1,5 @@
 /**
- * /households/[id] – Household Profile with Overview, Visit History, and Follow-ups tabs.
+ * /households/[id] – Localized Household Profile (Overview, Visit History, Follow-ups).
  */
 
 "use client";
@@ -7,6 +7,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { MapPin, Mic, Plus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { FollowUpPanel } from "@/components/FollowUpPanel";
 import { InputModeTag } from "@/components/InputModeTag";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/households";
 import { listFollowUps } from "@/lib/followups";
 import { formatDisplayDate } from "@/lib/dates";
+import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { FollowUpAction, HouseholdProfile, VisitRecord } from "@/lib/types";
 
 type ProfileTab = "overview" | "history" | "followups";
@@ -24,6 +26,8 @@ type ProfileTab = "overview" | "history" | "followups";
 export default function HouseholdDetailPage() {
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
 
   const [profile, setProfile] = useState<HouseholdProfile | null>(null);
   const [timeline, setTimeline] = useState<VisitRecord[]>([]);
@@ -49,13 +53,14 @@ export default function HouseholdDetailPage() {
   return (
     <AppShell>
       <TopBar
-        title={profile?.name ?? "Household Profile"}
+        title={profile?.name ?? t.households.title}
         showBack
         actions={
           profile ? (
             <Link href={`/visit?householdId=${profile.id}`}>
-              <button className="btn-primary text-[13px] px-4 py-2 min-h-[38px]">
-                + New Visit
+              <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
+                <Plus size={15} />
+                <span className="hidden sm:inline">{t.nav.visits}</span>
               </button>
             </Link>
           ) : null
@@ -69,64 +74,75 @@ export default function HouseholdDetailPage() {
             <div className="skeleton h-48 w-full" />
           </div>
         ) : !profile ? (
-          <div className="card p-12 text-center animate-fade-in">
-            <div className="text-5xl mb-4">🏠</div>
-            <h2 className="font-bold text-[18px] mb-2" style={{ color: "var(--text-primary)" }}>
-              Household not found
+          <div className="card p-8 sm:p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
+              <Users size={22} />
+            </div>
+            <h2 className="font-bold text-[18px] text-[#243431]">
+              {t.households.notFoundTitle}
             </h2>
-            <p className="text-[14px] mb-5" style={{ color: "var(--text-secondary)" }}>
-              This household profile may have been removed.
+            <p className="text-[14px] text-[#71817B]">
+              {t.households.notFoundSubtitle}
             </p>
-            <Link href="/households">
-              <button className="btn-primary">← All Households</button>
-            </Link>
+            <div className="pt-2">
+              <Link href="/households">
+                <button type="button" className="btn-primary">
+                  {t.households.allHouseholdsBtn}
+                </button>
+              </Link>
+            </div>
           </div>
         ) : (
-          <div className="space-y-6 animate-fade-in">
+          <div className="space-y-5">
             {/* Profile Header Card */}
-            <div className="card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4 min-w-0">
-                <div
-                  className="avatar avatar-xl font-bold shrink-0"
-                  style={{ background: "var(--teal-50)", color: "var(--teal-800)" }}
-                >
+            <div className="card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="avatar avatar-xl font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
                   {profile.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-bold text-[22px] truncate" style={{ color: "var(--text-primary)" }}>
+                    <h1 className="font-bold text-[20px] sm:text-[22px] text-[#243431] truncate">
                       {profile.name}
                     </h1>
                     {profile.is_demo && (
-                      <span className="badge badge-amber">Demo data</span>
+                      <span className="badge badge-amber">{t.dashboard.demoBadge}</span>
                     )}
                   </div>
-                  <p className="text-[14px] mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                    {timeline.length} {timeline.length === 1 ? "visit" : "visits"} recorded
-                    {profile.village ? ` · 📍 ${profile.village}` : ""}
-                    {pendingCount > 0 ? ` · ${pendingCount} pending follow-up${pendingCount === 1 ? "" : "s"}` : ""}
+                  <p className="text-[13px] sm:text-[14px] mt-0.5 text-[#71817B] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>{t.households.visitsCount(timeline.length)}</span>
+                    {profile.village && (
+                      <span className="inline-flex items-center gap-1">
+                        · <MapPin size={12} /> {profile.village}
+                      </span>
+                    )}
+                    {pendingCount > 0 && (
+                      <span>· {t.households.pendingBadge(pendingCount)}</span>
+                    )}
                   </p>
                 </div>
               </div>
 
               <Link href={`/visit?householdId=${profile.id}`} className="shrink-0">
-                <button className="btn-primary w-full sm:w-auto">
-                  🎙️ Start Visit
+                <button type="button" className="btn-primary w-full sm:w-auto gap-2">
+                  <Mic size={17} />
+                  <span>{t.households.startVisitBtn}</span>
                 </button>
               </Link>
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 border-b pb-3" style={{ borderColor: "var(--border)" }}>
+            <div className="flex flex-wrap gap-2 border-b pb-3 border-[#E8EAE6]">
               {(
                 [
-                  { id: "overview", label: "Overview" },
-                  { id: "history", label: `Visit History (${timeline.length})` },
-                  { id: "followups", label: `Follow-ups (${pendingCount})` },
+                  { id: "overview", label: t.households.tabOverview },
+                  { id: "history", label: t.households.tabHistory(timeline.length) },
+                  { id: "followups", label: t.households.tabFollowups(pendingCount) },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className="px-4 py-2 rounded-full text-[14px] font-semibold transition-colors"
                   style={
@@ -142,15 +158,15 @@ export default function HouseholdDetailPage() {
 
             {/* Tab 1: Overview */}
             {activeTab === "overview" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="card p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="card p-4 sm:p-5 space-y-4 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-bold text-[16px]" style={{ color: "var(--text-primary)" }}>
-                        Previous Confirmed Visit
+                      <h2 className="font-bold text-[16px] text-[#243431]">
+                        {t.households.prevVisitTitle}
                       </h2>
                       {previousVisit && (
-                        <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                        <p className="text-[13px] text-[#71817B]">
                           {formatDisplayDate(
                             previousVisit.values?.visit_date ?? previousVisit.visit_date
                           )}
@@ -163,59 +179,59 @@ export default function HouseholdDetailPage() {
                   </div>
 
                   {!previousVisit ? (
-                    <p className="text-[14px] py-4" style={{ color: "var(--text-secondary)" }}>
-                      No previous visits recorded yet for this household.
+                    <p className="text-[14px] py-3 text-[#71817B]">
+                      {t.households.noPrevVisit}
                     </p>
                   ) : (
                     <>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="rounded-xl p-3" style={{ background: "var(--bg-base)" }}>
-                          <p className="text-[12px]" style={{ color: "var(--text-secondary)" }}>Pregnancy Month</p>
-                          <p className="font-bold text-[16px] mt-0.5" style={{ color: "var(--text-primary)" }}>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.pregnancy_month}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
                             {previousVisit.values?.pregnancy_month ?? "—"}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3" style={{ background: "var(--bg-base)" }}>
-                          <p className="text-[12px]" style={{ color: "var(--text-secondary)" }}>Weight</p>
-                          <p className="font-bold text-[16px] mt-0.5" style={{ color: "var(--text-primary)" }}>
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.weight_kg}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
                             {previousVisit.values?.weight_kg !== undefined
                               ? `${previousVisit.values.weight_kg} kg`
                               : "—"}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3" style={{ background: "var(--bg-base)" }}>
-                          <p className="text-[12px]" style={{ color: "var(--text-secondary)" }}>Iron Tablets</p>
-                          <p className="font-bold text-[16px] mt-0.5" style={{ color: "var(--text-primary)" }}>
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.iron_given}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
                             {previousVisit.values?.iron_given === true
-                              ? "Yes"
+                              ? t.values.yes
                               : previousVisit.values?.iron_given === false
-                                ? "No"
-                                : "—"}
+                              ? t.values.no
+                              : "—"}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3" style={{ background: "var(--bg-base)" }}>
-                          <p className="text-[12px]" style={{ color: "var(--text-secondary)" }}>Hemoglobin</p>
-                          <p className="font-bold text-[16px] mt-0.5" style={{ color: "var(--text-primary)" }}>
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.hemoglobin}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
                             {previousVisit.values?.hemoglobin === "not_recorded"
-                              ? "Not recorded"
+                              ? t.values.notChecked
                               : previousVisit.values?.hemoglobin !== undefined
-                                ? `${previousVisit.values.hemoglobin} g/dL`
-                                : "—"}
+                              ? `${previousVisit.values.hemoglobin} g/dL`
+                              : "—"}
                           </p>
                         </div>
                       </div>
                       <Link
                         href={`/registers/${previousVisit.id}`}
-                        className="inline-block text-[13px] font-semibold"
-                        style={{ color: "var(--teal-800)", textDecoration: "none" }}
+                        className="inline-block text-[13px] font-semibold text-[#176B62]"
+                        style={{ textDecoration: "none" }}
                       >
-                        View full visit record →
+                        {t.households.viewFullRecord}
                       </Link>
                     </>
                   )}
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <FollowUpPanel
                     householdId={profile.id}
                     actions={followUps}
@@ -230,44 +246,47 @@ export default function HouseholdDetailPage() {
               <div className="space-y-4">
                 {timeline.length === 0 ? (
                   <div className="card p-8 text-center">
-                    <p className="text-[14px]" style={{ color: "var(--text-secondary)" }}>
-                      No visits recorded yet.
+                    <p className="text-[14px] text-[#71817B]">
+                      {t.households.noPrevVisit}
                     </p>
                   </div>
                 ) : (
-                  <div className="relative pl-8 space-y-4">
+                  <div className="relative pl-7 space-y-3.5">
                     <div className="timeline-line" />
                     {timeline.map((rec) => {
                       const date = rec.values?.visit_date ?? rec.visit_date;
                       return (
                         <div key={rec.id} className="relative">
                           <span
-                            className="absolute -left-[23px] top-5 w-3.5 h-3.5 rounded-full border-2 border-white"
-                            style={{ background: "var(--teal-600)" }}
+                            className="absolute -left-[22px] top-5 w-3 h-3 rounded-full border-2 border-white bg-[#269B83]"
                           />
                           <Link href={`/registers/${rec.id}`} style={{ textDecoration: "none" }}>
                             <div className="card card-hover p-4 space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-bold text-[15px]" style={{ color: "var(--text-primary)" }}>
+                                <span className="font-bold text-[15px] text-[#243431]">
                                   {formatDisplayDate(date)}
                                 </span>
                                 <InputModeTag mode={rec.input_mode} size="sm" />
                               </div>
                               {rec.raw_narration && (
-                                <p className="text-[14px] line-clamp-2" style={{ color: "var(--text-secondary)" }}>
+                                <p className="text-[14px] line-clamp-2 text-[#71817B]">
                                   {rec.raw_narration}
                                 </p>
                               )}
-                              <div className="flex flex-wrap gap-2 text-[12px]" style={{ color: "var(--text-secondary)" }}>
+                              <div className="flex flex-wrap gap-2 text-[12px]">
                                 {rec.values?.pregnancy_month && (
-                                  <span className="badge badge-teal">Month {rec.values.pregnancy_month}</span>
+                                  <span className="badge badge-teal">
+                                    {t.fields.pregnancy_month}: {rec.values.pregnancy_month}
+                                  </span>
                                 )}
-                                {rec.values?.weight_kg && (
-                                  <span className="badge badge-grey">{rec.values.weight_kg} kg</span>
+                                {rec.values?.weight_kg !== undefined && (
+                                  <span className="badge badge-grey">
+                                    {rec.values.weight_kg} kg
+                                  </span>
                                 )}
                                 {rec.values?.next_visit && (
                                   <span className="badge badge-amber">
-                                    Next: {formatDisplayDate(rec.values.next_visit)}
+                                    {t.registers.nextVisitLabel}: {formatDisplayDate(rec.values.next_visit)}
                                   </span>
                                 )}
                               </div>

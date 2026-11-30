@@ -1,45 +1,41 @@
 /**
- * /followups – Follow-up management page.
+ * /followups – Localized follow-up management (desktop table + mobile cards).
  */
 
 "use client";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { Check, CheckCircle2 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { FOLLOWUPS_STORAGE_KEY, listFollowUps, updateFollowUpStatus } from "@/lib/followups";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { listHouseholds } from "@/lib/households";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
+import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import type { FollowUpAction, HouseholdProfile } from "@/lib/types";
 
-function CheckIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="20 6 9 17 4 12"/>
-    </svg>
-  );
-}
-function ClockIcon() {
-  return (
-    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-    </svg>
-  );
-}
-
-function getDueStatus(dueDate?: string): { label: string; cls: string } {
-  if (!dueDate) return { label: "No date", cls: "badge badge-grey" };
+function getDueStatus(
+  dueDate: string | undefined,
+  t: Translations
+): { label: string; cls: string } {
+  if (!dueDate) return { label: t.dashboard.noDate, cls: "badge badge-grey" };
   const today = todayISO();
-  if (dueDate < today) return { label: "Overdue", cls: "badge badge-red" };
-  if (dueDate === today) return { label: "Due today", cls: "badge badge-orange" };
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  if (dueDate < today) return { label: t.dashboard.overdue, cls: "badge badge-red" };
+  if (dueDate === today) return { label: t.dashboard.dueToday, cls: "badge badge-orange" };
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowISO = tomorrow.toISOString().split("T")[0];
-  if (dueDate === tomorrowISO) return { label: "Due tomorrow", cls: "badge badge-amber" };
-  return { label: `Due ${formatDisplayDate(dueDate)}`, cls: "badge badge-teal" };
+  if (dueDate === tomorrowISO) return { label: t.dashboard.dueTomorrow, cls: "badge badge-amber" };
+  return {
+    label: `${t.dashboard.duePrefix} ${formatDisplayDate(dueDate)}`,
+    cls: "badge badge-teal",
+  };
 }
 
 export default function FollowUpsPage() {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
   const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
   const [households, setHouseholds] = useState<HouseholdProfile[]>([]);
   const [filter, setFilter] = useState<"all" | "pending" | "completed">("pending");
@@ -66,56 +62,68 @@ export default function FollowUpsPage() {
     refresh();
   }
 
-  const householdMap = new Map(households.map(h => [h.id, h]));
+  const householdMap = new Map(households.map((h) => [h.id, h]));
 
-  const filtered = followUps.filter(f => {
+  const filtered = followUps.filter((f) => {
     if (filter === "pending") return f.status === "pending";
     if (filter === "completed") return f.status === "completed";
     return true;
   });
 
-  const pendingCount = followUps.filter(f => f.status === "pending").length;
+  const pendingCount = followUps.filter((f) => f.status === "pending").length;
 
   return (
     <AppShell>
-      <TopBar title="Follow-ups" />
+      <TopBar title={t.followups.title} />
       <main className="page-content">
-        {/* Filter tabs */}
-        <div className="flex gap-2 mb-6">
-          {(["pending", "all", "completed"] as const).map(tab => (
+        <div className="flex flex-wrap gap-2 mb-5">
+          {(["pending", "all", "completed"] as const).map((tab) => (
             <button
               key={tab}
+              type="button"
               onClick={() => setFilter(tab)}
-              className={`px-4 py-2 rounded-full text-[14px] font-semibold transition-colors ${
+              className="px-4 py-2 rounded-full text-[14px] font-semibold transition-colors"
+              style={
                 filter === tab
-                  ? "text-white"
-                  : "hover:bg-teal-50"
-              }`}
-              style={filter === tab ? { background: "var(--teal-800)" } : { background: "var(--bg-cream)", color: "var(--text-secondary)" }}
+                  ? { background: "var(--teal-800)", color: "#fff" }
+                  : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
+              }
             >
-              {tab === "pending" ? `Pending (${pendingCount})` : tab === "all" ? "All" : "Completed"}
+              {tab === "pending"
+                ? t.followups.tabPending(pendingCount)
+                : tab === "all"
+                ? t.followups.tabAll
+                : t.followups.tabCompleted}
             </button>
           ))}
         </div>
 
         {!loaded ? (
           <div className="space-y-3">
-            {[1, 2, 3].map(i => <div key={i} className="skeleton h-20 w-full" />)}
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="skeleton h-20 w-full" />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="card p-12 text-center animate-fade-in">
-            <div className="text-5xl mb-4">✅</div>
-            <h3 className="font-bold text-[18px] mb-2" style={{ color: "var(--text-primary)" }}>
-              {filter === "pending" ? "No pending follow-ups!" : "Nothing here yet"}
-            </h3>
-            <p className="text-[14px]" style={{ color: "var(--text-secondary)" }}>
-              {filter === "pending" ? "Great work staying on top of your visits." : "Complete some visits to see follow-ups here."}
+          <div className="card p-8 sm:p-12 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
+              <CheckCircle2 size={22} />
+            </div>
+            <h2 className="font-bold text-[18px] text-[#243431]">
+              {filter === "pending"
+                ? t.followups.emptyPendingTitle
+                : t.followups.emptyAllTitle}
+            </h2>
+            <p className="text-[14px] text-[#71817B]">
+              {filter === "pending"
+                ? t.followups.emptyPendingSub
+                : t.followups.emptyAllSub}
             </p>
           </div>
         ) : (
           <>
             {/* Desktop Table (>= 768px) */}
-            <div className="hidden md:block card overflow-hidden animate-fade-in">
+            <div className="hidden md:block card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -127,37 +135,37 @@ export default function FollowUpsPage() {
                         color: "var(--text-secondary)",
                       }}
                     >
-                      <th className="py-3.5 px-4 font-semibold">Household</th>
-                      <th className="py-3.5 px-4 font-semibold">Follow-up</th>
-                      <th className="py-3.5 px-4 font-semibold">Due Date</th>
-                      <th className="py-3.5 px-4 font-semibold">Status</th>
-                      <th className="py-3.5 px-4 font-semibold text-right">Action</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.followups.colHousehold}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.followups.colAction}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.followups.colDueDate}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.followups.colStatus}</th>
+                      <th className="py-3.5 px-4 font-semibold text-right">{t.followups.colManage}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
                     {filtered.map((fu) => {
                       const household = householdMap.get(fu.household_id);
-                      const { label, cls } = getDueStatus(fu.due_date);
+                      const { label, cls } = getDueStatus(fu.due_date, t);
                       return (
                         <tr key={fu.id} className="hover:bg-gray-50/70 transition-colors">
                           <td className="py-3.5 px-4 font-semibold text-[14px]">
                             <Link
                               href={`/households/${fu.household_id}`}
-                              className="hover:underline"
-                              style={{ color: "var(--text-primary)", textDecoration: "none" }}
+                              className="hover:underline text-[#243431]"
+                              style={{ textDecoration: "none" }}
                             >
-                              {household?.name ?? "Unknown household"}
+                              {household?.name ?? "—"}
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px]" style={{ color: "var(--text-secondary)" }}>
+                          <td className="py-3.5 px-4 text-[14px] text-[#71817B]">
                             {fu.title}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px]" style={{ color: "var(--text-secondary)" }}>
+                          <td className="py-3.5 px-4 text-[14px] text-[#71817B]">
                             {formatDisplayDate(fu.due_date)}
                           </td>
                           <td className="py-3.5 px-4">
                             {fu.status === "completed" ? (
-                              <span className="badge badge-green">✓ Done</span>
+                              <span className="badge badge-green">{t.followups.doneBadge}</span>
                             ) : (
                               <span className={cls}>{label}</span>
                             )}
@@ -165,11 +173,12 @@ export default function FollowUpsPage() {
                           <td className="py-3.5 px-4 text-right">
                             {fu.status === "pending" && (
                               <button
+                                type="button"
                                 onClick={() => handleMarkDone(fu.id)}
                                 className="btn-secondary text-[13px] px-3 py-1.5 min-h-[36px] gap-1.5"
                               >
-                                <CheckIcon />
-                                <span>Done</span>
+                                <Check size={15} />
+                                <span>{t.followups.markDone}</span>
                               </button>
                             )}
                           </td>
@@ -182,47 +191,55 @@ export default function FollowUpsPage() {
             </div>
 
             {/* Mobile Cards (< 768px) */}
-            <div className="md:hidden space-y-3 stagger">
-              {filtered.map(fu => {
+            <div className="md:hidden space-y-3">
+              {filtered.map((fu) => {
                 const household = householdMap.get(fu.household_id);
-                const { label, cls } = getDueStatus(fu.due_date);
-                const initials = (household?.name ?? fu.household_id).slice(0, 2).toUpperCase();
+                const { label, cls } = getDueStatus(fu.due_date, t);
+                const initials = (household?.name ?? fu.household_id)
+                  .slice(0, 2)
+                  .toUpperCase();
 
                 return (
-                  <div key={fu.id} className="card p-4 card-hover flex items-start gap-4">
-                    <div className="avatar avatar-md shrink-0 font-bold" style={{ background: "var(--teal-50)", color: "var(--teal-800)" }}>
-                      {initials}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-                        <div>
-                          <Link href={`/households/${fu.household_id}`} className="font-semibold text-[15px] hover:underline" style={{ color: "var(--text-primary)" }}>
-                            {household?.name ?? "Unknown household"}
-                          </Link>
-                          <p className="text-[14px] mt-0.5" style={{ color: "var(--text-secondary)" }}>{fu.title}</p>
-                        </div>
-                        <span className={cls}>{label}</span>
+                  <div key={fu.id} className="card p-4 space-y-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="avatar avatar-md shrink-0 font-bold bg-[#EAF4F0] text-[#176B62]">
+                        {initials}
                       </div>
 
-                      {fu.note && (
-                        <p className="text-[13px] mt-1 italic" style={{ color: "var(--text-muted)" }}>{fu.note}</p>
-                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
+                          <Link
+                            href={`/households/${fu.household_id}`}
+                            className="font-semibold text-[15px] text-[#243431] hover:underline truncate min-w-0"
+                          >
+                            {household?.name ?? "—"}
+                          </Link>
+                          {fu.status === "completed" ? (
+                            <span className="badge badge-green shrink-0">
+                              {t.followups.doneBadge}
+                            </span>
+                          ) : (
+                            <span className={`${cls} shrink-0`}>{label}</span>
+                          )}
+                        </div>
+                        <p className="text-[14px] text-[#71817B]">{fu.title}</p>
+                        {fu.note && (
+                          <p className="text-[13px] mt-1 italic text-[#9CACA6]">
+                            {fu.note}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {fu.status === "pending" && (
                       <button
+                        type="button"
                         onClick={() => handleMarkDone(fu.id)}
-                        className="btn-secondary text-[13px] px-3 py-1.5 min-h-[36px] shrink-0 gap-1.5"
-                        title="Mark completed"
+                        className="btn-secondary w-full text-[14px]"
                       >
-                        <CheckIcon />
-                        <span className="hidden sm:inline">Done</span>
+                        <Check size={16} />
+                        <span>{t.followups.markDone}</span>
                       </button>
-                    )}
-
-                    {fu.status === "completed" && (
-                      <span className="badge badge-green shrink-0">✓ Done</span>
                     )}
                   </div>
                 );
@@ -234,4 +251,3 @@ export default function FollowUpsPage() {
     </AppShell>
   );
 }
-

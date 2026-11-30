@@ -1,105 +1,23 @@
 /**
- * /households – Household management with search and rich cards.
+ * /households – Localized household management with search and responsive cards.
  */
 
 "use client";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { ChevronRight, MapPin, Plus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { listHouseholds, getHouseholdTimeline, HOUSEHOLDS_STORAGE_KEY } from "@/lib/households";
-import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { getPendingFollowUps } from "@/lib/followups";
+import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { formatDisplayDate } from "@/lib/dates";
-import type { HouseholdProfile, VisitRecord } from "@/lib/types";
-
-function PlusIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-    </svg>
-  );
-}
-function ChevronRightIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 18l6-6-6-6"/>
-    </svg>
-  );
-}
-function SearchIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-    </svg>
-  );
-}
-
-function HouseholdCard({ profile }: { profile: HouseholdProfile }) {
-  const visits = getHouseholdTimeline(profile.id);
-  const pending = getPendingFollowUps(profile.id);
-  const latest = visits[0];
-  const lastDate = latest?.values?.visit_date ?? latest?.visit_date;
-  const initials = profile.name.slice(0, 2).toUpperCase();
-
-  const avatarColors = [
-    { bg: "var(--teal-50)", color: "var(--teal-800)" },
-    { bg: "var(--peach)", color: "#92400E" },
-    { bg: "var(--lavender)", color: "#4B45A6" },
-    { bg: "var(--mint)", color: "var(--teal-800)" },
-  ];
-  const color = avatarColors[profile.name.charCodeAt(0) % avatarColors.length];
-
-  return (
-    <Link href={`/households/${profile.id}`} style={{ textDecoration: "none" }}>
-      <div className="card card-hover p-4 flex items-start gap-4">
-        {/* Avatar */}
-        <div className="avatar avatar-lg font-bold shrink-0" style={{ background: color.bg, color: color.color }}>
-          {initials}
-        </div>
-
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <h2 className="font-bold text-[16px] truncate" style={{ color: "var(--text-primary)" }}>
-              {profile.name}
-            </h2>
-            <div className="flex items-center gap-2 shrink-0">
-              {profile.is_demo && (
-                <span className="badge badge-grey text-[11px]">Demo</span>
-              )}
-              {pending.length > 0 && (
-                <span className="badge badge-orange">{pending.length} pending</span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 mt-1">
-            <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-              {visits.length} visit{visits.length !== 1 ? "s" : ""}
-            </span>
-            {lastDate && (
-              <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-                · Last: {formatDisplayDate(lastDate)}
-              </span>
-            )}
-            {profile.village && (
-              <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-                📍 {profile.village}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="shrink-0 mt-1" style={{ color: "var(--text-muted)" }}>
-          <ChevronRightIcon />
-        </div>
-      </div>
-    </Link>
-  );
-}
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import type { HouseholdProfile } from "@/lib/types";
 
 export default function HouseholdsPage() {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
   const [profiles, setProfiles] = useState<HouseholdProfile[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
@@ -119,58 +37,129 @@ export default function HouseholdsPage() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const filtered = profiles.filter(p =>
-    !search || p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.village?.toLowerCase().includes(search.toLowerCase())
+  const filtered = profiles.filter(
+    (p) =>
+      !search ||
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.village?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <AppShell>
       <TopBar
-        title="Households"
-        search={{ value: search, onChange: setSearch, placeholder: "Search household or name…" }}
+        title={t.households.title}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: t.households.searchPlaceholder,
+        }}
         actions={
           <Link href="/visit">
-            <button className="btn-primary text-[14px] px-4 py-2 min-h-[40px] gap-1.5">
-              <PlusIcon />
-              <span className="hidden sm:inline">New Visit</span>
+            <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
+              <Plus size={16} />
+              <span className="hidden sm:inline">{t.nav.visits}</span>
             </button>
           </Link>
         }
       />
 
       <main className="page-content">
-        {/* Summary */}
         {loaded && profiles.length > 0 && (
-          <div className="flex items-center justify-between mb-5">
-            <p className="text-[14px]" style={{ color: "var(--text-secondary)" }}>
-              {filtered.length} of {profiles.length} household{profiles.length !== 1 ? "s" : ""}
+          <div className="mb-4">
+            <p className="text-[13px] text-[#71817B]">
+              {t.households.showingCount(filtered.length, profiles.length)}
             </p>
           </div>
         )}
 
         {!loaded ? (
           <div className="space-y-3">
-            {[1, 2, 3, 4].map(i => <div key={i} className="skeleton h-24 w-full" />)}
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="skeleton h-24 w-full" />
+            ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="card p-12 text-center animate-fade-in">
-            <div className="text-5xl mb-4">🏠</div>
-            <h3 className="font-bold text-[18px] mb-2" style={{ color: "var(--text-primary)" }}>
-              {search ? "No households match your search" : "No households yet"}
-            </h3>
-            <p className="text-[14px] mb-5" style={{ color: "var(--text-secondary)" }}>
-              {search ? "Try a different name." : "Start your first visit to automatically create a household profile."}
+          <div className="card p-8 sm:p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
+              <Users size={22} />
+            </div>
+            <h2 className="font-bold text-[18px] text-[#243431]">
+              {search ? t.households.emptySearchTitle : t.households.emptyTitle}
+            </h2>
+            <p className="text-[14px] text-[#71817B] max-w-sm mx-auto">
+              {search ? t.households.emptySearchSubtitle : t.households.emptySubtitle}
             </p>
             {!search && (
-              <Link href="/visit">
-                <button className="btn-primary">Start First Visit</button>
-              </Link>
+              <div className="pt-2">
+                <Link href="/visit">
+                  <button type="button" className="btn-primary">
+                    {t.households.startFirstVisit}
+                  </button>
+                </Link>
+              </div>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
-            {filtered.map(p => <HouseholdCard key={p.id} profile={p} />)}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            {filtered.map((p) => {
+              const visits = getHouseholdTimeline(p.id);
+              const pending = getPendingFollowUps(p.id);
+              const latest = visits[0];
+              const lastDate = latest?.values?.visit_date ?? latest?.visit_date;
+              const initials = p.name.slice(0, 2).toUpperCase();
+
+              return (
+                <Link
+                  key={p.id}
+                  href={`/households/${p.id}`}
+                  style={{ textDecoration: "none" }}
+                  className="min-w-0"
+                >
+                  <div className="card card-hover p-4 flex items-start gap-3.5 min-w-0">
+                    <div className="avatar avatar-lg font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
+                      {initials}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-1.5 mb-1">
+                        <h2 className="font-bold text-[16px] text-[#243431] truncate min-w-0">
+                          {p.name}
+                        </h2>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {p.is_demo && (
+                            <span className="badge badge-grey text-[11px]">
+                              {t.dashboard.demoBadge}
+                            </span>
+                          )}
+                          {pending.length > 0 && (
+                            <span className="badge badge-orange">
+                              {t.households.pendingBadge(pending.length)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[#71817B]">
+                        <span>{t.households.visitsCount(visits.length)}</span>
+                        {lastDate && (
+                          <span>
+                            · {t.households.lastPrefix} {formatDisplayDate(lastDate)}
+                          </span>
+                        )}
+                        {p.village && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin size={12} />
+                            {p.village}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <ChevronRight size={16} className="text-[#9CACA6] shrink-0 mt-1" />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
       </main>

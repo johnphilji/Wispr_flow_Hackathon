@@ -13,6 +13,7 @@ import React, { useState } from "react";
 import type { LiveField, LiveState } from "@/lib/live/types";
 import type { FieldKey } from "@/lib/types";
 import { formatDisplayDate } from "@/lib/dates";
+import { getTranslations, useAppLang } from "@/lib/i18n";
 import { BottomSheet, Card, Chip, Icon } from "@/components/ui";
 import { FieldEditor } from "@/components/FieldEditors";
 
@@ -69,7 +70,16 @@ export function LiveRecord({
   onLockField,
   onResolveAmbiguity,
 }: LiveRecordProps) {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
   const [editingField, setEditingField] = useState<LiveField | null>(null);
+
+  function getFieldLabel(field: LiveField): string {
+    if (field === "last_visit_date") {
+      return lang === "en" ? "Last Visit" : lang === "mr" ? "मागील भेट" : "Pichhli Visit";
+    }
+    return t.fields[field as FieldKey];
+  }
 
   const visibleFields = DISPLAY_FIELDS.filter(({ field }) => {
     const fs = state.fields[field];
@@ -136,15 +146,16 @@ export function LiveRecord({
       {/* Live extracted field cards */}
       {visibleFields.length === 0 ? (
         <Card className="text-center py-6 text-secondary text-ink-soft">
-          Bolna shuru karein — fields yahan apne aap bharenge.
+          {t.visitExtra.noFieldsYet}
         </Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {visibleFields.map(({ field, hindi, english }) => {
+          {visibleFields.map(({ field, english }) => {
             const fs = state.fields[field];
             const isTentative = fs.status === "tentative";
             const isNeedsCheck = fs.status === "needs_check";
             const isCorrected = fs.status === "corrected";
+            const label = getFieldLabel(field);
 
             return (
               <div
@@ -152,7 +163,7 @@ export function LiveRecord({
                 data-field={field}
                 data-status={fs.status}
                 className={[
-                  "rounded-card p-4 space-y-2 bg-surface",
+                  "rounded-card p-4 space-y-2 bg-surface min-w-0",
                   isTentative
                     ? "border-2 border-dashed border-ink-faint"
                     : isNeedsCheck
@@ -163,36 +174,33 @@ export function LiveRecord({
                 ].join(" ")}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-body font-bold text-ink leading-tight">
-                      {hindi}
-                    </p>
-                    <p className="text-caption text-ink-soft leading-tight">
-                      {english}
+                  <div className="min-w-0">
+                    <p className="text-body font-bold text-ink leading-tight break-words">
+                      {label}
                     </p>
                   </div>
 
                   {isTentative ? (
                     <span className="rounded-full bg-bg-deep text-ink-soft px-2.5 py-0.5 text-caption font-semibold shrink-0">
-                      sun raha hoon
+                      {t.visitExtra.tentativeLabel}
                     </span>
                   ) : isCorrected ? (
                     <span className="rounded-full bg-primary-tint text-primary-ink px-2.5 py-0.5 text-caption font-semibold shrink-0">
-                      Corrected
+                      {lang === "en" ? "Corrected" : lang === "mr" ? "दुरुस्त" : "Corrected"}
                     </span>
                   ) : isNeedsCheck ? (
                     <span className="rounded-full bg-[#FBE0D8] text-[#8A2E14] px-2.5 py-0.5 text-caption font-semibold shrink-0">
-                      Check
+                      {t.statuses.needs_check}
                     </span>
                   ) : fs.locked ? (
                     <span className="rounded-full bg-primary-tint text-primary-ink px-2.5 py-0.5 text-caption font-semibold shrink-0">
-                      Locked
+                      {lang === "en" ? "Locked" : lang === "mr" ? "लॉक" : "Locked"}
                     </span>
                   ) : null}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-h2 font-bold text-ink break-words">
+                  <p className="text-h2 font-bold text-ink break-words min-w-0">
                     {formatLiveVal(field, fs.value)}
                   </p>
 
@@ -201,17 +209,17 @@ export function LiveRecord({
                       type="button"
                       aria-label={`Edit ${english}`}
                       onClick={() => setEditingField(field)}
-                      className="inline-flex items-center gap-1 rounded-full bg-bg-deep border border-line px-3 py-1.5 min-h-[44px] text-caption font-semibold text-primary-ink hover:border-primary"
+                      className="inline-flex items-center gap-1 rounded-full bg-bg-deep border border-line px-3 py-1.5 min-h-[44px] text-caption font-semibold text-primary-ink hover:border-primary shrink-0"
                     >
                       <Icon name="edit" size={14} />
-                      <span>Edit</span>
+                      <span>{t.visitExtra.editFieldLabel}</span>
                     </button>
                   )}
                 </div>
 
                 {fs.phrase && (
-                  <p className="text-caption text-ink-soft bg-bg rounded-input px-2.5 py-1 border border-line">
-                    Suna: &ldquo;{fs.phrase}&rdquo;
+                  <p className="text-caption text-ink-soft bg-bg rounded-input px-2.5 py-1 border border-line break-words">
+                    {t.registers.heardLabel} &ldquo;{fs.phrase}&rdquo;
                   </p>
                 )}
               </div>
@@ -224,12 +232,7 @@ export function LiveRecord({
       <BottomSheet
         open={editingField !== null}
         onClose={() => setEditingField(null)}
-        title={
-          editingField
-            ? DISPLAY_FIELDS.find((d) => d.field === editingField)?.hindi ??
-              "Edit"
-            : "Edit"
-        }
+        title={editingField ? getFieldLabel(editingField) : t.visitExtra.editFieldLabel}
       >
         {editingField && editingField !== "last_visit_date" && (
           <FieldEditor

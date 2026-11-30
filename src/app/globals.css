@@ -121,7 +121,10 @@ button, a[role="button"] {
 /* ── App layout shell ────────────────────── */
 .app-layout {
   display: flex;
+  width: 100%;
+  max-width: 100vw;
   min-height: 100dvh;
+  overflow-x: hidden;
 }
 
 /* Sidebar */
@@ -129,27 +132,30 @@ button, a[role="button"] {
   position: fixed;
   left: 0; top: 0; bottom: 0;
   width: var(--sidebar-w);
-  background: #F6F5EF;
-  border-right: 1px solid var(--border);
+  background: #F4F1EA;
+  border-right: 1px solid #E5DFD3;
   display: flex;
   flex-direction: column;
   z-index: 40;
   overflow-y: auto;
-  padding-bottom: 0;
+  padding-bottom: 16px;
 }
 
 /* Main area on desktop */
 .main-with-sidebar {
   margin-left: var(--sidebar-w);
   flex: 1;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  overflow-x: hidden;
 }
 
 /* Mobile: no sidebar below 768px */
 @media (max-width: 767px) {
   .sidebar { display: none; }
-  .main-with-sidebar { margin-left: 0; }
-  .has-bottom-nav { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .main-with-sidebar { margin-left: 0; width: 100%; max-width: 100vw; }
+  .has-bottom-nav { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
 }
 
 /* Bottom nav – mobile only (< 768px) */
@@ -160,9 +166,9 @@ button, a[role="button"] {
   background: var(--bg-white);
   border-top: 1px solid var(--border);
   z-index: 50;
-  min-height: 64px;
+  min-height: 62px;
   padding-bottom: env(safe-area-inset-bottom);
-  box-shadow: 0 -4px 16px rgba(36,52,49,0.06);
+  box-shadow: 0 -2px 10px rgba(36,52,49,0.05);
 }
 @media (max-width: 767px) {
   .bottom-nav { display: flex; }
@@ -172,22 +178,25 @@ button, a[role="button"] {
 .top-bar {
   position: sticky;
   top: 0;
-  background: rgba(250,250,245,0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  width: 100%;
+  background: rgba(250,250,245,0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
   z-index: 30;
-  height: 64px;
+  min-height: 60px;
 }
 
 /* Page content max-width containers */
 .page-content {
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 24px 24px;
+  padding: 20px 24px 32px;
+  min-width: 0;
 }
-@media (max-width: 768px) {
-  .page-content { padding: 16px 16px 24px; }
+@media (max-width: 767px) {
+  .page-content { padding: 14px 14px 24px; }
 }
 
 /* ── Cards ───────────────────────────────── */
@@ -282,29 +291,29 @@ button, a[role="button"] {
 
 /* ── Voice record card ───────────────────── */
 .voice-card {
-  background: linear-gradient(135deg, #E8F8F0 0%, #CBEFE0 100%);
-  border-radius: var(--radius-2xl);
-  padding: 20px 24px;
-  color: var(--text-primary);
+  background: #176B62;
+  border-radius: 18px;
+  padding: 18px 20px;
+  color: #FFFFFF;
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
-  box-shadow: 0 6px 20px rgba(23,107,98,0.10);
-  border: 1px solid #BCE5D3;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  box-shadow: 0 2px 8px rgba(23,107,98,0.18);
+  border: 1px solid #135851;
   width: 100%;
   text-align: left;
 }
-.voice-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(23,107,98,0.16); }
-.voice-card:active { transform: scale(0.99); }
+.voice-card:hover { background: #145D55; }
+.voice-card:active { transform: scale(0.995); }
 
 /* ── Mic button ──────────────────────────── */
 .mic-orb {
-  width: 58px; height: 58px;
+  width: 52px; height: 52px;
   border-radius: var(--radius-full);
-  background: var(--teal-800);
-  color: #fff;
+  background: rgba(255,255,255,0.16);
+  color: #FFFFFF;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(23,107,98,0.28);
+  border: 1px solid rgba(255,255,255,0.28);
 }
 
 /* ── Badge / pill ────────────────────────── */

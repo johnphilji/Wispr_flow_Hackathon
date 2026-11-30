@@ -1,12 +1,13 @@
 /**
- * /registers – Structured Register & Visit History.
- * Readable table on desktop, compact cards on mobile, with search and filters.
+ * /registers – Localized Structured Register & Visit History.
+ * Table on desktop (>= 768px), stacked cards on mobile (< 768px).
  */
 
 "use client";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { BookOpen, Plus } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { InputModeTag } from "@/components/InputModeTag";
 import { listRecords, RECORDS_STORAGE_KEY } from "@/lib/storage";
@@ -64,35 +65,36 @@ export default function RegistersPage() {
   return (
     <AppShell>
       <TopBar
-        title="Register & Visits"
+        title={t.registerList.title}
         search={{
           value: search,
           onChange: setSearch,
-          placeholder: "Search name, date or notes…",
+          placeholder: t.registerList.searchPlaceholder,
         }}
         actions={
           <Link href="/visit">
-            <button className="btn-primary text-[13px] px-4 py-2 min-h-[38px]">
-              + New Visit
+            <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
+              <Plus size={15} />
+              <span className="hidden sm:inline">{t.nav.visits}</span>
             </button>
           </Link>
         }
       />
 
       <main className="page-content">
-        {/* Filter chips */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="flex flex-wrap gap-2">
             {(
               [
-                { id: "all", label: `All (${records.length})` },
-                { id: "recent", label: "Last 7 days" },
-                { id: "real", label: "Live / Typed" },
-                { id: "simulated", label: "Demo / Simulated" },
+                { id: "all", label: t.registerList.filterAll(records.length) },
+                { id: "recent", label: t.registerList.filterRecent },
+                { id: "real", label: t.registerList.filterReal },
+                { id: "simulated", label: t.registerList.filterSimulated },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setFilter(tab.id)}
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors"
                 style={
@@ -106,8 +108,8 @@ export default function RegistersPage() {
             ))}
           </div>
 
-          <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-            Showing {filtered.length} record{filtered.length === 1 ? "" : "s"}
+          <p className="text-[13px] text-[#71817B]">
+            {t.registerList.showing(filtered.length)}
           </p>
         </div>
 
@@ -118,26 +120,34 @@ export default function RegistersPage() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="card p-12 text-center animate-fade-in">
-            <div className="text-5xl mb-4">📋</div>
-            <h2 className="font-bold text-[18px] mb-2" style={{ color: "var(--text-primary)" }}>
-              {search || filter !== "all" ? "No matching records" : t.registers.emptyTitle}
-            </h2>
-            <p className="text-[14px] mb-5" style={{ color: "var(--text-secondary)" }}>
+          <div className="card p-8 sm:p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
+              <BookOpen size={22} />
+            </div>
+            <h2 className="font-bold text-[18px] text-[#243431]">
               {search || filter !== "all"
-                ? "Try clearing your search or changing the filter."
+                ? t.registerList.emptyMatchTitle
+                : t.registers.emptyTitle}
+            </h2>
+            <p className="text-[14px] text-[#71817B]">
+              {search || filter !== "all"
+                ? t.registerList.emptyMatchSub
                 : t.registers.emptySubtitle}
             </p>
             {!search && filter === "all" && (
-              <Link href="/visit">
-                <button className="btn-primary">{t.registers.firstVisitBtn}</button>
-              </Link>
+              <div className="pt-2">
+                <Link href="/visit">
+                  <button type="button" className="btn-primary">
+                    {t.registers.firstVisitBtn}
+                  </button>
+                </Link>
+              </div>
             )}
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
-            <div className="hidden md:block card overflow-hidden animate-fade-in">
+            {/* Desktop Table (>= 768px) */}
+            <div className="hidden md:block card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -149,14 +159,14 @@ export default function RegistersPage() {
                         color: "var(--text-secondary)",
                       }}
                     >
-                      <th className="py-3.5 px-4 font-semibold">Beneficiary</th>
-                      <th className="py-3.5 px-4 font-semibold">Visit Date</th>
-                      <th className="py-3.5 px-4 font-semibold">Month</th>
-                      <th className="py-3.5 px-4 font-semibold">Weight</th>
-                      <th className="py-3.5 px-4 font-semibold">Iron</th>
-                      <th className="py-3.5 px-4 font-semibold">Next Visit</th>
-                      <th className="py-3.5 px-4 font-semibold">Source</th>
-                      <th className="py-3.5 px-4 font-semibold text-right">Action</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colBeneficiary}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colVisitDate}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colMonth}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colWeight}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colIron}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colNextVisit}</th>
+                      <th className="py-3.5 px-4 font-semibold">{t.registerList.colSource}</th>
+                      <th className="py-3.5 px-4 font-semibold text-right">{t.registerList.colAction}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
@@ -173,37 +183,34 @@ export default function RegistersPage() {
                           <td className="py-3.5 px-4">
                             <Link
                               href={`/registers/${rec.id}`}
-                              className="font-semibold text-[14px] hover:underline flex items-center gap-2.5"
-                              style={{ color: "var(--text-primary)", textDecoration: "none" }}
+                              className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-[#243431]"
+                              style={{ textDecoration: "none" }}
                             >
-                              <span
-                                className="avatar avatar-sm font-bold shrink-0"
-                                style={{ background: "var(--teal-50)", color: "var(--teal-800)" }}
-                              >
+                              <span className="avatar avatar-sm font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
                                 {name.slice(0, 2).toUpperCase()}
                               </span>
                               <span>{name}</span>
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px]" style={{ color: "var(--text-secondary)" }}>
+                          <td className="py-3.5 px-4 text-[14px] text-[#71817B]">
                             {formatDisplayDate(visitDate)}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px]" style={{ color: "var(--text-primary)" }}>
-                            {month ? `${month} mo` : "—"}
+                          <td className="py-3.5 px-4 text-[14px] text-[#243431]">
+                            {month ?? "—"}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px]" style={{ color: "var(--text-primary)" }}>
+                          <td className="py-3.5 px-4 text-[14px] text-[#243431]">
                             {weight !== undefined ? `${weight} kg` : "—"}
                           </td>
                           <td className="py-3.5 px-4 text-[14px]">
                             {iron === true ? (
-                              <span className="badge badge-green">Yes</span>
+                              <span className="badge badge-green">{t.values.yes}</span>
                             ) : iron === false ? (
-                              <span className="badge badge-grey">No</span>
+                              <span className="badge badge-grey">{t.values.no}</span>
                             ) : (
                               "—"
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px]" style={{ color: "var(--text-secondary)" }}>
+                          <td className="py-3.5 px-4 text-[14px] text-[#71817B]">
                             {nextVisit ? formatDisplayDate(nextVisit) : "—"}
                           </td>
                           <td className="py-3.5 px-4">
@@ -215,7 +222,7 @@ export default function RegistersPage() {
                               className="btn-ghost text-[13px] py-1 px-3"
                               style={{ textDecoration: "none" }}
                             >
-                              Open →
+                              {t.registerList.openBtn}
                             </Link>
                           </td>
                         </tr>
@@ -226,8 +233,8 @@ export default function RegistersPage() {
               </div>
             </div>
 
-            {/* Mobile Cards */}
-            <ul className="md:hidden space-y-3 stagger" aria-label="Saved visit records">
+            {/* Mobile Cards (< 768px) */}
+            <ul className="md:hidden space-y-3" aria-label="Saved visit records">
               {filtered.map((rec) => {
                 const name = rec.values?.woman_name ?? rec.beneficiary_name ?? "—";
                 const visitDate = rec.values?.visit_date ?? rec.visit_date;
@@ -236,33 +243,34 @@ export default function RegistersPage() {
                 return (
                   <li key={rec.id}>
                     <Link href={`/registers/${rec.id}`} style={{ textDecoration: "none" }}>
-                      <div className="card card-hover p-4 flex items-start gap-3.5">
-                        <div
-                          className="avatar avatar-md font-bold shrink-0"
-                          style={{ background: "var(--teal-50)", color: "var(--teal-800)" }}
-                        >
+                      <div className="card card-hover p-4 flex items-start gap-3 min-w-0">
+                        <div className="avatar avatar-md font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
                           {name.slice(0, 2).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-                            <h2 className="font-bold text-[16px] truncate" style={{ color: "var(--text-primary)" }}>
+                            <h2 className="font-bold text-[16px] text-[#243431] truncate min-w-0">
                               {name}
                             </h2>
                             <InputModeTag mode={rec.input_mode} size="sm" />
                           </div>
-                          <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                          <p className="text-[13px] text-[#71817B]">
                             {t.registers.visitLabel}: {formatDisplayDate(visitDate)}
                           </p>
-                          <div className="flex flex-wrap gap-2 mt-2">
+                          <div className="flex flex-wrap gap-1.5 mt-2">
                             {rec.values?.pregnancy_month && (
-                              <span className="badge badge-teal">Month {rec.values.pregnancy_month}</span>
+                              <span className="badge badge-teal">
+                                {t.fields.pregnancy_month}: {rec.values.pregnancy_month}
+                              </span>
                             )}
                             {rec.values?.weight_kg !== undefined && (
-                              <span className="badge badge-grey">{rec.values.weight_kg} kg</span>
+                              <span className="badge badge-grey">
+                                {rec.values.weight_kg} kg
+                              </span>
                             )}
                             {nextVisit && (
                               <span className="badge badge-amber">
-                                Next: {formatDisplayDate(nextVisit)}
+                                {t.registers.nextVisitLabel}: {formatDisplayDate(nextVisit)}
                               </span>
                             )}
                           </div>

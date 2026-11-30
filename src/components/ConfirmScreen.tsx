@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from "react";
 import type { CorrectionEntry, FieldKey, Status, VisitDraft, VisitRecord } from "@/lib/types";
 import { applyCorrectionUtterance, type QuickReplyChip } from "@/lib/dialogue";
 import { formatDisplayDate } from "@/lib/dates";
-import { getTranslations } from "@/lib/i18n";
+import { getTranslations, useAppLang } from "@/lib/i18n";
 import {
   createRecognizer,
   isSpeechSupported,
@@ -57,7 +57,8 @@ export function ConfirmScreen({
   onConfirmSave,
   onBackToChat,
 }: ConfirmScreenProps) {
-  const t = getTranslations(draft.lang);
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
   const [editingField, setEditingField] = useState<FieldKey | null>(null);
   const [highlightedKeys, setHighlightedKeys] = useState<FieldKey[]>([]);
   const [correctionInput, setCorrectionInput] = useState("");

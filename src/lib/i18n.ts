@@ -169,6 +169,139 @@ export interface Translations {
     no: string;
     notChecked: string;
   };
+  nav: {
+    tagline: string;
+    home: string;
+    households: string;
+    visits: string;
+    followups: string;
+    register: string;
+    userLabel: string;
+    searchPlaceholder: string;
+  };
+  dashboard: {
+    welcome: string;
+    subtitle: string;
+    startTitle: string;
+    startSubtitle: string;
+    statHouseholds: string;
+    statVisitsWeek: string;
+    statFollowups: string;
+    todayFollowups: string;
+    recentVisits: string;
+    viewAll: string;
+    noFollowups: string;
+    noMatchingFollowups: string;
+    noVisits: string;
+    noMatchingVisits: string;
+    startFirstVisit: string;
+    completedBadge: string;
+    demoBadge: string;
+    dueToday: string;
+    dueTomorrow: string;
+    overdue: string;
+    noDate: string;
+    duePrefix: string;
+    footerNote: string;
+    privacyDeleteBtn: string;
+  };
+  households: {
+    title: string;
+    searchPlaceholder: string;
+    newVisit: string;
+    showingCount: (shown: number, total: number) => string;
+    emptyTitle: string;
+    emptySearchTitle: string;
+    emptySubtitle: string;
+    emptySearchSubtitle: string;
+    startFirstVisit: string;
+    visitsCount: (n: number) => string;
+    lastPrefix: string;
+    pendingBadge: (n: number) => string;
+    tabOverview: string;
+    tabHistory: (n: number) => string;
+    tabFollowups: (n: number) => string;
+    prevVisitTitle: string;
+    noPrevVisit: string;
+    viewFullRecord: string;
+    notFoundTitle: string;
+    notFoundSubtitle: string;
+    allHouseholdsBtn: string;
+    startVisitBtn: string;
+  };
+  followups: {
+    title: string;
+    tabPending: (n: number) => string;
+    tabAll: string;
+    tabCompleted: string;
+    emptyPendingTitle: string;
+    emptyPendingSub: string;
+    emptyAllTitle: string;
+    emptyAllSub: string;
+    colHousehold: string;
+    colAction: string;
+    colDueDate: string;
+    colStatus: string;
+    colManage: string;
+    markDone: string;
+    doneBadge: string;
+  };
+  registerList: {
+    title: string;
+    searchPlaceholder: string;
+    filterAll: (n: number) => string;
+    filterRecent: string;
+    filterReal: string;
+    filterSimulated: string;
+    showing: (n: number) => string;
+    emptyMatchTitle: string;
+    emptyMatchSub: string;
+    colBeneficiary: string;
+    colVisitDate: string;
+    colMonth: string;
+    colWeight: string;
+    colIron: string;
+    colNextVisit: string;
+    colSource: string;
+    colAction: string;
+    openBtn: string;
+  };
+  visitExtra: {
+    privacyBtn: string;
+    householdLabel: string;
+    householdHint: string;
+    addHouseholdBtn: string;
+    cancelBtn: string;
+    addBtn: string;
+    newHouseholdPlaceholder: string;
+    autoDetectOption: string;
+    replayBtn: string;
+    replayingBtn: string;
+    openFromLastTitle: string;
+    bandKareinHeading: string;
+    bandKareinBadge: string;
+    liveTranscriptTitle: string;
+    editTextBtn: string;
+    doneEditingBtn: string;
+    liveRecordTitle: string;
+    tentativeLabel: string;
+    editFieldLabel: string;
+    correctionsLabel: string;
+    noFieldsYet: string;
+    prevVisitPrefix: string;
+    pendingFollowupsPrefix: (n: number) => string;
+    completedChip: string;
+    notDoneChip: string;
+  };
+  privacy: {
+    title: string;
+    deleteAllBtn: string;
+    closeBtn: string;
+    confirmPrompt: string;
+    confirmYesBtn: string;
+    cancelBtn: string;
+    deletedBanner: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLang, Translations> = {
@@ -310,6 +443,139 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       no: "Nahi",
       notChecked: "Jaanch nahi hui",
     },
+    nav: {
+      tagline: "Awaaz se ghar-ghar jaankari",
+      home: "Home",
+      households: "Parivar",
+      visits: "Daura",
+      followups: "Follow-ups",
+      register: "Register",
+      userLabel: "ASHA User",
+      searchPlaceholder: "Parivar ya naam khojein...",
+    },
+    dashboard: {
+      welcome: "Namaste, User",
+      subtitle: "Aaj ke ghar ke daure jaari rakhein.",
+      startTitle: "Naya Daura Shuru Karein",
+      startSubtitle: "Daure ke baare me bolkar record banayein",
+      statHouseholds: "Kul Parivar",
+      statVisitsWeek: "Is Hafte ke Daure",
+      statFollowups: "Baaki Follow-ups",
+      todayFollowups: "Aaj ke Follow-ups",
+      recentVisits: "Haal ke Daure",
+      viewAll: "Sab dekhein",
+      noFollowups: "Abhi koi baaki follow-up nahi hai.",
+      noMatchingFollowups: "Koi follow-up nahi mila.",
+      noVisits: "Abhi koi daura darj nahi hai.",
+      noMatchingVisits: "Koi daura nahi mila.",
+      startFirstVisit: "Pehla daura shuru karein",
+      completedBadge: "Pakka",
+      demoBadge: "Demo",
+      dueToday: "Aaj",
+      dueTomorrow: "Kal",
+      overdue: "Samay par nahi hua",
+      noDate: "Taareekh nahi",
+      duePrefix: "Taareekh:",
+      footerNote: "Prototype – demo data · Sarkari register nahi · Sirf is device par save hota hai",
+      privacyDeleteBtn: "Privacy, Seemayein aur Data Hatayein",
+    },
+    households: {
+      title: "Parivar",
+      searchPlaceholder: "Parivar ya gaon khojein...",
+      newVisit: "+ Naya Daura",
+      showingCount: (s, t) => `${t} me se ${s} parivar`,
+      emptyTitle: "Abhi koi parivar darj nahi",
+      emptySearchTitle: "Koi parivar nahi mila",
+      emptySubtitle: "Pehla daura shuru karne par parivar profile apne aap ban jayega.",
+      emptySearchSubtitle: "Doosra naam likhkar dekhein.",
+      startFirstVisit: "Pehla daura shuru karein",
+      visitsCount: (n) => `${n} ${n === 1 ? "daura" : "daure"}`,
+      lastPrefix: "Aakhiri:",
+      pendingBadge: (n) => `${n} baaki`,
+      tabOverview: "Jaankari",
+      tabHistory: (n) => `Daure (${n})`,
+      tabFollowups: (n) => `Follow-ups (${n})`,
+      prevVisitTitle: "Pichhli Pakki Visit",
+      noPrevVisit: "Is parivar ke liye abhi koi pichhli visit darj nahi hai.",
+      viewFullRecord: "Poora record dekhein",
+      notFoundTitle: "Parivar nahi mila",
+      notFoundSubtitle: "Ho sakta hai yeh profile hata diya gaya ho.",
+      allHouseholdsBtn: "Sab parivar dekhein",
+      startVisitBtn: "Daura shuru karein",
+    },
+    followups: {
+      title: "Follow-ups",
+      tabPending: (n) => `Baaki (${n})`,
+      tabAll: "Sabhi",
+      tabCompleted: "Poore hue",
+      emptyPendingTitle: "Koi baaki follow-up nahi hai",
+      emptyPendingSub: "Sabhi tay kaam poore ho chuke hain.",
+      emptyAllTitle: "Abhi koi follow-up nahi",
+      emptyAllSub: "Daura save karne par follow-ups yahan dikhenge.",
+      colHousehold: "Parivar",
+      colAction: "Kaam / Follow-up",
+      colDueDate: "Taareekh",
+      colStatus: "Sthiti",
+      colManage: "Action",
+      markDone: "Poora hua",
+      doneBadge: "Poora",
+    },
+    registerList: {
+      title: "Register aur Daure",
+      searchPlaceholder: "Naam, taareekh ya baat khojein...",
+      filterAll: (n) => `Sab (${n})`,
+      filterRecent: "Pichhle 7 din",
+      filterReal: "Live / Type kiya hua",
+      filterSimulated: "Demo / Simulated",
+      showing: (n) => `${n} record dikh rahe hain`,
+      emptyMatchTitle: "Koi record nahi mila",
+      emptyMatchSub: "Khoj ya filter badalkar dekhein.",
+      colBeneficiary: "Mahila ka Naam",
+      colVisitDate: "Mulaakat",
+      colMonth: "Mahina",
+      colWeight: "Wajan",
+      colIron: "Iron",
+      colNextVisit: "Agli Visit",
+      colSource: "Tarika",
+      colAction: "Dekhein",
+      openBtn: "Kholein",
+    },
+    visitExtra: {
+      privacyBtn: "Privacy",
+      householdLabel: "Parivar / Mahila chunein",
+      householdHint: "Pehle se darj parivar chunein ya bolte samay naam batayein.",
+      addHouseholdBtn: "+ Naya Parivar",
+      cancelBtn: "Radd karein",
+      addBtn: "Jodein",
+      newHouseholdPlaceholder: "Mahila ya parivar ka naam likhein...",
+      autoDetectOption: "Awaaz se khud pehchanein / Naya parivar",
+      replayBtn: "Demo replay chalayein (simulated)",
+      replayingBtn: "Demo chal raha hai...",
+      openFromLastTitle: "Pichhli visit ke baaki kaam",
+      bandKareinHeading: "Poore hue follow-ups – Band karein?",
+      bandKareinBadge: "Band karein?",
+      liveTranscriptTitle: "Live Transcript",
+      editTextBtn: "Badlein",
+      doneEditingBtn: "Theek hai",
+      liveRecordTitle: "Live Record",
+      tentativeLabel: "sun raha hoon",
+      editFieldLabel: "Badlein",
+      correctionsLabel: "Sudhar (Corrections)",
+      noFieldsYet: "Bolna shuru karein – jaankari yahan apne aap bharegi.",
+      prevVisitPrefix: "Pichhli pakki visit",
+      pendingFollowupsPrefix: (n) => `Baaki follow-ups (${n})`,
+      completedChip: "Poora hua",
+      notDoneChip: "Nahi hua",
+    },
+    privacy: {
+      title: "Privacy, Seemayein aur Data",
+      deleteAllBtn: "Saara data hatayein",
+      closeBtn: "Band karein",
+      confirmPrompt: "Kya aap pakka saara data hatana chahte hain? Is device par save sabhi daure, parivar aur follow-ups hamesha ke liye mit jayenge.",
+      confirmYesBtn: "Haan, saara data hatayein",
+      cancelBtn: "Radd karein",
+      deletedBanner: "Is device se sabhi daure, parivar aur follow-ups hata diye gaye hain.",
+    },
   },
 
   en: {
@@ -450,6 +716,139 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       no: "No",
       notChecked: "Not checked",
     },
+    nav: {
+      tagline: "Voice-first field companion",
+      home: "Home",
+      households: "Households",
+      visits: "Visits",
+      followups: "Follow-ups",
+      register: "Register",
+      userLabel: "ASHA User",
+      searchPlaceholder: "Search household or member...",
+    },
+    dashboard: {
+      welcome: "Hello, User",
+      subtitle: "Continue your household visits cleanly.",
+      startTitle: "Start a New Visit",
+      startSubtitle: "Speak about a household visit to fill the record",
+      statHouseholds: "Total Households",
+      statVisitsWeek: "Visits This Week",
+      statFollowups: "Pending Follow-ups",
+      todayFollowups: "Today's Follow-ups",
+      recentVisits: "Recent Visits",
+      viewAll: "View all",
+      noFollowups: "No pending follow-ups.",
+      noMatchingFollowups: "No matching follow-ups.",
+      noVisits: "No visits recorded yet.",
+      noMatchingVisits: "No matching visits.",
+      startFirstVisit: "Start your first visit",
+      completedBadge: "Confirmed",
+      demoBadge: "Demo",
+      dueToday: "Due today",
+      dueTomorrow: "Due tomorrow",
+      overdue: "Overdue",
+      noDate: "No date",
+      duePrefix: "Due",
+      footerNote: "Prototype – synthetic demo data · Not an official government register · Stored locally on this device",
+      privacyDeleteBtn: "Privacy, Limitations & Delete All Data",
+    },
+    households: {
+      title: "Households",
+      searchPlaceholder: "Search household or village...",
+      newVisit: "+ New Visit",
+      showingCount: (s, t) => `Showing ${s} of ${t} household${t === 1 ? "" : "s"}`,
+      emptyTitle: "No households yet",
+      emptySearchTitle: "No households match your search",
+      emptySubtitle: "Start your first visit to automatically create a household profile.",
+      emptySearchSubtitle: "Try searching with a different name.",
+      startFirstVisit: "Start first visit",
+      visitsCount: (n) => `${n} visit${n === 1 ? "" : "s"}`,
+      lastPrefix: "Last:",
+      pendingBadge: (n) => `${n} pending`,
+      tabOverview: "Overview",
+      tabHistory: (n) => `Visit History (${n})`,
+      tabFollowups: (n) => `Follow-ups (${n})`,
+      prevVisitTitle: "Previous Confirmed Visit",
+      noPrevVisit: "No previous visits recorded yet for this household.",
+      viewFullRecord: "View full visit record",
+      notFoundTitle: "Household not found",
+      notFoundSubtitle: "This household profile may have been removed.",
+      allHouseholdsBtn: "All households",
+      startVisitBtn: "Start visit",
+    },
+    followups: {
+      title: "Follow-ups",
+      tabPending: (n) => `Pending (${n})`,
+      tabAll: "All",
+      tabCompleted: "Completed",
+      emptyPendingTitle: "No pending follow-ups",
+      emptyPendingSub: "All scheduled follow-up items are complete.",
+      emptyAllTitle: "Nothing here yet",
+      emptyAllSub: "Complete a visit to see follow-up items here.",
+      colHousehold: "Household",
+      colAction: "Follow-up",
+      colDueDate: "Due Date",
+      colStatus: "Status",
+      colManage: "Action",
+      markDone: "Mark done",
+      doneBadge: "Done",
+    },
+    registerList: {
+      title: "Register & Visits",
+      searchPlaceholder: "Search name, date or notes...",
+      filterAll: (n) => `All (${n})`,
+      filterRecent: "Last 7 days",
+      filterReal: "Live / Typed",
+      filterSimulated: "Demo / Simulated",
+      showing: (n) => `Showing ${n} record${n === 1 ? "" : "s"}`,
+      emptyMatchTitle: "No matching records",
+      emptyMatchSub: "Try clearing your search or changing the filter.",
+      colBeneficiary: "Beneficiary",
+      colVisitDate: "Visit Date",
+      colMonth: "Month",
+      colWeight: "Weight",
+      colIron: "Iron",
+      colNextVisit: "Next Visit",
+      colSource: "Source",
+      colAction: "Action",
+      openBtn: "Open",
+    },
+    visitExtra: {
+      privacyBtn: "Privacy",
+      householdLabel: "Household / Beneficiary",
+      householdHint: "Select an existing household or speak the name during your visit.",
+      addHouseholdBtn: "+ Add Household",
+      cancelBtn: "Cancel",
+      addBtn: "Add",
+      newHouseholdPlaceholder: "Enter beneficiary or household name...",
+      autoDetectOption: "Auto-detect from voice / new household",
+      replayBtn: "Replay demo (simulated)",
+      replayingBtn: "Replaying demo...",
+      openFromLastTitle: "Open from last visit",
+      bandKareinHeading: "Follow-ups addressed — Close them?",
+      bandKareinBadge: "Close?",
+      liveTranscriptTitle: "Live Transcript",
+      editTextBtn: "Edit",
+      doneEditingBtn: "Done",
+      liveRecordTitle: "Live Record",
+      tentativeLabel: "Listening...",
+      editFieldLabel: "Edit",
+      correctionsLabel: "Corrections",
+      noFieldsYet: "Start speaking – extracted details will appear here live.",
+      prevVisitPrefix: "Previous confirmed visit",
+      pendingFollowupsPrefix: (n) => `Pending follow-ups (${n})`,
+      completedChip: "Completed",
+      notDoneChip: "Not done",
+    },
+    privacy: {
+      title: "Privacy, Limitations & Data",
+      deleteAllBtn: "Delete all data",
+      closeBtn: "Close",
+      confirmPrompt: "Are you sure? This will permanently erase all saved visits, households, and follow-ups on this device.",
+      confirmYesBtn: "Yes, delete all data",
+      cancelBtn: "Cancel",
+      deletedBanner: "All local visits, households, and follow-ups have been deleted from this device.",
+    },
   },
 
   mr: {
@@ -589,6 +988,139 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       yes: "होय",
       no: "नाही",
       notChecked: "तपासणी नाही",
+    },
+    nav: {
+      tagline: "आवाजातून घरभेटीची नोंद",
+      home: "मुख्यपृष्ठ",
+      households: "कुटुंबे",
+      visits: "भेट",
+      followups: "पाठपुरावा",
+      register: "रजिस्टर",
+      userLabel: "आशा वापरकर्ता",
+      searchPlaceholder: "कुटुंब किंवा नाव शोधा...",
+    },
+    dashboard: {
+      welcome: "नमस्कार",
+      subtitle: "आजच्या घरभेटींची नोंद सुरू ठेवा.",
+      startTitle: "नवीन भेट सुरू करा",
+      startSubtitle: "घरभेटीबद्दल बोलून नोंद तयार करा",
+      statHouseholds: "एकूण कुटुंबे",
+      statVisitsWeek: "या आठवड्यातील भेटी",
+      statFollowups: "बाकी पाठपुरावा",
+      todayFollowups: "आजचा पाठपुरावा",
+      recentVisits: "अलीकडील भेटी",
+      viewAll: "सर्व पहा",
+      noFollowups: "सध्या कोणताही बाकी पाठपुरावा नाही.",
+      noMatchingFollowups: "जुळणारा पाठपुरावा सापडला नाही.",
+      noVisits: "अजून कोणतीही भेट नोंदवली नाही.",
+      noMatchingVisits: "जुळणारी भेट सापडली नाही.",
+      startFirstVisit: "पहिली भेट सुरू करा",
+      completedBadge: "नक्की",
+      demoBadge: "डेमो",
+      dueToday: "आज",
+      dueTomorrow: "उद्या",
+      overdue: "मुदत उलटली",
+      noDate: "तारीख नाही",
+      duePrefix: "तारीख:",
+      footerNote: "Prototype – डेमो डेटा · हे सरकारी रजिस्टर नाही · फक्त या डिव्हाइसवर जतन होते",
+      privacyDeleteBtn: "गोपनीयता, मर्यादा आणि डेटा हटवा",
+    },
+    households: {
+      title: "कुटुंबे",
+      searchPlaceholder: "कुटुंब किंवा गाव शोधा...",
+      newVisit: "+ नवीन भेट",
+      showingCount: (s, t) => `${t} पैकी ${s} कुटुंबे`,
+      emptyTitle: "अजून कोणतेही कुटुंब नाही",
+      emptySearchTitle: "कोणतेही कुटुंब सापडले नाही",
+      emptySubtitle: "पहिली भेट नोंदवल्यास कुटुंबाची माहिती आपोआप तयार होईल.",
+      emptySearchSubtitle: "वेगळे नाव टाइप करून शोधा.",
+      startFirstVisit: "पहिली भेट सुरू करा",
+      visitsCount: (n) => `${n} ${n === 1 ? "भेट" : "भेटी"}`,
+      lastPrefix: "शेवटची:",
+      pendingBadge: (n) => `${n} बाकी`,
+      tabOverview: "माहिती",
+      tabHistory: (n) => `भेटी (${n})`,
+      tabFollowups: (n) => `पाठपुरावा (${n})`,
+      prevVisitTitle: "मागील नक्की भेट",
+      noPrevVisit: "या कुटुंबासाठी अजून कोणतीही मागील भेट नोंदवलेली नाही.",
+      viewFullRecord: "पूर्ण नोंद पहा",
+      notFoundTitle: "कुटुंब सापडले नाही",
+      notFoundSubtitle: "ही माहिती कदाचित काढली गेली असावी.",
+      allHouseholdsBtn: "सर्व कुटुंबे पहा",
+      startVisitBtn: "भेट सुरू करा",
+    },
+    followups: {
+      title: "पाठपुरावा",
+      tabPending: (n) => `बाकी (${n})`,
+      tabAll: "सर्व",
+      tabCompleted: "पूर्ण",
+      emptyPendingTitle: "कोणताही बाकी पाठपुरावा नाही",
+      emptyPendingSub: "सर्व कामे पूर्ण झाली आहेत.",
+      emptyAllTitle: "सध्या काहीही नाही",
+      emptyAllSub: "भेट जतन केल्यावर पाठपुरावा येथे दिसेल.",
+      colHousehold: "कुटुंब",
+      colAction: "कामे / पाठपुरावा",
+      colDueDate: "तारीख",
+      colStatus: "स्थिती",
+      colManage: "कृती",
+      markDone: "पूर्ण झाले",
+      doneBadge: "पूर्ण",
+    },
+    registerList: {
+      title: "रजिस्टर आणि भेटी",
+      searchPlaceholder: "नाव, तारीख किंवा शब्द शोधा...",
+      filterAll: (n) => `सर्व (${n})`,
+      filterRecent: "मागील ७ दिवस",
+      filterReal: "लाइव्ह / टाइप",
+      filterSimulated: "डेमो / Simulated",
+      showing: (n) => `${n} नोंदी दिसत आहेत`,
+      emptyMatchTitle: "नोंद सापडली नाही",
+      emptyMatchSub: "शोध किंवा फिल्टर बदलून पहा.",
+      colBeneficiary: "महिलेचे नाव",
+      colVisitDate: "भेट तारीख",
+      colMonth: "महिना",
+      colWeight: "वजन",
+      colIron: "लोह गोळ्या",
+      colNextVisit: "पुढील भेट",
+      colSource: "पद्धत",
+      colAction: "कृती",
+      openBtn: "पहा",
+    },
+    visitExtra: {
+      privacyBtn: "गोपनीयता",
+      householdLabel: "कुटुंब / महिला निवडा",
+      householdHint: "आधीचे कुटुंब निवडा किंवा बोलताना नाव सांगा.",
+      addHouseholdBtn: "+ नवीन कुटुंब",
+      cancelBtn: "रद्द करा",
+      addBtn: "जोडा",
+      newHouseholdPlaceholder: "महिलेचे किंवा कुटुंबाचे नाव लिहा...",
+      autoDetectOption: "आवाजातून ओळखा / नवीन कुटुंब",
+      replayBtn: "डेमो चालवा (simulated)",
+      replayingBtn: "डेमो चालू आहे...",
+      openFromLastTitle: "मागील भेटीतील बाकी कामे",
+      bandKareinHeading: "पूर्ण झालेला पाठपुरावा – बंद करायचा का?",
+      bandKareinBadge: "बंद करा?",
+      liveTranscriptTitle: "लाइव्ह शब्द",
+      editTextBtn: "बदला",
+      doneEditingBtn: "बरोबर",
+      liveRecordTitle: "लाइव्ह नोंद",
+      tentativeLabel: "ऐकत आहे...",
+      editFieldLabel: "बदला",
+      correctionsLabel: "दुरुस्त्या",
+      noFieldsYet: "बोलणे सुरू करा – माहिती येथे आपोआप भरेल.",
+      prevVisitPrefix: "मागील नक्की भेट",
+      pendingFollowupsPrefix: (n) => `बाकी पाठपुरावा (${n})`,
+      completedChip: "पूर्ण",
+      notDoneChip: "नाही झाले",
+    },
+    privacy: {
+      title: "गोपनीयता, मर्यादा आणि डेटा",
+      deleteAllBtn: "सर्व डेटा हटवा",
+      closeBtn: "बंद करा",
+      confirmPrompt: "तुम्हाला खात्री आहे का? या डिव्हाइसवरील सर्व भेटी, कुटुंबे आणि पाठपुरावा कायमचा हटवला जाईल.",
+      confirmYesBtn: "होय, सर्व डेटा हटवा",
+      cancelBtn: "रद्द करा",
+      deletedBanner: "या डिव्हाइसवरील सर्व भेटी, कुटुंबे आणि पाठपुरावा हटवला गेला आहे.",
     },
   },
 };

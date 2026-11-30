@@ -10,6 +10,7 @@ import React, { useState } from "react";
 import type { LiveField, LiveState } from "@/lib/live/types";
 import type { InputMode } from "@/lib/types";
 import { Card, Icon } from "@/components/ui";
+import { getTranslations, useAppLang } from "@/lib/i18n";
 
 interface HighlightedTranscriptProps {
   state: LiveState;
@@ -98,6 +99,8 @@ export function HighlightedTranscript({
   onManualTextChange,
   textareaRef,
 }: HighlightedTranscriptProps) {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
   const [editing, setEditing] = useState(false);
   const fullText = [state.finalText, state.interimText]
     .filter(Boolean)
@@ -109,13 +112,13 @@ export function HighlightedTranscript({
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line bg-bg/60">
         <span className="inline-flex items-center gap-1.5 text-secondary font-bold text-ink">
           <Icon name="mic" size={16} className="text-primary-ink" />
-          <span>Live Transcript</span>
+          <span>{t.visitExtra.liveTranscriptTitle}</span>
         </span>
 
         <div className="flex items-center gap-2">
           {inputMode === "simulated" && (
             <span className="rounded-full bg-[#FCEFD2] text-[#7A4B00] px-2.5 py-0.5 text-caption font-semibold">
-              Simulated
+              {t.visit.simulatedChip}
             </span>
           )}
           <button
@@ -124,7 +127,7 @@ export function HighlightedTranscript({
             className="inline-flex items-center gap-1 rounded-full bg-surface border border-line px-3 py-1 min-h-[40px] text-caption font-semibold text-primary-ink hover:border-primary"
           >
             <Icon name="edit" size={14} />
-            <span>{editing ? "Highlight view" : "Type / Edit"}</span>
+            <span>{editing ? t.visitExtra.doneEditingBtn : t.visitExtra.editTextBtn}</span>
           </button>
         </div>
       </div>
@@ -140,7 +143,7 @@ export function HighlightedTranscript({
           ref={textareaRef}
           value={fullText}
           onChange={(e) => onManualTextChange(e.target.value)}
-          placeholder="Yahan aapki baat dikhegi"
+          placeholder={t.visit.transcriptPlaceholder}
           aria-label="Editable visit transcript"
           rows={4}
           className="w-full px-4 py-3 text-[20px] leading-[30px] text-ink bg-surface-raised placeholder:text-ink-faint resize-y focus:outline-none min-h-[140px]"
@@ -153,7 +156,7 @@ export function HighlightedTranscript({
           aria-label="Highlighted spoken transcript"
         >
           {segments.length === 0 ? (
-            <span className="text-ink-faint">Yahan aapki baat dikhegi</span>
+            <span className="text-ink-faint">{t.visit.transcriptPlaceholder}</span>
           ) : (
             segments.map((seg, i) =>
               seg.field ? (

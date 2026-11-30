@@ -295,7 +295,6 @@ function VisitFlowInner() {
     }
   }
 
-  const langOption = getLangOption(lang);
   const hasTranscript =
     [liveState.finalText, liveState.interimText].filter(Boolean).join("").trim()
       .length > 0;
@@ -359,53 +358,48 @@ function VisitFlowInner() {
         }
         showBack
         actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPrivacySheetOpen(true)}
-              className="btn-ghost text-[13px] px-2.5 py-1.5"
-            >
-              Privacy
-            </button>
-            <span className="badge badge-teal hidden sm:inline-flex">
-              {langOption.label}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setPrivacySheetOpen(true)}
+            className="btn-ghost text-[13px] px-2 py-1.5"
+          >
+            {t.visitExtra.privacyBtn}
+          </button>
         }
       />
 
-      <main className="page-content space-y-6 animate-fade-in">
+      <main className="page-content space-y-5">
         <div className="max-w-xl mx-auto">
           <Stepper currentStep={step} />
         </div>
 
         {/* Household Selection Card (Step 1) */}
         {step === 1 && (
-          <div className="card p-4 sm:p-5 space-y-3">
+          <div className="card p-4 sm:p-5 space-y-3 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-bold text-[15px]" style={{ color: "var(--text-primary)" }}>
-                  Household / Beneficiary
+              <div className="min-w-0">
+                <h2 className="font-bold text-[15px] text-[#243431]">
+                  {t.visitExtra.householdLabel}
                 </h2>
-                <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-                  Select an existing household or speak the name during your visit.
+                <p className="text-[13px] text-[#71817B]">
+                  {t.visitExtra.householdHint}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAddingHousehold((v) => !v)}
-                className="btn-ghost text-[13px]"
+                className="btn-ghost text-[13px] shrink-0"
               >
-                {addingHousehold ? "Cancel" : "+ Add Household"}
+                {addingHousehold ? t.visitExtra.cancelBtn : t.visitExtra.addHouseholdBtn}
               </button>
             </div>
 
             {addingHousehold ? (
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
-                  className="input-field flex-1"
-                  placeholder="Enter beneficiary or household name…"
+                  className="input-field flex-1 min-w-0"
+                  placeholder={t.visitExtra.newHouseholdPlaceholder}
                   value={newHouseholdName}
                   onChange={(e) => setNewHouseholdName(e.target.value)}
                   onKeyDown={(e) => {
@@ -421,22 +415,22 @@ function VisitFlowInner() {
                   disabled={!newHouseholdName.trim()}
                   className="btn-primary px-4 shrink-0"
                 >
-                  Add
+                  {t.visitExtra.addBtn}
                 </button>
               </div>
             ) : (
               <select
-                aria-label="Select household"
-                className="input-field"
+                aria-label={t.visitExtra.householdLabel}
+                className="input-field max-w-full"
                 value={household?.id ?? ""}
                 onChange={(e) => handleSelectHousehold(e.target.value)}
               >
-                <option value="">Auto-detect from voice / new household</option>
+                <option value="">{t.visitExtra.autoDetectOption}</option>
                 {allHouseholds.map((h) => (
                   <option key={h.id} value={h.id}>
                     {h.name}
                     {h.village ? ` (${h.village})` : ""}
-                    {h.is_demo ? " [Demo]" : ""}
+                    {h.is_demo ? ` [${t.dashboard.demoBadge}]` : ""}
                   </option>
                 ))}
               </select>
@@ -446,23 +440,24 @@ function VisitFlowInner() {
 
         {/* Household Continuity Context Banner */}
         {household && (previousVisit || pendingFollowUps.length > 0) && step < 3 && (
-          <div className="max-w-[480px] mx-auto space-y-3">
+          <div className="space-y-3 min-w-0">
             {previousVisit && (
               <Card className="bg-surface space-y-1.5">
                 <p className="text-caption font-bold text-primary-ink uppercase tracking-wide">
-                  Previous confirmed visit ·{" "}
+                  {t.visitExtra.prevVisitPrefix} ·{" "}
                   {formatDisplayDate(
                     previousVisit.values?.visit_date ?? previousVisit.visit_date
                   )}
                 </p>
-                <p className="text-secondary text-ink">
-                  Month: {previousVisit.values?.pregnancy_month ?? "—"} · Weight:{" "}
+                <p className="text-secondary text-ink break-words">
+                  {t.fields.pregnancy_month}: {previousVisit.values?.pregnancy_month ?? "—"} ·{" "}
+                  {t.fields.weight_kg}:{" "}
                   {previousVisit.values?.weight_kg !== undefined
                     ? `${previousVisit.values.weight_kg} kg`
                     : "—"}{" "}
-                  · Hb:{" "}
+                  · {t.fields.hemoglobin}:{" "}
                   {previousVisit.values?.hemoglobin === "not_recorded"
-                    ? "Not recorded"
+                    ? t.values.notChecked
                     : previousVisit.values?.hemoglobin ?? "—"}
                 </p>
               </Card>
@@ -471,7 +466,7 @@ function VisitFlowInner() {
             {pendingFollowUps.length > 0 && (
               <Card className="bg-[#FCEFD2]/45 border-[#7A4B00]/30 space-y-2.5">
                 <p className="text-secondary font-bold text-[#7A4B00]">
-                  Pending follow-ups ({pendingFollowUps.length})
+                  {t.visitExtra.pendingFollowupsPrefix(pendingFollowUps.length)}
                 </p>
                 <div className="space-y-2">
                   {pendingFollowUps.map((f) => (
@@ -489,7 +484,7 @@ function VisitFlowInner() {
                             setPendingFollowUps(getPendingFollowUps(household.id));
                           }}
                         >
-                          Completed
+                          {t.visitExtra.completedChip}
                         </Chip>
                         <Chip
                           onClick={() => {
@@ -497,7 +492,7 @@ function VisitFlowInner() {
                             setPendingFollowUps(getPendingFollowUps(household.id));
                           }}
                         >
-                          Not done
+                          {t.visitExtra.notDoneChip}
                         </Chip>
                       </div>
                     </div>
@@ -510,8 +505,8 @@ function VisitFlowInner() {
 
         {/* ── STEP 1: LIVE REGISTER ──────────────────────────────────────── */}
         {step === 1 && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-7 space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 space-y-4 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
                 <Button
@@ -521,8 +516,8 @@ function VisitFlowInner() {
                   disabled={isReplaying}
                 >
                   {isReplaying
-                    ? "Replaying demo…"
-                    : "Replay recorded demo (simulated)"}
+                    ? t.visitExtra.replayingBtn
+                    : t.visitExtra.replayBtn}
                 </Button>
               </div>
 
@@ -531,7 +526,7 @@ function VisitFlowInner() {
                 <button
                   type="button"
                   onClick={() => setDemoSheetOpen(true)}
-                  className="inline-flex items-center min-h-[48px] text-secondary font-bold text-primary-ink underline hover:text-primary-press"
+                  className="inline-flex items-center min-h-[44px] text-secondary font-bold text-primary-ink underline hover:text-primary-press text-left"
                 >
                   {t.visit.tryExample}
                 </button>
@@ -561,8 +556,8 @@ function VisitFlowInner() {
               {/* Open items from last visit (Loop-Closing Moment) */}
               {loopEval.items.length > 0 && (
                 <div className="card p-4 space-y-2.5" aria-live="polite">
-                  <p className="text-[12px] font-bold uppercase tracking-wide" style={{ color: "var(--teal-800)" }}>
-                    Open from last visit
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-[#176B62]">
+                    {t.visitExtra.openFromLastTitle}
                   </p>
                   <ul className="space-y-2">
                     {loopEval.items.map((item) => (
@@ -641,7 +636,7 @@ function VisitFlowInner() {
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 min-w-0">
               {/* Live Record Cards */}
               <LiveRecord
                 state={liveState}
@@ -793,8 +788,8 @@ function VisitFlowInner() {
           <div className="max-w-[480px] mx-auto space-y-4">
             {loopEval.items.some((i) => i.source === "followup" && i.tentativeClosed) && (
               <div className="card p-4 space-y-2.5">
-                <p className="text-[14px] font-bold" style={{ color: "var(--text-primary)" }}>
-                  Follow-ups addressed — Band karein?
+                <p className="text-[14px] font-bold text-[#243431]">
+                  {t.visitExtra.bandKareinHeading}
                 </p>
                 <div className="space-y-2">
                   {loopEval.items
@@ -820,11 +815,13 @@ function VisitFlowInner() {
                               }}
                               className="w-5 h-5 accent-[#176B62]"
                             />
-                            <span className="text-[14px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                            <span className="text-[14px] font-medium truncate text-[#243431]">
                               {item.title}
                             </span>
                           </div>
-                          <span className="badge badge-teal shrink-0">Band karein?</span>
+                          <span className="badge badge-teal shrink-0">
+                            {t.visitExtra.bandKareinBadge}
+                          </span>
                         </label>
                       );
                     })}
