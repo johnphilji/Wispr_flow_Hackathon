@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { AppHeader } from "@/components/AppHeader";
+import { AppShell, TopBar } from "@/components/AppShell";
 import { RegisterView } from "@/components/RegisterView";
 import { DigitalRecordView } from "@/components/DigitalRecordView";
 import { FieldEditor } from "@/components/FieldEditors";
@@ -105,12 +105,12 @@ export default function RegisterDetailPage() {
   }
 
   return (
-    <>
+    <AppShell>
       <div className="no-print">
-        <AppHeader title={t.registers.detailTitle} showBack showHome />
+        <TopBar title={t.registers.detailTitle} showBack />
       </div>
 
-      <main className="max-w-5xl mx-auto px-5 py-6 space-y-6 screen-enter">
+      <main className="page-content space-y-6 animate-fade-in">
         {!loaded ? (
           <Card className="py-10 text-center text-body text-ink-soft">
             {t.registers.loading}
@@ -278,6 +278,6 @@ export default function RegisterDetailPage() {
           </div>
         )}
       </main>
-    </>
+    </AppShell>
   );
 }

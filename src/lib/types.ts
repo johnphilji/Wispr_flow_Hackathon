@@ -68,6 +68,8 @@ export interface FollowUpAction {
   household_id: string;
   visit_id?: string;
   title: string;
+  fieldRef?: FieldKey;
+  closed_by_visit_id?: string;
   due_date?: string;
   due_date_raw?: string;
   date_ambiguous?: boolean;

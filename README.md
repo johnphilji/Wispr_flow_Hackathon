@@ -53,14 +53,21 @@ While the health worker speaks (or replays the simulated timeline via **"Replay 
 
 ---
 
+## What Is Real vs. Simulated
+
+- **Real**: Live Chrome/Edge Web Speech API recognition (`SpeechRecognition` / `webkitSpeechRecognition`), deterministic `reconcile()` field extraction, spoken self-corrections, relative date grounding, household continuity timelines, follow-up tracking, and `localStorage` persistence.
+- **Simulated / Synthetic**: First-launch demo households and visits (`src/lib/demo-seed.ts`), plus the **"Replay recorded demo (simulated)"** timelines in `/visit` (`src/data/asr-timelines.ts`). All synthetic/replayed entries are explicitly tagged (`is_demo: true` / `input_mode: "simulated"`) and never presented as live microphone input.
+
+---
+
 ## Honest Limitations
 
-- **Speech recognition quality** on Hindi, Hinglish, and Marathi varies by speaker accent, code-switching, and background noise.
-- **Rule-based extraction** covers common phrasing (names, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, next visit) without any LLM or paid API; unusual phrasing may require answering a follow-up question or editing a field.
-- **Illustrative layouts only**: Both the register view and the structured digital record are illustrative prototypes—not an official government register.
-- **No government integration**: Nothing is connected to any government portal or external health system.
-- **Local browser storage only**: Confirmed records are stored in `localStorage` (`asha.records.v1`). Clearing browser storage removes them, and the app starts empty with no seeded records.
-- **No medical advice**: The app performs no diagnosis or normal/abnormal clinical judgements; the only checks are typo checks (weight outside 25–150 kg or pregnancy month outside 1–9).
+- **Online Chrome/Edge speech service**: Live voice recognition uses the browser's speech service, which processes audio online and requires an internet connection.
+- **Unmeasured Hindi & Marathi accuracy**: Recognition quality on Hindi, Hinglish, and Marathi has not been formally benchmarked and varies by accent, code-switching, and background noise.
+- **Rule-based coverage**: Deterministic extraction covers common phrasing (names, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, next visit) without any LLM or paid API; unusual phrasing may require answering a follow-up question or editing a field.
+- **Unencrypted local browser storage**: Records, households, and follow-ups are stored unencrypted in `localStorage` (`asha.records.v1`, `asha.households.v1`, `asha.followups.v1`). Clearing browser storage or clicking **Delete all data** in the Privacy sheet removes them.
+- **Illustrative layouts & no government integration**: Both the register view and the structured digital record are illustrative prototypes—not an official government register and not connected to any government portal.
+- **No medical advice & no user validation yet**: The app performs no clinical diagnosis or recommendations (only basic typo checks), and has not yet undergone field validation with ASHA workers.
 
 ---
 

@@ -1,139 +1,179 @@
 /**
- * /households – Persistent household profiles list with visit & pending follow-up counts.
+ * /households – Household management with search and rich cards.
  */
 
 "use client";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { AppHeader } from "@/components/AppHeader";
-import { Avatar, Button, EmptyState } from "@/components/ui";
-import { useAppLang } from "@/lib/i18n";
-import {
-  getHouseholdTimeline,
-  listHouseholds,
-  HOUSEHOLDS_STORAGE_KEY,
-} from "@/lib/households";
+import { AppShell, TopBar } from "@/components/AppShell";
+import { listHouseholds, getHouseholdTimeline, HOUSEHOLDS_STORAGE_KEY } from "@/lib/households";
+import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { getPendingFollowUps } from "@/lib/followups";
 import { formatDisplayDate } from "@/lib/dates";
-import type { HouseholdProfile } from "@/lib/types";
+import type { HouseholdProfile, VisitRecord } from "@/lib/types";
+
+function PlusIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  );
+}
+function ChevronRightIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 18l6-6-6-6"/>
+    </svg>
+  );
+}
+function SearchIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+  );
+}
+
+function HouseholdCard({ profile }: { profile: HouseholdProfile }) {
+  const visits = getHouseholdTimeline(profile.id);
+  const pending = getPendingFollowUps(profile.id);
+  const latest = visits[0];
+  const lastDate = latest?.values?.visit_date ?? latest?.visit_date;
+  const initials = profile.name.slice(0, 2).toUpperCase();
+
+  const avatarColors = [
+    { bg: "var(--teal-50)", color: "var(--teal-800)" },
+    { bg: "var(--peach)", color: "#92400E" },
+    { bg: "var(--lavender)", color: "#4B45A6" },
+    { bg: "var(--mint)", color: "var(--teal-800)" },
+  ];
+  const color = avatarColors[profile.name.charCodeAt(0) % avatarColors.length];
+
+  return (
+    <Link href={`/households/${profile.id}`} style={{ textDecoration: "none" }}>
+      <div className="card card-hover p-4 flex items-start gap-4">
+        {/* Avatar */}
+        <div className="avatar avatar-lg font-bold shrink-0" style={{ background: color.bg, color: color.color }}>
+          {initials}
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2 mb-1">
+            <h2 className="font-bold text-[16px] truncate" style={{ color: "var(--text-primary)" }}>
+              {profile.name}
+            </h2>
+            <div className="flex items-center gap-2 shrink-0">
+              {profile.is_demo && (
+                <span className="badge badge-grey text-[11px]">Demo</span>
+              )}
+              {pending.length > 0 && (
+                <span className="badge badge-orange">{pending.length} pending</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 mt-1">
+            <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+              {visits.length} visit{visits.length !== 1 ? "s" : ""}
+            </span>
+            {lastDate && (
+              <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                · Last: {formatDisplayDate(lastDate)}
+              </span>
+            )}
+            {profile.village && (
+              <span className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                📍 {profile.village}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="shrink-0 mt-1" style={{ color: "var(--text-muted)" }}>
+          <ChevronRightIcon />
+        </div>
+      </div>
+    </Link>
+  );
+}
 
 export default function HouseholdsPage() {
-  const [lang] = useAppLang();
   const [profiles, setProfiles] = useState<HouseholdProfile[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [search, setSearch] = useState("");
 
-  useEffect(() => {
+  function refresh() {
+    seedDemoDataIfNeeded();
     setProfiles(listHouseholds());
     setLoaded(true);
+  }
 
+  useEffect(() => {
+    refresh();
     function onStorage(e: StorageEvent) {
-      if (e.key === HOUSEHOLDS_STORAGE_KEY || e.key === null) {
-        setProfiles(listHouseholds());
-      }
+      if (e.key === HOUSEHOLDS_STORAGE_KEY || e.key === null) refresh();
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const title =
-    lang === "en"
-      ? "Households"
-      : lang === "mr"
-      ? "कुटुंबे (Households)"
-      : "Parivar / Households";
+  const filtered = profiles.filter(p =>
+    !search || p.name.toLowerCase().includes(search.toLowerCase()) ||
+    p.village?.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <>
-      <AppHeader title={title} showBack showHome />
+    <AppShell>
+      <TopBar
+        title="Households"
+        search={{ value: search, onChange: setSearch, placeholder: "Search household or name…" }}
+        actions={
+          <Link href="/visit">
+            <button className="btn-primary text-[14px] px-4 py-2 min-h-[40px] gap-1.5">
+              <PlusIcon />
+              <span className="hidden sm:inline">New Visit</span>
+            </button>
+          </Link>
+        }
+      />
 
-      <main className="max-w-[480px] mx-auto px-5 py-5 screen-enter">
-        {!loaded ? (
-          <div className="space-y-3 mt-2">
-            {[1,2,3].map(i => (
-              <div key={i} className="rounded-[20px] border border-line bg-surface-raised h-24 animate-pulse" />
-            ))}
+      <main className="page-content">
+        {/* Summary */}
+        {loaded && profiles.length > 0 && (
+          <div className="flex items-center justify-between mb-5">
+            <p className="text-[14px]" style={{ color: "var(--text-secondary)" }}>
+              {filtered.length} of {profiles.length} household{profiles.length !== 1 ? "s" : ""}
+            </p>
           </div>
-        ) : profiles.length === 0 ? (
-          <EmptyState
-            hindiTitle={
-              lang === "en" ? "No households yet" : "Abhi koi parivar darj nahi"
-            }
-            englishSubtitle={
-              lang === "en"
-                ? "Record your first visit to create a household timeline."
-                : "Pehla daura darj karein."
-            }
-            action={
-              <Link href="/visit" className="block">
-                <Button size="lg" fullWidth>
-                  {lang === "en" ? "Start first visit" : "Pehla daura shuru karein"}
-                </Button>
-              </Link>
-            }
-          />
-        ) : (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div>
-                <p className="text-[17px] font-bold text-ink">
-                  {profiles.length} {profiles.length === 1 ? "household" : "households"}
-                </p>
-                <p className="text-caption text-ink-soft">Tap to view visit history</p>
-              </div>
+        )}
+
+        {!loaded ? (
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map(i => <div key={i} className="skeleton h-24 w-full" />)}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="card p-12 text-center animate-fade-in">
+            <div className="text-5xl mb-4">🏠</div>
+            <h3 className="font-bold text-[18px] mb-2" style={{ color: "var(--text-primary)" }}>
+              {search ? "No households match your search" : "No households yet"}
+            </h3>
+            <p className="text-[14px] mb-5" style={{ color: "var(--text-secondary)" }}>
+              {search ? "Try a different name." : "Start your first visit to automatically create a household profile."}
+            </p>
+            {!search && (
               <Link href="/visit">
-                <Button size="md">+ New visit</Button>
+                <button className="btn-primary">Start First Visit</button>
               </Link>
-            </div>
-
-            <ul className="space-y-3" aria-label="Household profiles">
-              {profiles.map((p) => {
-                const visits = getHouseholdTimeline(p.id);
-                const latest = visits[0];
-                const pending = getPendingFollowUps(p.id);
-                const latestDate =
-                  latest?.values?.visit_date ?? latest?.visit_date;
-
-                return (
-                  <li key={p.id}>
-                    <Link href={`/households/${p.id}`} className="block group">
-                      <div className="rounded-[20px] border border-line bg-surface-raised shadow-card group-hover:border-primary group-hover:shadow-warm transition-all duration-150 p-4">
-                        <div className="flex items-start gap-3.5">
-                          <Avatar name={p.name} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-                              <h2 className="text-[17px] font-bold text-ink break-words">{p.name}</h2>
-                              {p.is_demo && (
-                                <span className="rounded-full bg-[#FCEFD2] text-[#7A4B00] px-2.5 py-0.5 text-[12px] font-semibold">
-                                  Demo
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[14px] text-ink-soft">
-                              {visits.length} {visits.length === 1 ? "visit" : "visits"}
-                              {latestDate ? ` · Last: ${formatDisplayDate(latestDate)}` : ""}
-                            </p>
-                            {pending.length > 0 && (
-                              <div className="mt-2">
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEFD2] border border-[#F0D89A] text-[#7A4B00] px-3 py-1 text-[12px] font-semibold">
-                                  <span>⏳</span>
-                                  {pending.length} pending follow-up{pending.length === 1 ? "" : "s"}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                          <span className="text-ink-faint group-hover:text-primary transition-colors mt-1 shrink-0">›</span>
-                        </div>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
+            {filtered.map(p => <HouseholdCard key={p.id} profile={p} />)}
           </div>
         )}
       </main>
-    </>
+    </AppShell>
   );
 }
-

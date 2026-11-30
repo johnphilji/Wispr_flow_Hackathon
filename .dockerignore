@@ -27,4 +27,5 @@ Thumbs.db
 README.md
 *.test.ts
 jest.config.js
+.screenshots
 

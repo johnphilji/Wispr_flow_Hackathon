@@ -3,7 +3,7 @@
  * Never silently assumes an ambiguous date; flags date_ambiguous = true so UI asks for clarification.
  */
 
-import type { FollowUpAction, FollowUpStatus } from "./types";
+import type { FieldKey, FollowUpAction, FollowUpStatus } from "./types";
 import { createRecordId } from "./storage";
 import { addDaysISO, todayISO } from "./dates";
 import { convertDevanagariDigits, parseHindiNumber } from "./hindiNumbers";
@@ -62,17 +62,34 @@ export function createFollowUp(input: {
   household_id: string;
   visit_id?: string;
   title: string;
+  fieldRef?: FieldKey;
   due_date?: string;
   due_date_raw?: string;
   date_ambiguous?: boolean;
   note?: string;
 }): FollowUpAction {
   const now = new Date().toISOString();
+  const trimmedTitle = input.title.trim();
+  const all = readFollowUpsRaw();
+
+  // Prevent duplicate pending follow-ups for the same household, title, and due_date
+  const duplicate = all.find(
+    (f) =>
+      f.status === "pending" &&
+      f.household_id === input.household_id &&
+      f.title.toLowerCase() === trimmedTitle.toLowerCase() &&
+      (f.due_date ?? "") === (input.due_date ?? "")
+  );
+  if (duplicate) {
+    return duplicate;
+  }
+
   const action: FollowUpAction = {
     id: createRecordId(),
     household_id: input.household_id,
     visit_id: input.visit_id,
-    title: input.title.trim(),
+    title: trimmedTitle,
+    fieldRef: input.fieldRef,
     due_date: input.due_date,
     due_date_raw: input.due_date_raw,
     date_ambiguous: input.date_ambiguous ?? false,
@@ -81,7 +98,6 @@ export function createFollowUp(input: {
     created_at: now,
     updated_at: now,
   };
-  const all = readFollowUpsRaw();
   writeFollowUpsRaw([action, ...all]);
   return action;
 }
@@ -89,7 +105,8 @@ export function createFollowUp(input: {
 export function updateFollowUpStatus(
   id: string,
   status: FollowUpStatus,
-  note?: string
+  note?: string,
+  closedByVisitId?: string
 ): FollowUpAction | null {
   const all = readFollowUpsRaw();
   const idx = all.findIndex((f) => f.id === id);
@@ -99,6 +116,7 @@ export function updateFollowUpStatus(
     ...all[idx],
     status,
     note: note ?? all[idx].note,
+    closed_by_visit_id: closedByVisitId ?? all[idx].closed_by_visit_id,
     updated_at: new Date().toISOString(),
   };
   all[idx] = updated;

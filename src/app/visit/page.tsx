@@ -8,7 +8,8 @@
 
 import React, { Suspense, useEffect, useRef, useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AppHeader } from "@/components/AppHeader";
+import { AppShell, TopBar } from "@/components/AppShell";
+import { PrivacySheet } from "@/components/PrivacySheet";
 import { MicButton, type MicState } from "@/components/MicButton";
 import { HighlightedTranscript } from "@/components/live/HighlightedTranscript";
 import { LiveRecord } from "@/components/live/LiveRecord";
@@ -46,6 +47,7 @@ import {
   findOrCreateHousehold,
   getHousehold,
   getPreviousConfirmedVisit,
+  listHouseholds,
 } from "@/lib/households";
 import {
   createFollowUp,
@@ -60,6 +62,7 @@ import {
   resolveAmbiguity,
 } from "@/lib/live/reconcile";
 import { liveStateToVisitDraft } from "@/lib/live/bridge";
+import { deriveOpenLoopItems, evaluateLoopClosures } from "@/lib/live/loopCloser";
 import type { LiveField, LiveState } from "@/lib/live/types";
 import type {
   FieldKey,
@@ -81,6 +84,9 @@ function VisitFlowInner() {
   const [refDate] = useState(() => todayISO());
 
   const [household, setHousehold] = useState<HouseholdProfile | null>(null);
+  const [allHouseholds, setAllHouseholds] = useState<HouseholdProfile[]>([]);
+  const [newHouseholdName, setNewHouseholdName] = useState("");
+  const [addingHousehold, setAddingHousehold] = useState(false);
   const [previousVisit, setPreviousVisit] = useState<VisitRecord | null>(null);
   const [pendingFollowUps, setPendingFollowUps] = useState<FollowUpAction[]>([]);
 
@@ -97,10 +103,12 @@ function VisitFlowInner() {
   const [step, setStep] = useState<StepIndex>(1);
   const [demoSheetOpen, setDemoSheetOpen] = useState(false);
   const [fieldsSheetOpen, setFieldsSheetOpen] = useState(false);
+  const [privacySheetOpen, setPrivacySheetOpen] = useState(false);
 
   const [dialogueState, setDialogueState] = useState<DialogueState | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [highlightedKey, setHighlightedKey] = useState<FieldKey | null>(null);
+  const [confirmedCloseIds, setConfirmedCloseIds] = useState<string[]>([]);
 
   const recognizerRef = useRef<RecognizerController | null>(null);
   const cancelReplayRef = useRef<(() => void) | null>(null);
@@ -108,6 +116,7 @@ function VisitFlowInner() {
 
   useEffect(() => {
     setSpeechSupported(isSpeechSupported());
+    setAllHouseholds(listHouseholds());
     if (householdIdParam) {
       const h = getHousehold(householdIdParam);
       setHousehold(h);
@@ -299,23 +308,141 @@ function VisitFlowInner() {
   const totalQuestions = QUESTION_ORDER.length;
   const progressPct = Math.round((answeredCount / totalQuestions) * 100);
 
+  const openLoopItems = deriveOpenLoopItems(pendingFollowUps, previousVisit);
+  const loopEval = evaluateLoopClosures(openLoopItems, liveState);
+
+  useEffect(() => {
+    if (step === 3) {
+      setConfirmedCloseIds(
+        loopEval.items
+          .filter((i) => i.source === "followup" && i.tentativeClosed)
+          .map((i) => i.id)
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  function handleSelectHousehold(id: string) {
+    if (!id) {
+      setHousehold(null);
+      setPreviousVisit(null);
+      setPendingFollowUps([]);
+      return;
+    }
+    const found = allHouseholds.find((h) => h.id === id) ?? getHousehold(id);
+    setHousehold(found ?? null);
+    if (found) {
+      setPreviousVisit(getPreviousConfirmedVisit(found.id));
+      setPendingFollowUps(getPendingFollowUps(found.id));
+    }
+  }
+
+  function handleAddHousehold() {
+    const name = newHouseholdName.trim();
+    if (!name) return;
+    const created = findOrCreateHousehold(name);
+    setAllHouseholds(listHouseholds());
+    setHousehold(created);
+    setPreviousVisit(getPreviousConfirmedVisit(created.id));
+    setPendingFollowUps(getPendingFollowUps(created.id));
+    setNewHouseholdName("");
+    setAddingHousehold(false);
+  }
+
   return (
-    <>
-      <AppHeader
+    <AppShell>
+      <TopBar
         title={
           household
             ? `${t.visit.headerTitle}: ${household.name}`
             : t.visit.headerTitle
         }
-        subtitle={langOption.label}
         showBack
-        showHome
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPrivacySheetOpen(true)}
+              className="btn-ghost text-[13px] px-2.5 py-1.5"
+            >
+              Privacy
+            </button>
+            <span className="badge badge-teal hidden sm:inline-flex">
+              {langOption.label}
+            </span>
+          </div>
+        }
       />
 
-      <main className="max-w-4xl mx-auto px-5 pt-5 pb-12 space-y-5 screen-enter">
-        <div className="max-w-[480px] mx-auto">
+      <main className="page-content space-y-6 animate-fade-in">
+        <div className="max-w-xl mx-auto">
           <Stepper currentStep={step} />
         </div>
+
+        {/* Household Selection Card (Step 1) */}
+        {step === 1 && (
+          <div className="card p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-[15px]" style={{ color: "var(--text-primary)" }}>
+                  Household / Beneficiary
+                </h2>
+                <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                  Select an existing household or speak the name during your visit.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddingHousehold((v) => !v)}
+                className="btn-ghost text-[13px]"
+              >
+                {addingHousehold ? "Cancel" : "+ Add Household"}
+              </button>
+            </div>
+
+            {addingHousehold ? (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  className="input-field flex-1"
+                  placeholder="Enter beneficiary or household name…"
+                  value={newHouseholdName}
+                  onChange={(e) => setNewHouseholdName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddHousehold();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddHousehold}
+                  disabled={!newHouseholdName.trim()}
+                  className="btn-primary px-4 shrink-0"
+                >
+                  Add
+                </button>
+              </div>
+            ) : (
+              <select
+                aria-label="Select household"
+                className="input-field"
+                value={household?.id ?? ""}
+                onChange={(e) => handleSelectHousehold(e.target.value)}
+              >
+                <option value="">Auto-detect from voice / new household</option>
+                {allHouseholds.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}
+                    {h.village ? ` (${h.village})` : ""}
+                    {h.is_demo ? " [Demo]" : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
 
         {/* Household Continuity Context Banner */}
         {household && (previousVisit || pendingFollowUps.length > 0) && step < 3 && (
@@ -383,103 +510,148 @@ function VisitFlowInner() {
 
         {/* ── STEP 1: LIVE REGISTER ──────────────────────────────────────── */}
         {step === 1 && (
-          <div className="max-w-[480px] mx-auto space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => handleReplayTimeline(ASR_TIMELINES[0])}
-                disabled={isReplaying}
-              >
-                {isReplaying
-                  ? "Replaying demo…"
-                  : "Replay recorded demo (simulated)"}
-              </Button>
-            </div>
-
-            <Card className="space-y-2 bg-bg-deep/55">
-              <p className="text-secondary text-ink">{t.visit.step1Hint}</p>
-              <button
-                type="button"
-                onClick={() => setDemoSheetOpen(true)}
-                className="inline-flex items-center min-h-[48px] text-secondary font-bold text-primary-ink underline hover:text-primary-press"
-              >
-                {t.visit.tryExample}
-              </button>
-            </Card>
-
-            {(!speechSupported || errorMsg) && (
-              <div
-                role="alert"
-                className="rounded-card bg-[#FBE0D8] border border-[#8A2E14]/30 p-4 space-y-3"
-              >
-                <div className="flex items-start gap-2.5 text-[#8A2E14]">
-                  <Icon name="warning" size={20} className="shrink-0 mt-0.5" />
-                  <p className="text-secondary font-semibold">
-                    {errorMsg ?? UNSUPPORTED_BROWSER_MESSAGE}
-                  </p>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
                 <Button
                   variant="secondary"
                   size="md"
-                  onClick={() => transcriptRef.current?.focus()}
+                  onClick={() => handleReplayTimeline(ASR_TIMELINES[0])}
+                  disabled={isReplaying}
                 >
-                  {t.visit.typeInstead}
+                  {isReplaying
+                    ? "Replaying demo…"
+                    : "Replay recorded demo (simulated)"}
                 </Button>
               </div>
-            )}
 
-            {/* Highlighted Transcript */}
-            <HighlightedTranscript
-              state={liveState}
-              inputMode={inputMode}
-              onManualTextChange={handleManualTextChange}
-              textareaRef={transcriptRef}
-            />
+              <Card className="space-y-2 bg-bg-deep/55">
+                <p className="text-secondary text-ink">{t.visit.step1Hint}</p>
+                <button
+                  type="button"
+                  onClick={() => setDemoSheetOpen(true)}
+                  className="inline-flex items-center min-h-[48px] text-secondary font-bold text-primary-ink underline hover:text-primary-press"
+                >
+                  {t.visit.tryExample}
+                </button>
+              </Card>
 
-            {/* Live Record Cards */}
-            <LiveRecord
-              state={liveState}
-              onLockField={(field: LiveField, val) =>
-                setLiveState((prev) => lockField(prev, field, val))
-              }
-              onResolveAmbiguity={(field, val) =>
-                setLiveState((prev) => resolveAmbiguity(prev, field, val))
-              }
-            />
-
-            {/* Sticky Thumb-Zone ActionBar */}
-            <div
-              className="sticky bottom-0 z-10 bg-bg/95 border-t border-line pt-4 pb-3 space-y-4 -mx-5 px-5"
-              style={{
-                paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-              }}
-            >
-              <div className="flex justify-center">
-                <MicButton
-                  state={micState}
-                  onStart={handleStartMic}
-                  onStop={handleStopMic}
-                  disabled={!speechSupported}
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                {hasTranscript && (
-                  <Button variant="ghost" size="lg" onClick={handleClear}>
-                    {t.visit.clear}
+              {(!speechSupported || errorMsg) && (
+                <div
+                  role="alert"
+                  className="rounded-card bg-[#FBE0D8] border border-[#8A2E14]/30 p-4 space-y-3"
+                >
+                  <div className="flex items-start gap-2.5 text-[#8A2E14]">
+                    <Icon name="warning" size={20} className="shrink-0 mt-0.5" />
+                    <p className="text-secondary font-semibold">
+                      {errorMsg ?? UNSUPPORTED_BROWSER_MESSAGE}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => transcriptRef.current?.focus()}
+                  >
+                    {t.visit.typeInstead}
                   </Button>
-                )}
-                <Button
-                  size="lg"
-                  fullWidth
-                  disabled={!hasTranscript}
-                  onClick={handleContinueToStep2}
-                >
-                  {t.visit.continueBtn}
-                </Button>
+                </div>
+              )}
+
+              {/* Open items from last visit (Loop-Closing Moment) */}
+              {loopEval.items.length > 0 && (
+                <div className="card p-4 space-y-2.5" aria-live="polite">
+                  <p className="text-[12px] font-bold uppercase tracking-wide" style={{ color: "var(--teal-800)" }}>
+                    Open from last visit
+                  </p>
+                  <ul className="space-y-2">
+                    {loopEval.items.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-start justify-between gap-2 rounded-xl px-3 py-2 border text-[13px]"
+                        style={{
+                          borderColor: item.tentativeClosed ? "#A7F3D0" : "var(--border)",
+                          background: item.tentativeClosed ? "#ECFDF5" : "var(--bg-base)",
+                        }}
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <span aria-hidden="true" className="font-bold shrink-0">
+                            {item.tentativeClosed ? "✓" : "○"}
+                          </span>
+                          <span
+                            className={item.tentativeClosed ? "line-through font-medium" : "font-medium"}
+                            style={{ color: "var(--text-primary)" }}
+                          >
+                            {item.title}
+                          </span>
+                        </div>
+                        {item.tentativeClosed && item.matchedPhrase && (
+                          <span className="badge badge-green shrink-0">
+                            &ldquo;{item.matchedPhrase}&rdquo;
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {micState !== "listening" && hasTranscript && loopEval.remainingText && (
+                    <p
+                      className="text-[13px] font-semibold rounded-xl px-3 py-2"
+                      style={{ background: "var(--amber-soft)", color: "var(--amber-dk)" }}
+                    >
+                      {loopEval.remainingText}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Highlighted Transcript */}
+              <HighlightedTranscript
+                state={liveState}
+                inputMode={inputMode}
+                onManualTextChange={handleManualTextChange}
+                textareaRef={transcriptRef}
+              />
+
+              {/* ActionBar (Voice + Continue) */}
+              <div className="card p-5 space-y-4">
+                <div className="flex justify-center">
+                  <MicButton
+                    state={micState}
+                    onStart={handleStartMic}
+                    onStop={handleStopMic}
+                    disabled={!speechSupported}
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {hasTranscript && (
+                    <Button variant="ghost" size="lg" onClick={handleClear}>
+                      {t.visit.clear}
+                    </Button>
+                  )}
+                  <Button
+                    size="lg"
+                    fullWidth
+                    disabled={!hasTranscript}
+                    onClick={handleContinueToStep2}
+                  >
+                    {t.visit.continueBtn}
+                  </Button>
+                </div>
               </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              {/* Live Record Cards */}
+              <LiveRecord
+                state={liveState}
+                onLockField={(field: LiveField, val) =>
+                  setLiveState((prev) => lockField(prev, field, val))
+                }
+                onResolveAmbiguity={(field, val) =>
+                  setLiveState((prev) => resolveAmbiguity(prev, field, val))
+                }
+              />
             </div>
 
             <BottomSheet
@@ -618,7 +790,48 @@ function VisitFlowInner() {
 
         {/* ── STEP 3 ─────────────────────────────────────────────────────── */}
         {step === 3 && activeDraft && (
-          <div className="max-w-[480px] mx-auto">
+          <div className="max-w-[480px] mx-auto space-y-4">
+            {loopEval.items.some((i) => i.source === "followup" && i.tentativeClosed) && (
+              <div className="card p-4 space-y-2.5">
+                <p className="text-[14px] font-bold" style={{ color: "var(--text-primary)" }}>
+                  Follow-ups addressed — Band karein?
+                </p>
+                <div className="space-y-2">
+                  {loopEval.items
+                    .filter((i) => i.source === "followup" && i.tentativeClosed)
+                    .map((item) => {
+                      const checked = confirmedCloseIds.includes(item.id);
+                      return (
+                        <label
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 cursor-pointer"
+                          style={{ borderColor: "var(--border)", background: "var(--bg-base)" }}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setConfirmedCloseIds((prev) =>
+                                  e.target.checked
+                                    ? [...prev, item.id]
+                                    : prev.filter((x) => x !== item.id)
+                                );
+                              }}
+                              className="w-5 h-5 accent-[#176B62]"
+                            />
+                            <span className="text-[14px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                              {item.title}
+                            </span>
+                          </div>
+                          <span className="badge badge-teal shrink-0">Band karein?</span>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
             <ConfirmScreen
               draft={activeDraft}
               previousVisit={previousVisit}
@@ -637,13 +850,19 @@ function VisitFlowInner() {
               }}
               onConfirmSave={(finalDraft) => {
                 const womanName = finalDraft.values.woman_name?.trim() ?? "Household";
-                const profile = findOrCreateHousehold(womanName, {
-                  isDemo: finalDraft.input_mode === "simulated",
-                });
+                const profile =
+                  household ??
+                  findOrCreateHousehold(womanName, {
+                    isDemo: finalDraft.input_mode === "simulated",
+                  });
                 const saved = saveRecord({
                   ...finalDraft,
                   household_id: profile.id,
                 });
+
+                for (const closeId of confirmedCloseIds) {
+                  updateFollowUpStatus(closeId, "completed", undefined, saved.id);
+                }
 
                 if (
                   finalDraft.values.next_visit &&
@@ -653,6 +872,7 @@ function VisitFlowInner() {
                     household_id: profile.id,
                     visit_id: saved.id,
                     title: "Next scheduled visit",
+                    fieldRef: "next_visit",
                     due_date: finalDraft.values.next_visit,
                     due_date_raw: finalDraft.meta.next_visit.source_phrase,
                     date_ambiguous: false,
@@ -671,7 +891,12 @@ function VisitFlowInner() {
           </div>
         )}
       </main>
-    </>
+
+      <PrivacySheet
+        open={privacySheetOpen}
+        onClose={() => setPrivacySheetOpen(false)}
+      />
+    </AppShell>
   );
 }
 
