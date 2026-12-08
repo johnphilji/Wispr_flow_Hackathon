@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 13 files, 134 tests)
+npm test                        # Vitest suite (currently 16 files, 157 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -61,6 +61,12 @@ npm run build                   # Production Next.js build
 - **`src/lib/followups.ts`**: Follow-up tracking (`asha.followups.v1`), duplicate prevention on pending follow-ups, `parseFollowUpFromSpeech()` (flags ambiguous phrases like `"baad mein"` / `"agle mahine"` as `date_ambiguous: true`).
 - **`src/lib/compare.ts`**: Factual visit-to-visit comparison (`changed`, `unchanged`, `newly_recorded`) with zero medical diagnosis.
 - **`src/lib/storage.ts`**: Validated `localStorage` CRUD (`asha.records.v1`), persisting `history` and `corrections`.
+- **`src/lib/dueList.ts`**: Pure `buildDueList()` worklist from pending follow-ups, uncovered next-visit dates and households with no visit in 30+ days; `bucketFor`, `countByBucket`, `groupByVillage`.
+- **`src/lib/backup.ts`**: Versioned backup (`asha-saathi-backup`, schema v1), `parseBackup` validates untrusted files item-by-item, `restoreBackup` merge/replace with full rollback on write failure, `getBackupStatus` reminder logic, `runMigrations` (`asha.schema_version`).
+- **`src/lib/hbnc.ts`**: HBNC newborn home-visit schedule (institutional 3/7/14/21/28/42; home adds day 1) → tagged follow-ups (`kind: "hbnc"`, `hbnc_day`). Delivery date is always entered explicitly, never inferred from speech.
+- **`src/lib/pwa.ts`** + **`public/sw.js`**: Production-only service worker (network-first pages with cache fallback, cache-first `/_next/static`, RSC fetches never cached so Next falls back to a full navigation), `navigator.storage.persist()`, `useOnlineStatus()`.
+- **`src/lib/routes.ts`**: Detail pages use query URLs (`/households/view?id=`, `/registers/view?id=`) so one cached page serves every id offline. Always link via `householdHref()` / `recordHref()`; legacy `/households/[id]`, `/registers/[id]` only redirect.
+- **`src/lib/storage.ts`**: `saveRecord()` throws `StorageWriteError` when the write fails – callers must handle it (the visit page keeps the draft and shows `t.ops.saveFailed`).
 - **`src/lib/demo-seed.ts`**: Seeds 3 starter synthetic households (`Sunita Sharma`, `Kamla Devi`, `Pooja Verma`), 3 visits (`input_mode: "simulated"`), and 3 pending follow-ups on first launch when storage is empty (`asha.demo_seeded.v1`).
 - **`src/lib/speech.ts`** & **`src/data/asr-timelines.ts`**: Web Speech API wrapper emitting `AsrEvent`s with final deduplication, plus synthetic replay timelines (`DEMO_TIMELINE`, `FLICKER_TIMELINE`, `DEVANAGARI_TIMELINE`).
 - **`src/lib/i18n.ts`**: Complete translations (`hi` Hinglish, `en` English, `mr` Marathi) via `useAppLang()` and `getTranslations(lang)`.
@@ -72,9 +78,12 @@ npm run build                   # Production Next.js build
 - **Routes**:
   - `/` ([src/app/page.tsx](src/app/page.tsx)): Dashboard (New Visit CTA, 3 live stats, Today's Follow-ups, Recent Visits).
   - `/visit` ([src/app/visit/page.tsx](src/app/visit/page.tsx)): 3-step flow — Step 1 Live Register (`HighlightedTranscript` + `LiveRecord` + loop-closing checklist), Step 2 Follow-up Chat (`ChatThread`), Step 3 Review & Confirm (`ConfirmScreen` + `"Band karein?"`).
-  - `/households` & `/households/[id]`: Household list and profile (`Overview`, `Visit History`, `Follow-ups` tabs).
+  - `/households` & `/households/view?id=`: Household list and profile (`Overview`, `Visit History`, `Follow-ups` tabs).
   - `/followups`: Pending/All/Completed management (`md+` table, `< md` stacked cards).
-  - `/registers` & `/registers/[id]`: Search/filter register (`md+` table, `< md` cards) and dual-view printable/editable record detail (`RegisterView`, `DigitalRecordView`, `VisitComparisonCard`).
+  - `/registers` & `/registers/view?id=`: Search/filter register (`md+` table, `< md` cards) and dual-view printable/editable record detail (`RegisterView`, `DigitalRecordView`, `VisitComparisonCard`).
+  - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speechSynthesis`, print-only monthly table).
+  - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.
+  - Household profile overview includes `DeliveryCard` (HBNC scheduling).
 
 ---
 
@@ -87,7 +96,7 @@ npm run build                   # Production Next.js build
    - Make no government integration claims (all register layouts are illustrative).
 2. **UI & CSS Rules**:
    - Keep custom component classes (`.card`, `.btn-*`, `.input-field`, `.badge`, `.nav-item`, etc.) inside `@layer components` in `src/app/globals.css` so Tailwind utilities always take precedence cleanly.
-   - Maintain 3-language support (`hi`, `en`, `mr`) for all visible UI copy via `src/lib/i18n.ts`.
+   - Maintain 3-language support (`hi`, `en`, `mr`) for all visible UI copy via `src/lib/i18n.ts` (finale features live under `t.ops.*`).
    - Maintain zero horizontal overflow down to `320px` mobile width (`min-w-0` on grid/flex children).
    - Bundle fonts locally (`@fontsource-variable/plus-jakarta-sans`, `@fontsource/noto-sans-devanagari`) — never fetch fonts from CDNs at runtime or build time.
 3. **Testing**:
@@ -97,4 +106,5 @@ npm run build                   # Production Next.js build
 
 ## Known Unverified Areas (Check Next)
 - **Docker container runtime**: `docker compose up --build` could not be executed earlier because Docker Desktop daemon was not running on this machine. Verify clean container startup and HTTP 200 on all routes once Docker Desktop is running.
+- **Offline on a real phone**: Service-worker offline navigation was verified in desktop Chromium with the server stopped; installing to an Android home screen and testing in airplane mode has not been done yet. Bump `CACHE_VERSION` in `public/sw.js` when changing caching behaviour.
 - **Live browser / real phone check**: End-to-end live Chrome `SpeechRecognition` and physical phone viewport inspection (`320px`, `360px`, `390px`, `768px`, `1440px`) have not been run in a real mobile browser yet.

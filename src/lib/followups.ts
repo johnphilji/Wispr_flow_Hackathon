@@ -10,7 +10,7 @@ import { convertDevanagariDigits, parseHindiNumber } from "./hindiNumbers";
 
 export const FOLLOWUPS_STORAGE_KEY = "asha.followups.v1";
 
-function isValidFollowUp(item: unknown): item is FollowUpAction {
+export function isValidFollowUp(item: unknown): item is FollowUpAction {
   if (!item || typeof item !== "object") return false;
   const f = item as Record<string, unknown>;
   return (
@@ -67,6 +67,8 @@ export function createFollowUp(input: {
   due_date_raw?: string;
   date_ambiguous?: boolean;
   note?: string;
+  kind?: "hbnc";
+  hbnc_day?: number;
 }): FollowUpAction {
   const now = new Date().toISOString();
   const trimmedTitle = input.title.trim();
@@ -95,6 +97,7 @@ export function createFollowUp(input: {
     date_ambiguous: input.date_ambiguous ?? false,
     status: "pending",
     note: input.note,
+    ...(input.kind ? { kind: input.kind, hbnc_day: input.hbnc_day } : {}),
     created_at: now,
     updated_at: now,
   };

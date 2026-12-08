@@ -10,6 +10,7 @@ import {
   updateRecord,
   deleteRecord,
   RECORDS_STORAGE_KEY,
+  StorageWriteError,
 } from "../storage";
 import type { VisitDraft } from "../types";
 
@@ -109,10 +110,9 @@ describe("storage", () => {
     expect(list[0].id).toBe("valid-1");
   });
 
-  test("handles storage full / disabled without throwing", () => {
+  test("reports storage full / disabled instead of pretending the visit was saved", () => {
     installStorageMock(true);
-    const saved = saveRecord(sampleDraft);
-    expect(saved.id).toBeTruthy();
+    expect(() => saveRecord(sampleDraft)).toThrow(StorageWriteError);
     expect(listRecords()).toEqual([]);
   });
 });

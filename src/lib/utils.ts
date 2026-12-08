@@ -2,6 +2,8 @@
  * Shared utility helpers
  */
 
+import { toLocalISO } from "./dates";
+
 export function generateId(): string {
   return (
     Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
@@ -9,7 +11,7 @@ export function generateId(): string {
 }
 
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return toLocalISO(new Date());
 }
 
 export function formatDate(iso: string | undefined): string {

@@ -28,6 +28,7 @@ import {
 import { ASR_TIMELINES, replay, type AsrTimeline } from "@/data/asr-timelines";
 import { getLangOption } from "@/lib/lang";
 import { getTranslations, useAppLang } from "@/lib/i18n";
+import { useOnlineStatus } from "@/lib/pwa";
 import {
   createRecognizer,
   isSpeechSupported,
@@ -71,6 +72,7 @@ import type {
   InputMode,
   VisitRecord,
 } from "@/lib/types";
+import { recordHref } from "@/lib/routes";
 
 const DRAFT_STORAGE_KEY = "asha.draft";
 
@@ -81,6 +83,8 @@ function VisitFlowInner() {
 
   const [lang] = useAppLang();
   const t = getTranslations(lang);
+  const online = useOnlineStatus();
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [refDate] = useState(() => todayISO());
 
   const [household, setHousehold] = useState<HouseholdProfile | null>(null);
@@ -532,6 +536,16 @@ function VisitFlowInner() {
                 </button>
               </Card>
 
+              {!online && (
+                <div
+                  role="status"
+                  className="rounded-card bg-[#FFF4DD] border border-[#B8621B]/30 p-3.5 flex items-start gap-2.5 text-[#7A4A12]"
+                >
+                  <Icon name="warning" size={18} className="shrink-0 mt-0.5" />
+                  <p className="text-secondary font-semibold">{t.ops.offlineMicNote}</p>
+                </div>
+              )}
+
               {(!speechSupported || errorMsg) && (
                 <div
                   role="alert"
@@ -829,6 +843,16 @@ function VisitFlowInner() {
               </div>
             )}
 
+            {saveError && (
+              <div
+                role="alert"
+                className="rounded-card bg-[#FBE0D8] border border-[#8A2E14]/30 p-4 flex items-start gap-2.5 text-[#8A2E14]"
+              >
+                <Icon name="warning" size={20} className="shrink-0 mt-0.5" />
+                <p className="text-secondary font-semibold">{saveError}</p>
+              </div>
+            )}
+
             <ConfirmScreen
               draft={activeDraft}
               previousVisit={previousVisit}
@@ -852,10 +876,19 @@ function VisitFlowInner() {
                   findOrCreateHousehold(womanName, {
                     isDemo: finalDraft.input_mode === "simulated",
                   });
-                const saved = saveRecord({
-                  ...finalDraft,
-                  household_id: profile.id,
-                });
+                let saved: ReturnType<typeof saveRecord>;
+                try {
+                  saved = saveRecord({
+                    ...finalDraft,
+                    household_id: profile.id,
+                  });
+                } catch {
+                  // Storage full / unavailable: keep the draft in session so nothing is lost.
+                  setSaveError(t.ops.saveFailed);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  return;
+                }
+                setSaveError(null);
 
                 for (const closeId of confirmedCloseIds) {
                   updateFollowUpStatus(closeId, "completed", undefined, saved.id);
@@ -881,7 +914,7 @@ function VisitFlowInner() {
                 } catch {
                   // Ignore storage errors
                 }
-                router.push(`/registers/${saved.id}`);
+                router.push(recordHref(saved.id));
               }}
               onBackToChat={() => setStep(2)}
             />

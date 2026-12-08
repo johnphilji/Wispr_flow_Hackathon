@@ -70,6 +70,9 @@ export interface FollowUpAction {
   title: string;
   fieldRef?: FieldKey;
   closed_by_visit_id?: string;
+  /** Set for auto-scheduled newborn home visits (HBNC); `hbnc_day` is days after delivery. */
+  kind?: "hbnc";
+  hbnc_day?: number;
   due_date?: string;
   due_date_raw?: string;
   date_ambiguous?: boolean;
@@ -94,9 +97,14 @@ export interface HouseholdProfile {
   normalized_name: string;
   village?: string;
   is_demo?: boolean;
+  /** Delivery date (YYYY-MM-DD), entered explicitly by the worker – never inferred. */
+  delivery_date?: string;
+  delivery_place?: DeliveryPlace;
   created_at: string;
   updated_at: string;
 }
+
+export type DeliveryPlace = "institutional" | "home";
 
 /** A single household visit record */
 export interface VisitRecord {

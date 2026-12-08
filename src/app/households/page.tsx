@@ -14,6 +14,7 @@ import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { formatDisplayDate } from "@/lib/dates";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { HouseholdProfile } from "@/lib/types";
+import { householdHref } from "@/lib/routes";
 
 export default function HouseholdsPage() {
   const [lang] = useAppLang();
@@ -111,7 +112,7 @@ export default function HouseholdsPage() {
               return (
                 <Link
                   key={p.id}
-                  href={`/households/${p.id}`}
+                  href={householdHref(p.id)}
                   style={{ textDecoration: "none" }}
                   className="min-w-0"
                 >

@@ -3,6 +3,8 @@
  * No LLM, no paid API – purely regex/keyword patterns.
  */
 
+import { toLocalISO } from "./dates";
+
 import type { VisitRecord } from "./types";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -56,7 +58,7 @@ function parseDate(text: string): string | undefined {
   }
   // "aaj" / "today"
   if (/\baaj\b|\btoday\b/.test(text)) {
-    return new Date().toISOString().slice(0, 10);
+    return toLocalISO(new Date());
   }
   return undefined;
 }

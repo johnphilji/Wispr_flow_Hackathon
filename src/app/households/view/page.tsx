@@ -1,0 +1,328 @@
+/**
+ * /households/view?id=… – Localized Household Profile (Overview, Visit History, Follow-ups).
+ * Query-string id (not a path segment) so one cached page works offline for every household.
+ */
+
+"use client";
+
+import React, { Suspense, useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { MapPin, Mic, Plus, Users } from "lucide-react";
+import { AppShell, TopBar } from "@/components/AppShell";
+import { FollowUpPanel } from "@/components/FollowUpPanel";
+import { DeliveryCard } from "@/components/DeliveryCard";
+import { InputModeTag } from "@/components/InputModeTag";
+import {
+  getHousehold,
+  getHouseholdTimeline,
+  getPreviousConfirmedVisit,
+} from "@/lib/households";
+import { listFollowUps } from "@/lib/followups";
+import { formatDisplayDate } from "@/lib/dates";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import { recordHref } from "@/lib/routes";
+import type { FollowUpAction, HouseholdProfile, VisitRecord } from "@/lib/types";
+
+type ProfileTab = "overview" | "history" | "followups";
+
+export default function HouseholdDetailPage() {
+  return (
+    <Suspense fallback={null}>
+      <HouseholdDetailInner />
+    </Suspense>
+  );
+}
+
+function HouseholdDetailInner() {
+  const searchParams = useSearchParams();
+  const id = searchParams?.get("id") ?? "";
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
+
+  const [profile, setProfile] = useState<HouseholdProfile | null>(null);
+  const [timeline, setTimeline] = useState<VisitRecord[]>([]);
+  const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
+
+  const refresh = useCallback(() => {
+    if (!id) return;
+    setProfile(getHousehold(id));
+    setTimeline(getHouseholdTimeline(id));
+    setFollowUps(listFollowUps(id));
+    setLoaded(true);
+  }, [id]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const previousVisit = id ? getPreviousConfirmedVisit(id) : null;
+  const pendingCount = followUps.filter((f) => f.status === "pending").length;
+
+  return (
+    <AppShell>
+      <TopBar
+        title={profile?.name ?? t.households.title}
+        showBack
+        actions={
+          profile ? (
+            <Link href={`/visit?householdId=${profile.id}`}>
+              <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
+                <Plus size={15} />
+                <span className="hidden sm:inline">{t.nav.visits}</span>
+              </button>
+            </Link>
+          ) : null
+        }
+      />
+
+      <main className="page-content">
+        {!loaded ? (
+          <div className="space-y-4">
+            <div className="skeleton h-28 w-full" />
+            <div className="skeleton h-48 w-full" />
+          </div>
+        ) : !profile ? (
+          <div className="card p-8 sm:p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
+              <Users size={22} />
+            </div>
+            <h2 className="font-bold text-[18px] text-[#243431]">
+              {t.households.notFoundTitle}
+            </h2>
+            <p className="text-[14px] text-[#71817B]">
+              {t.households.notFoundSubtitle}
+            </p>
+            <div className="pt-2">
+              <Link href="/households">
+                <button type="button" className="btn-primary">
+                  {t.households.allHouseholdsBtn}
+                </button>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Profile Header Card */}
+            <div className="card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="avatar avatar-xl font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
+                  {profile.name.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="font-bold text-[20px] sm:text-[22px] text-[#243431] truncate">
+                      {profile.name}
+                    </h1>
+                    {profile.is_demo && (
+                      <span className="badge badge-amber">{t.dashboard.demoBadge}</span>
+                    )}
+                  </div>
+                  <p className="text-[13px] sm:text-[14px] mt-0.5 text-[#71817B] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>{t.households.visitsCount(timeline.length)}</span>
+                    {profile.village && (
+                      <span className="inline-flex items-center gap-1">
+                        · <MapPin size={12} /> {profile.village}
+                      </span>
+                    )}
+                    {pendingCount > 0 && (
+                      <span>· {t.households.pendingBadge(pendingCount)}</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <Link href={`/visit?householdId=${profile.id}`} className="shrink-0">
+                <button type="button" className="btn-primary w-full sm:w-auto gap-2">
+                  <Mic size={17} />
+                  <span>{t.households.startVisitBtn}</span>
+                </button>
+              </Link>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex flex-wrap gap-2 border-b pb-3 border-[#E8EAE6]">
+              {(
+                [
+                  { id: "overview", label: t.households.tabOverview },
+                  { id: "history", label: t.households.tabHistory(timeline.length) },
+                  { id: "followups", label: t.households.tabFollowups(pendingCount) },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className="px-4 py-2 rounded-full text-[14px] font-semibold transition-colors"
+                  style={
+                    activeTab === tab.id
+                      ? { background: "var(--teal-800)", color: "#fff" }
+                      : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
+                  }
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab 1: Overview */}
+            {activeTab === "overview" && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="card p-4 sm:p-5 space-y-4 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-bold text-[16px] text-[#243431]">
+                        {t.households.prevVisitTitle}
+                      </h2>
+                      {previousVisit && (
+                        <p className="text-[13px] text-[#71817B]">
+                          {formatDisplayDate(
+                            previousVisit.values?.visit_date ?? previousVisit.visit_date
+                          )}
+                        </p>
+                      )}
+                    </div>
+                    {previousVisit && (
+                      <InputModeTag mode={previousVisit.input_mode} size="sm" />
+                    )}
+                  </div>
+
+                  {!previousVisit ? (
+                    <p className="text-[14px] py-3 text-[#71817B]">
+                      {t.households.noPrevVisit}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.pregnancy_month}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
+                            {previousVisit.values?.pregnancy_month ?? "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.weight_kg}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
+                            {previousVisit.values?.weight_kg !== undefined
+                              ? `${previousVisit.values.weight_kg} kg`
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.iron_given}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
+                            {previousVisit.values?.iron_given === true
+                              ? t.values.yes
+                              : previousVisit.values?.iron_given === false
+                              ? t.values.no
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl p-3 bg-[#FAFAF5]">
+                          <p className="text-[12px] text-[#71817B]">{t.fields.hemoglobin}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#243431]">
+                            {previousVisit.values?.hemoglobin === "not_recorded"
+                              ? t.values.notChecked
+                              : previousVisit.values?.hemoglobin !== undefined
+                              ? `${previousVisit.values.hemoglobin} g/dL`
+                              : "—"}
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        href={recordHref(previousVisit.id)}
+                        className="inline-block text-[13px] font-semibold text-[#176B62]"
+                        style={{ textDecoration: "none" }}
+                      >
+                        {t.households.viewFullRecord}
+                      </Link>
+                    </>
+                  )}
+                </div>
+
+                <div className="min-w-0 space-y-5">
+                  <FollowUpPanel
+                    householdId={profile.id}
+                    actions={followUps}
+                    onRefresh={refresh}
+                  />
+                  <DeliveryCard profile={profile} onScheduled={refresh} />
+                </div>
+              </div>
+            )}
+
+            {/* Tab 2: Visit History Timeline */}
+            {activeTab === "history" && (
+              <div className="space-y-4">
+                {timeline.length === 0 ? (
+                  <div className="card p-8 text-center">
+                    <p className="text-[14px] text-[#71817B]">
+                      {t.households.noPrevVisit}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="relative pl-7 space-y-3.5">
+                    <div className="timeline-line" />
+                    {timeline.map((rec) => {
+                      const date = rec.values?.visit_date ?? rec.visit_date;
+                      return (
+                        <div key={rec.id} className="relative">
+                          <span
+                            className="absolute -left-[22px] top-5 w-3 h-3 rounded-full border-2 border-white bg-[#269B83]"
+                          />
+                          <Link href={recordHref(rec.id)} style={{ textDecoration: "none" }}>
+                            <div className="card card-hover p-4 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-[15px] text-[#243431]">
+                                  {formatDisplayDate(date)}
+                                </span>
+                                <InputModeTag mode={rec.input_mode} size="sm" />
+                              </div>
+                              {rec.raw_narration && (
+                                <p className="text-[14px] line-clamp-2 text-[#71817B]">
+                                  {rec.raw_narration}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap gap-2 text-[12px]">
+                                {rec.values?.pregnancy_month && (
+                                  <span className="badge badge-teal">
+                                    {t.fields.pregnancy_month}: {rec.values.pregnancy_month}
+                                  </span>
+                                )}
+                                {rec.values?.weight_kg !== undefined && (
+                                  <span className="badge badge-grey">
+                                    {rec.values.weight_kg} kg
+                                  </span>
+                                )}
+                                {rec.values?.next_visit && (
+                                  <span className="badge badge-amber">
+                                    {t.registers.nextVisitLabel}: {formatDisplayDate(rec.values.next_visit)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </Link>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 3: Follow-ups */}
+            {activeTab === "followups" && (
+              <FollowUpPanel
+                householdId={profile.id}
+                actions={followUps}
+                onRefresh={refresh}
+              />
+            )}
+          </div>
+        )}
+      </main>
+    </AppShell>
+  );
+}

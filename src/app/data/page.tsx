@@ -1,0 +1,36 @@
+/**
+ * /data – Backup & restore, plus privacy and delete-all, in one place.
+ */
+
+"use client";
+
+import React, { useState } from "react";
+import { AppShell, TopBar } from "@/components/AppShell";
+import { BackupPanel } from "@/components/BackupPanel";
+import { PrivacySheet } from "@/components/PrivacySheet";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+
+export default function DataPage() {
+  const [lang] = useAppLang();
+  const t = getTranslations(lang);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+
+  return (
+    <AppShell>
+      <TopBar title={t.ops.backup.title} />
+      <main className="page-content space-y-5">
+        <BackupPanel />
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="inline-flex items-center justify-center min-h-[44px] px-4 text-[13px] font-semibold underline text-[#176B62] hover:opacity-80"
+          >
+            {t.dashboard.privacyDeleteBtn}
+          </button>
+        </div>
+      </main>
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+    </AppShell>
+  );
+}

@@ -14,16 +14,33 @@ import {
   BookOpen,
   Calendar,
   CheckSquare,
+  ClipboardList,
   Globe,
   Home,
   Mic,
   Search,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 import { listFollowUps } from "@/lib/followups";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { LANG_OPTIONS } from "@/lib/lang";
 import { getTranslations, useAppLang } from "@/lib/i18n";
+import { registerServiceWorker, requestPersistentStorage } from "@/lib/pwa";
+import { runMigrations } from "@/lib/backup";
+import { ConnectivityBanner } from "@/components/ConnectivityBanner";
+
+let bootstrapped = false;
+/** One-time client bootstrap: schema migrations, offline service worker, persistent storage. */
+function useAppBootstrap() {
+  React.useEffect(() => {
+    if (bootstrapped) return;
+    bootstrapped = true;
+    runMigrations();
+    registerServiceWorker();
+    void requestPersistentStorage();
+  }, []);
+}
 
 function BrandMark({ tagline }: { tagline?: string }) {
   return (
@@ -62,11 +79,13 @@ export function Sidebar() {
   }, [pathname]);
 
   const navItems = [
-    { href: "/",           label: t.nav.home,       icon: <Home size={19} />,        exact: true },
-    { href: "/households", label: t.nav.households, icon: <Users size={19} />,       exact: false },
-    { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={19} />,    exact: false },
-    { href: "/followups",  label: t.nav.followups,  icon: <CheckSquare size={19} />, badge: pendingCount, exact: false },
-    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={19} />,    exact: false },
+    { href: "/",           label: t.nav.home,       icon: <Home size={19} />,          exact: true },
+    { href: "/due",        label: t.ops.navDueList, icon: <ClipboardList size={19} />, exact: false },
+    { href: "/households", label: t.nav.households, icon: <Users size={19} />,         exact: false },
+    { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={19} />,      exact: false },
+    { href: "/followups",  label: t.nav.followups,  icon: <CheckSquare size={19} />,   badge: pendingCount, exact: false },
+    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={19} />,      exact: false },
+    { href: "/data",       label: t.ops.navData,    icon: <ShieldCheck size={19} />,   exact: false },
   ];
 
   function isActive(href: string, exact?: boolean): boolean {
@@ -134,10 +153,11 @@ export function BottomNav() {
   }
 
   const items = [
-    { href: "/",           label: t.nav.home,       icon: <Home size={20} />,     exact: true },
-    { href: "/households", label: t.nav.households, icon: <Users size={20} />,    exact: false },
-    { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={20} />, exact: false },
-    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={20} />, exact: false },
+    { href: "/",           label: t.nav.home,       icon: <Home size={20} />,          exact: true },
+    { href: "/due",        label: t.ops.navDueList, icon: <ClipboardList size={20} />, exact: false },
+    { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={20} />,      exact: false },
+    { href: "/households", label: t.nav.households, icon: <Users size={20} />,         exact: false },
+    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={20} />,      exact: false },
   ];
 
   function isActive(href: string, exact?: boolean): boolean {
@@ -304,6 +324,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const hideBottomNav = pathname.startsWith("/visit");
+  useAppBootstrap();
 
   return (
     <div className="app-layout">
@@ -313,6 +334,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           hideBottomNav ? "" : "has-bottom-nav"
         }`}
       >
+        <ConnectivityBanner />
         {children}
       </div>
       <BottomNav />

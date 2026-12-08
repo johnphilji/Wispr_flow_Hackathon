@@ -13,6 +13,8 @@ import {
   Calendar,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
+  ShieldAlert,
   Mic,
   User,
   Users,
@@ -23,9 +25,12 @@ import { listRecords } from "@/lib/storage";
 import { listHouseholds } from "@/lib/households";
 import { listFollowUps } from "@/lib/followups";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
-import { formatDisplayDate, todayISO } from "@/lib/dates";
+import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
+import { buildDueList, countByBucket } from "@/lib/dueList";
+import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
 import type { FollowUpAction, VisitRecord, HouseholdProfile } from "@/lib/types";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
+import { householdHref, recordHref } from "@/lib/routes";
 
 function getDueBadge(
   dueDate: string | undefined,
@@ -35,10 +40,7 @@ function getDueBadge(
   const today = todayISO();
   if (dueDate < today) return { label: t.dashboard.overdue, cls: "badge badge-red" };
   if (dueDate === today) return { label: t.dashboard.dueToday, cls: "badge badge-red" };
-  const tom = new Date();
-  tom.setDate(tom.getDate() + 1);
-  const tomISO = tom.toISOString().split("T")[0];
-  if (dueDate === tomISO) return { label: t.dashboard.dueTomorrow, cls: "badge badge-amber" };
+  if (dueDate === addDaysISO(today, 1)) return { label: t.dashboard.dueTomorrow, cls: "badge badge-amber" };
   return {
     label: `${t.dashboard.duePrefix} ${formatDisplayDate(dueDate)}`,
     cls: "badge badge-teal",
@@ -47,9 +49,7 @@ function getDueBadge(
 
 function getThisWeekCount(records: VisitRecord[]): number {
   const now = new Date();
-  const weekAgo = new Date(now);
-  weekAgo.setDate(now.getDate() - 7);
-  const cutoff = weekAgo.toISOString().split("T")[0];
+  const cutoff = addDaysISO(todayISO(now), -7);
   return records.filter((r) => {
     const d = r.values?.visit_date ?? r.visit_date ?? r.created_at;
     return d && d >= cutoff;
@@ -65,12 +65,14 @@ export default function HomePage() {
   const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
   const [search, setSearch] = useState("");
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
 
   function refreshData() {
     seedDemoDataIfNeeded();
     setRecords(listRecords());
     setHouseholds(listHouseholds());
     setFollowUps(listFollowUps());
+    setLastBackupAt(getLastBackupAt());
   }
 
   useEffect(() => {
@@ -98,6 +100,10 @@ export default function HomePage() {
     .slice(0, 4);
 
   const weekCount = getThisWeekCount(records);
+  const dueCounts = countByBucket(
+    buildDueList({ households, records, followUps, todayIso: todayISO() })
+  );
+  const backupStatus = getBackupStatus(records, lastBackupAt);
   const pendingCount = followUps.filter((f) => f.status === "pending").length;
 
   return (
@@ -145,6 +151,44 @@ export default function HomePage() {
             </div>
           </div>
         </button>
+
+        {/* Today's due list */}
+        <Link href="/due" style={{ textDecoration: "none" }} className="block">
+          <div className="card card-hover p-4 flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#FDF2E6] text-[#B8621B] flex items-center justify-center shrink-0">
+              <ClipboardList size={22} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="font-bold text-[16px] text-[#243431] truncate">{t.ops.navDueList}</div>
+              <div className="text-[13px] text-[#71817B]">
+                {t.ops.due.dashboardCard(dueCounts.today, dueCounts.overdue)}
+              </div>
+            </div>
+            <span className="hidden min-[420px]:inline text-[13px] font-semibold text-[#176B62] shrink-0">
+              {t.ops.due.dashboardCta}
+            </span>
+            <ChevronRight size={18} className="text-[#9CACA6] shrink-0" />
+          </div>
+        </Link>
+
+        {backupStatus.remind && (
+          <div className="card p-4 flex flex-col min-[420px]:flex-row min-[420px]:items-center gap-3 border-[#F3C892] bg-[#FFF8EC]">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <ShieldAlert size={20} className="text-[#B8621B] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="font-bold text-[15px] text-[#243431]">{t.ops.backup.reminderTitle}</div>
+                <div className="text-[13px] text-[#4B5C57]">
+                  {t.ops.backup.reminderBody(backupStatus.unbackedCount)}
+                </div>
+              </div>
+            </div>
+            <Link href="/data" className="shrink-0">
+              <span className="btn-primary text-[14px] w-full min-[420px]:w-auto min-h-[44px]">
+                {t.ops.backup.reminderBtn}
+              </span>
+            </Link>
+          </div>
+        )}
 
         {/* 3 Compact Stat Cards */}
         <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
@@ -228,7 +272,7 @@ export default function HomePage() {
                   return (
                     <Link
                       key={fu.id}
-                      href={`/households/${fu.household_id}`}
+                      href={householdHref(fu.household_id)}
                       style={{ textDecoration: "none" }}
                       className="block"
                     >
@@ -297,7 +341,7 @@ export default function HomePage() {
                   return (
                     <Link
                       key={rec.id}
-                      href={`/registers/${rec.id}`}
+                      href={recordHref(rec.id)}
                       style={{ textDecoration: "none" }}
                       className="block"
                     >
@@ -345,6 +389,14 @@ export default function HomePage() {
           >
             {t.dashboard.privacyDeleteBtn}
           </button>
+          <div>
+            <Link
+              href="/data"
+              className="inline-flex items-center justify-center min-h-[44px] px-4 text-[13px] font-semibold underline text-[#176B62] hover:opacity-80"
+            >
+              {t.ops.backup.title}
+            </Link>
+          </div>
         </footer>
       </main>
 

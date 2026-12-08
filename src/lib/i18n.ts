@@ -302,6 +302,98 @@ export interface Translations {
     cancelBtn: string;
     deletedBanner: string;
   };
+  ops: {
+    navDueList: string;
+    navData: string;
+    offlineBanner: string;
+    offlineMicNote: string;
+    backOnline: string;
+    saveFailed: string;
+    backup: {
+      title: string;
+      intro: string;
+      lastBackup: (when: string) => string;
+      neverBackedUp: string;
+      unbacked: (n: number) => string;
+      downloadBtn: string;
+      shareBtn: string;
+      restoreTitle: string;
+      restoreHint: string;
+      chooseFileBtn: string;
+      modeMerge: string;
+      modeReplace: string;
+      replaceWarning: string;
+      previewLine: (records: number, households: number, followups: number) => string;
+      skippedLine: (n: number) => string;
+      restoreBtn: string;
+      cancelBtn: string;
+      restoredLine: (records: number, households: number, followups: number) => string;
+      errInvalidJson: string;
+      errWrongFormat: string;
+      errNewerVersion: string;
+      errWrite: string;
+      reminderTitle: string;
+      reminderBody: (n: number) => string;
+      reminderBtn: string;
+      storageProtected: string;
+      storageNotProtected: string;
+    };
+    due: {
+      title: string;
+      subtitle: string;
+      tabToday: (n: number) => string;
+      tabWeek: (n: number) => string;
+      tabAll: (n: number) => string;
+      bucketOverdue: string;
+      bucketToday: string;
+      bucketWeek: string;
+      bucketLater: string;
+      bucketNoDate: string;
+      kindFollowup: string;
+      kindNextVisit: string;
+      kindHbnc: (day: number) => string;
+      kindNoRecentVisit: (days: number) => string;
+      lastVisit: (date: string) => string;
+      noVillage: string;
+      emptyTitle: string;
+      emptySub: string;
+      printBtn: string;
+      readAloudBtn: string;
+      stopReadingBtn: string;
+      readAloudIntro: (n: number) => string;
+      startVisitBtn: string;
+      markDoneBtn: string;
+      printTitle: (month: string) => string;
+      printNote: string;
+      colNo: string;
+      colName: string;
+      colVillage: string;
+      colReason: string;
+      colDue: string;
+      colDone: string;
+      dashboardCard: (today: number, overdue: number) => string;
+      dashboardCta: string;
+    };
+    hbnc: {
+      title: string;
+      intro: string;
+      deliveryDate: string;
+      place: string;
+      placeInstitutional: string;
+      placeHome: string;
+      previewTitle: string;
+      dayLabel: (day: number) => string;
+      skippedNote: (n: number) => string;
+      scheduleBtn: string;
+      recordBtn: string;
+      cancelBtn: string;
+      recordedLine: (date: string, place: string) => string;
+      createdLine: (n: number) => string;
+      followUpTitle: (day: number) => string;
+      futureDateError: string;
+      guidanceNote: string;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<AppLang, Translations> = {
@@ -576,6 +668,98 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       cancelBtn: "Radd karein",
       deletedBanner: "Is device se sabhi daure, parivar aur follow-ups hata diye gaye hain.",
     },
+    ops: {
+      navDueList: "Due List",
+      navData: "Backup",
+      offlineBanner: "Internet nahi hai – app chalta rahega. Visit type karke save kar sakti hain.",
+      offlineMicNote: "Awaaz (mic) ke liye internet chahiye. Abhi likh kar darj karein.",
+      backOnline: "Internet wapas aa gaya.",
+      saveFailed: "Visit save nahi hui – phone ki memory bhari ho sakti hai. Draft surakshit hai; jagah khaali karke dobara 'Save' dabayein.",
+      backup: {
+        title: "Backup aur Restore",
+        intro: "Saara data sirf is phone par hai. Phone kho jaaye ya browser saaf ho jaaye to data mit sakta hai – backup file sambhaal kar rakhein (WhatsApp par khud ko bhejein ya Drive mein).",
+        lastBackup: (when) => `Pichhla backup: ${when}`,
+        neverBackedUp: "Abhi tak koi backup nahi liya gaya.",
+        unbacked: (n) => `${n} visit(s) ka backup baaki hai.`,
+        downloadBtn: "Backup file download karein",
+        shareBtn: "Backup bhejein (WhatsApp / Drive)",
+        restoreTitle: "Backup se wapas laayein",
+        restoreHint: "Naye phone par purani backup file chunein.",
+        chooseFileBtn: "Backup file chunein",
+        modeMerge: "Jodein (is phone ka data bhi rahega)",
+        modeReplace: "Badlein (is phone ka data hata kar sirf file ka data)",
+        replaceWarning: "Dhyan dein: is phone par jo data file mein nahi hai, woh hat jayega.",
+        previewLine: (r, h, f) => `File mein: ${r} visit, ${h} parivar, ${f} follow-up`,
+        skippedLine: (n) => `${n} kharab entries chhod di jayengi.`,
+        restoreBtn: "Restore karein",
+        cancelBtn: "Radd karein",
+        restoredLine: (r, h, f) => `Restore ho gaya – ab ${r} visit, ${h} parivar, ${f} follow-up.`,
+        errInvalidJson: "Yeh file padhi nahi ja saki. Sahi backup file chunein.",
+        errWrongFormat: "Yeh ASHA Saathi ki backup file nahi hai.",
+        errNewerVersion: "Yeh backup app ke naye version ka hai. Pehle app update karein.",
+        errWrite: "Phone ki memory bhari hai – restore nahi hua. Purana data waisa hi hai.",
+        reminderTitle: "Backup le lijiye",
+        reminderBody: (n) => `${n} visit sirf is phone par hain. Ek tap mein backup lein.`,
+        reminderBtn: "Backup lein",
+        storageProtected: "Browser ko data na mitaane ke liye kaha gaya hai (persistent storage chalu).",
+        storageNotProtected: "Browser jagah kam hone par data mita sakta hai – app ko Home screen par install karein aur backup lein.",
+      },
+      due: {
+        title: "Due List – Aaj kiske ghar jaana hai",
+        subtitle: "Follow-up, agli visit ki taareekh aur newborn visits se apne aap bani list.",
+        tabToday: (n) => `Aaj + Baaki (${n})`,
+        tabWeek: (n) => `Is hafte (${n})`,
+        tabAll: (n) => `Sab (${n})`,
+        bucketOverdue: "Samay nikal gaya",
+        bucketToday: "Aaj",
+        bucketWeek: "Is hafte",
+        bucketLater: "Baad mein",
+        bucketNoDate: "Taareekh nahi",
+        kindFollowup: "Follow-up",
+        kindNextVisit: "Agli visit tay thi",
+        kindHbnc: (d) => `Newborn visit – din ${d}`,
+        kindNoRecentVisit: (d) => `${d}+ din se koi visit nahi`,
+        lastVisit: (d) => `Pichhli visit: ${d}`,
+        noVillage: "Gaon nahi likha",
+        emptyTitle: "Koi visit baaki nahi",
+        emptySub: "Is samay ke liye koi follow-up ya tay visit nahi hai.",
+        printBtn: "Print / PDF",
+        readAloudBtn: "Sunaiye",
+        stopReadingBtn: "Rokiye",
+        readAloudIntro: (n) => `Aaj ${n} ghar jaana hai.`,
+        startVisitBtn: "Visit shuru",
+        markDoneBtn: "Ho gaya",
+        printTitle: (m) => `Due List – ${m}`,
+        printNote: "Device par darj data se bani list. Sarkari format nahi – sirf yojana ke liye.",
+        colNo: "Kr.",
+        colName: "Naam",
+        colVillage: "Gaon",
+        colReason: "Kaaran",
+        colDue: "Taareekh",
+        colDone: "Hua ✓",
+        dashboardCard: (today, overdue) => `Aaj ${today} visit · ${overdue} ka samay nikal gaya`,
+        dashboardCta: "Due list dekhein",
+      },
+      hbnc: {
+        title: "Delivery & Newborn visits (HBNC)",
+        intro: "Delivery ki taareekh darj karein – newborn ghar visits apne aap follow-up mein jud jayengi.",
+        deliveryDate: "Delivery ki taareekh",
+        place: "Delivery kahan hui",
+        placeInstitutional: "Aspatal / sanstha",
+        placeHome: "Ghar par",
+        previewTitle: "Banne wali visits",
+        dayLabel: (d) => `Din ${d}`,
+        skippedNote: (n) => `${n} purani visit ki taareekh 7 din se zyada beet chuki hai – nahi jodi jayegi.`,
+        scheduleBtn: "Visits jodein",
+        recordBtn: "Delivery darj karein",
+        cancelBtn: "Radd karein",
+        recordedLine: (d, p) => `Delivery: ${d} (${p})`,
+        createdLine: (n) => `${n} newborn visit follow-up mein jodi gayi.`,
+        followUpTitle: (d) => `Newborn ghar visit (HBNC) – din ${d}`,
+        futureDateError: "Delivery ki taareekh aaj ya pehle ki honi chahiye.",
+        guidanceNote: "Sirf taareekhon ki yojana – koi chikitsa salah nahi. Apni ANM se schedule pakka karein.",
+      },
+    },
   },
 
   en: {
@@ -849,6 +1033,98 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       cancelBtn: "Cancel",
       deletedBanner: "All local visits, households, and follow-ups have been deleted from this device.",
     },
+    ops: {
+      navDueList: "Due List",
+      navData: "Backup",
+      offlineBanner: "You're offline – the app still works. Type the visit note and save as usual.",
+      offlineMicNote: "Voice input needs internet. Type the note for now.",
+      backOnline: "Back online.",
+      saveFailed: "The visit was NOT saved – the phone's storage may be full. Your draft is kept; free up space and tap Save again.",
+      backup: {
+        title: "Backup & Restore",
+        intro: "All data lives only on this phone. If the phone is lost or browser data is cleared, it is gone – keep a backup file safe (send it to yourself on WhatsApp or save to Drive).",
+        lastBackup: (when) => `Last backup: ${when}`,
+        neverBackedUp: "No backup taken yet.",
+        unbacked: (n) => `${n} visit(s) not yet backed up.`,
+        downloadBtn: "Download backup file",
+        shareBtn: "Share backup (WhatsApp / Drive)",
+        restoreTitle: "Restore from backup",
+        restoreHint: "On a new phone, pick your earlier backup file.",
+        chooseFileBtn: "Choose backup file",
+        modeMerge: "Merge (keep this phone's data too)",
+        modeReplace: "Replace (remove this phone's data, use only the file)",
+        replaceWarning: "Careful: data on this phone that is not in the file will be removed.",
+        previewLine: (r, h, f) => `File contains: ${r} visits, ${h} households, ${f} follow-ups`,
+        skippedLine: (n) => `${n} damaged entries will be skipped.`,
+        restoreBtn: "Restore",
+        cancelBtn: "Cancel",
+        restoredLine: (r, h, f) => `Restored – now ${r} visits, ${h} households, ${f} follow-ups.`,
+        errInvalidJson: "This file could not be read. Pick a valid backup file.",
+        errWrongFormat: "This is not an ASHA Saathi backup file.",
+        errNewerVersion: "This backup is from a newer version of the app. Update the app first.",
+        errWrite: "Phone storage is full – restore failed. Your existing data is unchanged.",
+        reminderTitle: "Take a backup",
+        reminderBody: (n) => `${n} visits exist only on this phone. Back them up in one tap.`,
+        reminderBtn: "Back up now",
+        storageProtected: "The browser has been asked not to clear this data (persistent storage on).",
+        storageNotProtected: "The browser may clear data when space is low – install the app to the home screen and keep backups.",
+      },
+      due: {
+        title: "Due List – Who to visit today",
+        subtitle: "Built automatically from follow-ups, next-visit dates and newborn visits.",
+        tabToday: (n) => `Today + Overdue (${n})`,
+        tabWeek: (n) => `This week (${n})`,
+        tabAll: (n) => `All (${n})`,
+        bucketOverdue: "Overdue",
+        bucketToday: "Today",
+        bucketWeek: "This week",
+        bucketLater: "Later",
+        bucketNoDate: "No date",
+        kindFollowup: "Follow-up",
+        kindNextVisit: "Scheduled next visit",
+        kindHbnc: (d) => `Newborn visit – day ${d}`,
+        kindNoRecentVisit: (d) => `No visit in ${d}+ days`,
+        lastVisit: (d) => `Last visit: ${d}`,
+        noVillage: "Village not recorded",
+        emptyTitle: "Nothing due",
+        emptySub: "No follow-ups or scheduled visits for this period.",
+        printBtn: "Print / PDF",
+        readAloudBtn: "Read aloud",
+        stopReadingBtn: "Stop",
+        readAloudIntro: (n) => `${n} homes to visit today.`,
+        startVisitBtn: "Start visit",
+        markDoneBtn: "Done",
+        printTitle: (m) => `Due List – ${m}`,
+        printNote: "Generated from data recorded on this device. Not an official format – for planning only.",
+        colNo: "No.",
+        colName: "Name",
+        colVillage: "Village",
+        colReason: "Reason",
+        colDue: "Due",
+        colDone: "Done ✓",
+        dashboardCard: (today, overdue) => `${today} visits today · ${overdue} overdue`,
+        dashboardCta: "Open due list",
+      },
+      hbnc: {
+        title: "Delivery & newborn visits (HBNC)",
+        intro: "Record the delivery date – newborn home visits are added to follow-ups automatically.",
+        deliveryDate: "Delivery date",
+        place: "Place of delivery",
+        placeInstitutional: "Hospital / facility",
+        placeHome: "Home",
+        previewTitle: "Visits that will be added",
+        dayLabel: (d) => `Day ${d}`,
+        skippedNote: (n) => `${n} visit date(s) are more than 7 days past – they will not be added.`,
+        scheduleBtn: "Add visits",
+        recordBtn: "Record delivery",
+        cancelBtn: "Cancel",
+        recordedLine: (d, p) => `Delivery: ${d} (${p})`,
+        createdLine: (n) => `${n} newborn visits added to follow-ups.`,
+        followUpTitle: (d) => `Newborn home visit (HBNC) – day ${d}`,
+        futureDateError: "Delivery date must be today or earlier.",
+        guidanceNote: "Date planning only – no medical advice. Confirm the schedule with your ANM.",
+      },
+    },
   },
 
   mr: {
@@ -1121,6 +1397,98 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       confirmYesBtn: "होय, सर्व डेटा हटवा",
       cancelBtn: "रद्द करा",
       deletedBanner: "या डिव्हाइसवरील सर्व भेटी, कुटुंबे आणि पाठपुरावा हटवला गेला आहे.",
+    },
+    ops: {
+      navDueList: "देय यादी",
+      navData: "बॅकअप",
+      offlineBanner: "इंटरनेट नाही – ॲप चालू राहील. भेट टाइप करून जतन करू शकता.",
+      offlineMicNote: "आवाजासाठी इंटरनेट लागते. आत्ता लिहून नोंद करा.",
+      backOnline: "इंटरनेट परत आले.",
+      saveFailed: "भेट जतन झाली नाही – फोनची जागा भरली असेल. मसुदा सुरक्षित आहे; जागा मोकळी करून पुन्हा 'जतन' दाबा.",
+      backup: {
+        title: "बॅकअप आणि पुनर्संचय",
+        intro: "सर्व डेटा फक्त या फोनवर आहे. फोन हरवल्यास किंवा ब्राउझर डेटा साफ झाल्यास तो जाईल – बॅकअप फाइल सुरक्षित ठेवा (WhatsApp वर स्वतःला पाठवा किंवा Drive मध्ये).",
+        lastBackup: (when) => `मागील बॅकअप: ${when}`,
+        neverBackedUp: "अजून बॅकअप घेतलेला नाही.",
+        unbacked: (n) => `${n} भेटींचा बॅकअप बाकी आहे.`,
+        downloadBtn: "बॅकअप फाइल डाउनलोड करा",
+        shareBtn: "बॅकअप पाठवा (WhatsApp / Drive)",
+        restoreTitle: "बॅकअपमधून परत आणा",
+        restoreHint: "नवीन फोनवर जुनी बॅकअप फाइल निवडा.",
+        chooseFileBtn: "बॅकअप फाइल निवडा",
+        modeMerge: "जोडा (या फोनचा डेटाही राहील)",
+        modeReplace: "बदला (या फोनचा डेटा काढून फक्त फाइलचा डेटा)",
+        replaceWarning: "लक्ष द्या: फाइलमध्ये नसलेला या फोनवरील डेटा काढला जाईल.",
+        previewLine: (r, h, f) => `फाइलमध्ये: ${r} भेटी, ${h} कुटुंबे, ${f} पाठपुरावा`,
+        skippedLine: (n) => `${n} खराब नोंदी वगळल्या जातील.`,
+        restoreBtn: "पुनर्संचय करा",
+        cancelBtn: "रद्द करा",
+        restoredLine: (r, h, f) => `पुनर्संचय झाला – आता ${r} भेटी, ${h} कुटुंबे, ${f} पाठपुरावा.`,
+        errInvalidJson: "ही फाइल वाचता आली नाही. योग्य बॅकअप फाइल निवडा.",
+        errWrongFormat: "ही ASHA Saathi ची बॅकअप फाइल नाही.",
+        errNewerVersion: "हा बॅकअप ॲपच्या नवीन आवृत्तीचा आहे. आधी ॲप अपडेट करा.",
+        errWrite: "फोनची जागा भरली आहे – पुनर्संचय झाला नाही. जुना डेटा तसाच आहे.",
+        reminderTitle: "बॅकअप घ्या",
+        reminderBody: (n) => `${n} भेटी फक्त या फोनवर आहेत. एका टॅपमध्ये बॅकअप घ्या.`,
+        reminderBtn: "बॅकअप घ्या",
+        storageProtected: "ब्राउझरला हा डेटा न पुसण्यास सांगितले आहे (persistent storage चालू).",
+        storageNotProtected: "जागा कमी झाल्यास ब्राउझर डेटा पुसू शकतो – ॲप होम स्क्रीनवर इन्स्टॉल करा आणि बॅकअप ठेवा.",
+      },
+      due: {
+        title: "देय यादी – आज कोणाच्या घरी जायचे",
+        subtitle: "पाठपुरावा, पुढील भेटीच्या तारखा आणि नवजात भेटींमधून आपोआप तयार यादी.",
+        tabToday: (n) => `आज + थकलेले (${n})`,
+        tabWeek: (n) => `या आठवड्यात (${n})`,
+        tabAll: (n) => `सर्व (${n})`,
+        bucketOverdue: "वेळ उलटली",
+        bucketToday: "आज",
+        bucketWeek: "या आठवड्यात",
+        bucketLater: "नंतर",
+        bucketNoDate: "तारीख नाही",
+        kindFollowup: "पाठपुरावा",
+        kindNextVisit: "ठरलेली पुढील भेट",
+        kindHbnc: (d) => `नवजात भेट – दिवस ${d}`,
+        kindNoRecentVisit: (d) => `${d}+ दिवसांत भेट नाही`,
+        lastVisit: (d) => `मागील भेट: ${d}`,
+        noVillage: "गाव नोंदवलेले नाही",
+        emptyTitle: "काहीही देय नाही",
+        emptySub: "या कालावधीसाठी कोणताही पाठपुरावा किंवा ठरलेली भेट नाही.",
+        printBtn: "प्रिंट / PDF",
+        readAloudBtn: "ऐकवा",
+        stopReadingBtn: "थांबवा",
+        readAloudIntro: (n) => `आज ${n} घरी जायचे आहे.`,
+        startVisitBtn: "भेट सुरू",
+        markDoneBtn: "झाले",
+        printTitle: (m) => `देय यादी – ${m}`,
+        printNote: "या डिव्हाइसवरील नोंदींतून तयार. अधिकृत नमुना नाही – फक्त नियोजनासाठी.",
+        colNo: "क्र.",
+        colName: "नाव",
+        colVillage: "गाव",
+        colReason: "कारण",
+        colDue: "तारीख",
+        colDone: "झाले ✓",
+        dashboardCard: (today, overdue) => `आज ${today} भेटी · ${overdue} थकलेल्या`,
+        dashboardCta: "देय यादी पहा",
+      },
+      hbnc: {
+        title: "प्रसूती आणि नवजात भेटी (HBNC)",
+        intro: "प्रसूतीची तारीख नोंदवा – नवजात गृहभेटी आपोआप पाठपुराव्यात जोडल्या जातील.",
+        deliveryDate: "प्रसूतीची तारीख",
+        place: "प्रसूती कुठे झाली",
+        placeInstitutional: "रुग्णालय / संस्था",
+        placeHome: "घरी",
+        previewTitle: "जोडल्या जाणाऱ्या भेटी",
+        dayLabel: (d) => `दिवस ${d}`,
+        skippedNote: (n) => `${n} भेटींची तारीख ७ दिवसांपेक्षा जास्त उलटली आहे – त्या जोडल्या जाणार नाहीत.`,
+        scheduleBtn: "भेटी जोडा",
+        recordBtn: "प्रसूती नोंदवा",
+        cancelBtn: "रद्द करा",
+        recordedLine: (d, p) => `प्रसूती: ${d} (${p})`,
+        createdLine: (n) => `${n} नवजात भेटी पाठपुराव्यात जोडल्या.`,
+        followUpTitle: (d) => `नवजात गृहभेट (HBNC) – दिवस ${d}`,
+        futureDateError: "प्रसूतीची तारीख आज किंवा त्यापूर्वीची असावी.",
+        guidanceNote: "फक्त तारखांचे नियोजन – कोणताही वैद्यकीय सल्ला नाही. वेळापत्रक आपल्या ANM कडून निश्चित करा.",
+      },
     },
   },
 };

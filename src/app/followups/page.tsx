@@ -11,9 +11,10 @@ import { AppShell, TopBar } from "@/components/AppShell";
 import { FOLLOWUPS_STORAGE_KEY, listFollowUps, updateFollowUpStatus } from "@/lib/followups";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { listHouseholds } from "@/lib/households";
-import { formatDisplayDate, todayISO } from "@/lib/dates";
+import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import type { FollowUpAction, HouseholdProfile } from "@/lib/types";
+import { householdHref } from "@/lib/routes";
 
 function getDueStatus(
   dueDate: string | undefined,
@@ -23,10 +24,7 @@ function getDueStatus(
   const today = todayISO();
   if (dueDate < today) return { label: t.dashboard.overdue, cls: "badge badge-red" };
   if (dueDate === today) return { label: t.dashboard.dueToday, cls: "badge badge-orange" };
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowISO = tomorrow.toISOString().split("T")[0];
-  if (dueDate === tomorrowISO) return { label: t.dashboard.dueTomorrow, cls: "badge badge-amber" };
+  if (dueDate === addDaysISO(today, 1)) return { label: t.dashboard.dueTomorrow, cls: "badge badge-amber" };
   return {
     label: `${t.dashboard.duePrefix} ${formatDisplayDate(dueDate)}`,
     cls: "badge badge-teal",
@@ -150,7 +148,7 @@ export default function FollowUpsPage() {
                         <tr key={fu.id} className="hover:bg-gray-50/70 transition-colors">
                           <td className="py-3.5 px-4 font-semibold text-[14px]">
                             <Link
-                              href={`/households/${fu.household_id}`}
+                              href={householdHref(fu.household_id)}
                               className="hover:underline text-[#243431]"
                               style={{ textDecoration: "none" }}
                             >
@@ -209,7 +207,7 @@ export default function FollowUpsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
                           <Link
-                            href={`/households/${fu.household_id}`}
+                            href={householdHref(fu.household_id)}
                             className="font-semibold text-[15px] text-[#243431] hover:underline truncate min-w-0"
                           >
                             {household?.name ?? "—"}

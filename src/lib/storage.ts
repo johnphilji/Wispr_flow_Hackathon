@@ -11,6 +11,14 @@ import type { InputMode, VisitDraft, VisitRecord } from "./types";
 
 export const RECORDS_STORAGE_KEY = "asha.records.v1";
 
+/** Thrown when a confirmed record could not be written (storage full, disabled, private mode). */
+export class StorageWriteError extends Error {
+  constructor(message = "Could not save to device storage") {
+    super(message);
+    this.name = "StorageWriteError";
+  }
+}
+
 const VALID_INPUT_MODES: ReadonlySet<InputMode> = new Set<InputMode>([
   "microphone",
   "microphone_edited",
@@ -34,7 +42,7 @@ export function createRecordId(): string {
     .slice(2, 8)}`;
 }
 
-function isValidRecord(item: unknown): item is VisitRecord {
+export function isValidRecord(item: unknown): item is VisitRecord {
   if (!item || typeof item !== "object") return false;
   const r = item as Record<string, unknown>;
   if (typeof r.id !== "string" || !r.id.trim()) return false;
@@ -84,7 +92,10 @@ export function getRecord(id: string): VisitRecord | null {
   return items.find((r) => r.id === id) ?? null;
 }
 
-/** Save a new VisitDraft (or VisitRecord) to localStorage and return the saved VisitRecord. */
+/**
+ * Save a new VisitDraft (or VisitRecord) to localStorage and return the saved VisitRecord.
+ * Throws StorageWriteError if the write fails, so the caller never reports a lost visit as saved.
+ */
 export function saveRecord(input: VisitDraft | VisitRecord): VisitRecord {
   const now = new Date().toISOString();
   let record: VisitRecord;
@@ -119,7 +130,9 @@ export function saveRecord(input: VisitDraft | VisitRecord): VisitRecord {
   }
 
   const existing = readRawList().filter((r) => r.id !== record.id);
-  writeRawList([record, ...existing]);
+  if (!writeRawList([record, ...existing])) {
+    throw new StorageWriteError();
+  }
   return record;
 }
 

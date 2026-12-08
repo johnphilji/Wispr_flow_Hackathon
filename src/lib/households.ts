@@ -12,7 +12,7 @@ export function normalizeHouseholdName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-function isValidHousehold(item: unknown): item is HouseholdProfile {
+export function isValidHousehold(item: unknown): item is HouseholdProfile {
   if (!item || typeof item !== "object") return false;
   const h = item as Record<string, unknown>;
   return (
@@ -145,6 +145,25 @@ export function findOrCreateHousehold(
   };
   writeHouseholdsRaw([created, ...all]);
   return created;
+}
+
+/** Patch a household profile. Returns the updated profile, or null if not found / not saved. */
+export function updateHousehold(
+  id: string,
+  patch: Partial<Omit<HouseholdProfile, "id" | "created_at">>
+): HouseholdProfile | null {
+  const all = listHouseholds();
+  const idx = all.findIndex((h) => h.id === id);
+  if (idx === -1) return null;
+  const updated: HouseholdProfile = {
+    ...all[idx],
+    ...patch,
+    id: all[idx].id,
+    updated_at: new Date().toISOString(),
+  };
+  if (patch.name !== undefined) updated.normalized_name = normalizeHouseholdName(patch.name);
+  all[idx] = updated;
+  return writeHouseholdsRaw(all) ? updated : null;
 }
 
 /** Return chronological visit timeline for a household (newest first). */

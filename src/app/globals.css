@@ -349,6 +349,20 @@ button, a[role="button"] {
 .avatar-md  { width: 40px; height: 40px; font-size: 16px; }
 .avatar-lg  { width: 48px; height: 48px; font-size: 18px; }
 .avatar-xl  { width: 64px; height: 64px; font-size: 24px; }
+
+/* ── Connectivity banner & print-only blocks ── */
+.offline-banner {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 14px; font-size: 13px; font-weight: 600; line-height: 1.35;
+  background: var(--amber-soft); color: var(--amber-dk);
+  border-bottom: 1px solid var(--border);
+}
+.online-banner {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; font-size: 13px; font-weight: 600;
+  background: var(--green-soft); color: var(--green-dk);
+}
+.print-only { display: none; }
 }
 
 /* ── Status pill colours (legacy compat) ─── */
@@ -495,7 +509,9 @@ button, a[role="button"] {
 @media print {
   @page { margin: 12mm; }
   body { background: #fff !important; color: #000 !important; font-size: 11pt !important; }
-  .no-print, .sidebar, .bottom-nav, .top-bar { display: none !important; }
+  .no-print, .sidebar, .bottom-nav, .top-bar, .offline-banner, .online-banner { display: none !important; }
+  .print-only { display: block !important; }
+  .main-with-sidebar { margin-left: 0 !important; padding-bottom: 0 !important; }
   .register-print-area { width: 100% !important; }
   .register-print-area table { width: 100% !important; font-size: 9pt !important; border-collapse: collapse !important; }
   .register-print-area th, .register-print-area td {

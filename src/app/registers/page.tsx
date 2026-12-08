@@ -12,9 +12,10 @@ import { AppShell, TopBar } from "@/components/AppShell";
 import { InputModeTag } from "@/components/InputModeTag";
 import { listRecords, RECORDS_STORAGE_KEY } from "@/lib/storage";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
-import { formatDisplayDate } from "@/lib/dates";
+import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { VisitRecord } from "@/lib/types";
+import { recordHref } from "@/lib/routes";
 
 type FilterMode = "all" | "real" | "simulated" | "recent";
 
@@ -40,11 +41,7 @@ export default function RegistersPage() {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const sevenDaysAgo = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString().split("T")[0];
-  })();
+  const sevenDaysAgo = addDaysISO(todayISO(), -7);
 
   const filtered = records.filter((rec) => {
     const name = (rec.values?.woman_name ?? rec.beneficiary_name ?? "").toLowerCase();
@@ -182,7 +179,7 @@ export default function RegistersPage() {
                         <tr key={rec.id} className="hover:bg-gray-50/70 transition-colors">
                           <td className="py-3.5 px-4">
                             <Link
-                              href={`/registers/${rec.id}`}
+                              href={recordHref(rec.id)}
                               className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-[#243431]"
                               style={{ textDecoration: "none" }}
                             >
@@ -218,7 +215,7 @@ export default function RegistersPage() {
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <Link
-                              href={`/registers/${rec.id}`}
+                              href={recordHref(rec.id)}
                               className="btn-ghost text-[13px] py-1 px-3"
                               style={{ textDecoration: "none" }}
                             >
@@ -242,7 +239,7 @@ export default function RegistersPage() {
 
                 return (
                   <li key={rec.id}>
-                    <Link href={`/registers/${rec.id}`} style={{ textDecoration: "none" }}>
+                    <Link href={recordHref(rec.id)} style={{ textDecoration: "none" }}>
                       <div className="card card-hover p-4 flex items-start gap-3 min-w-0">
                         <div className="avatar avatar-md font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
                           {name.slice(0, 2).toUpperCase()}

@@ -10,6 +10,12 @@ export const metadata: Metadata = {
   title: "ASHA Saathi – Voice-First Household Continuity",
   description:
     "Voice-first digital companion for ASHA workers – record household visits in Hindi, Hinglish, English or Marathi.",
+  applicationName: "ASHA Saathi",
+  appleWebApp: { capable: true, title: "ASHA Saathi", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -17,6 +23,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
+  themeColor: "#176B62",
 };
 
 export default function RootLayout({
