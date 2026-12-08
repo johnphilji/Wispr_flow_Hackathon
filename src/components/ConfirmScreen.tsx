@@ -281,7 +281,7 @@ export function ConfirmScreen({
       </div>
 
       {draft.input_mode === "simulated" && (
-        <div className="rounded-input bg-[#FCEFD2] px-3.5 py-2 text-caption font-semibold text-[#7A4B00]">
+        <div className="rounded-input bg-[#FDF1E0] px-3.5 py-2 text-caption font-semibold text-[#7A4B00]">
           {t.visit.simulatedBanner}
         </div>
       )}
@@ -390,7 +390,7 @@ export function ConfirmScreen({
                     isHighlighted
                       ? "bg-primary-tint/35"
                       : isAssumed
-                      ? "bg-[#FCEFD2]/45"
+                      ? "bg-[#FDF1E0]/45"
                       : "",
                   ]
                     .filter(Boolean)

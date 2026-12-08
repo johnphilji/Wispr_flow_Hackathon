@@ -109,7 +109,7 @@ export function LiveRecord({
 
       {/* One inline Ambiguity question at a time */}
       {firstAmbiguity && (
-        <Card className="bg-[#FCEFD2]/60 border-[#7A4B00]/40 space-y-3">
+        <Card className="bg-[#FDF1E0]/60 border-[#7A4B00]/40 space-y-3">
           <p className="text-body font-bold text-[#7A4B00]">
             {firstAmbiguity.question}
           </p>

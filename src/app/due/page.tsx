@@ -132,21 +132,24 @@ export default function DueListPage() {
       <main className="page-content space-y-4">
         <section className="no-print space-y-4">
           <div className="space-y-1">
-            <p className="eyebrow">{t.ops.ui.todayLabel} · {formatDisplayDate(today)}</p>
-            <h1 className="text-[24px] sm:text-[30px] font-extrabold leading-tight tracking-[-0.025em] text-[#10231F]">
+            <p className="page-meta">{t.ops.ui.todayLabel} · {formatDisplayDate(today)}</p>
+            <h1 className="page-title">
               {d.title}
             </h1>
-            <p className="text-[14px] sm:text-[15px] text-[#71817B] max-w-2xl">{d.subtitle}</p>
+            <p className="text-[14px] sm:text-[15px] text-[#5B6576] max-w-2xl">{d.subtitle}</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
             {(["overdue", "today", "week", "later"] as const).map((bk) => {
               const b = bucketBadge(bk, t);
               return (
-                <div key={bk} className="summary-pill" style={{ boxShadow: `inset 0 3px 0 ${b.dot}` }}>
-                  <strong style={{ color: bk === "overdue" && counts.overdue > 0 ? "#B23A35" : "#10231F" }}>
+                <div key={bk} className="summary-pill">
+                  <span className="flex items-center gap-1.5">
+                    <i className="agenda-dot" style={{ ["--dot" as string]: b.dot } as React.CSSProperties} aria-hidden="true" />
+                    {b.label}
+                  </span>
+                  <strong style={{ color: bk === "overdue" && counts.overdue > 0 ? "#A12A1F" : "#101828" }}>
                     {counts[bk]}
                   </strong>
-                  <span>{b.label}</span>
                 </div>
               );
             })}
@@ -154,22 +157,19 @@ export default function DueListPage() {
         </section>
 
         <div className="no-print flex flex-wrap items-center gap-2">
+          <div className="seg" role="group">
           {(["today", "week", "all"] as const).map((tb) => (
             <button
               key={tb}
               type="button"
               onClick={() => setTab(tb)}
               aria-pressed={tab === tb}
-              className="px-4 py-2 rounded-full text-[14px] font-semibold transition-colors min-h-[40px]"
-              style={
-                tab === tb
-                  ? { background: "var(--teal-800)", color: "#fff" }
-                  : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
-              }
+              className="seg-btn"
             >
               {tb === "today" ? d.tabToday(tabCount(tb)) : tb === "week" ? d.tabWeek(tabCount(tb)) : d.tabAll(tabCount(tb))}
             </button>
           ))}
+          </div>
           <div className="ml-auto flex gap-2">
             {canSpeak && (
               <button
@@ -200,29 +200,27 @@ export default function DueListPage() {
           </div>
         ) : visible.length === 0 ? (
           <div className="no-print card p-8 sm:p-12 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
-              <ClipboardList size={22} />
-            </div>
-            <h2 className="font-bold text-[18px] text-[#243431]">{d.emptyTitle}</h2>
-            <p className="text-[14px] text-[#71817B]">{d.emptySub}</p>
+            <ClipboardList size={26} className="text-[#8A94A3] mx-auto" aria-hidden="true" />
+            <h2 className="font-bold text-[18px] text-[#18212F]">{d.emptyTitle}</h2>
+            <p className="text-[14px] text-[#5B6576]">{d.emptySub}</p>
           </div>
         ) : (
           <div className="no-print space-y-5">
             {groups.map((g) => (
               <section key={g.village ?? "__none"} className="space-y-3 min-w-0">
-                <h2 className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.08em] text-[#176B62]">
+                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#18212F]">
                   <MapPin size={14} aria-hidden="true" />
                   <span className="truncate">{g.village ?? d.noVillage}</span>
-                  <span className="font-semibold normal-case">· {g.items.length}</span>
+                  <span className="font-normal text-[#8A94A3]">· {g.items.length}</span>
                 </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {g.items.map((it) => {
                   const badge = bucketBadge(it.bucket, t);
                   return (
                     <div key={it.key} className={`card card-hover ${BUCKET_ACCENT[it.bucket]} p-4 sm:p-5 flex flex-col gap-3 min-w-0`}>
                       <div className="flex items-start gap-3 min-w-0">
                         <div
-                          className="avatar avatar-md shrink-0 font-extrabold"
+                          className="avatar avatar-md shrink-0"
                           style={{ background: avatarTone(it.household_name).bg, color: avatarTone(it.household_name).fg }}
                         >
                           {initials(it.household_name)}
@@ -231,7 +229,7 @@ export default function DueListPage() {
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <Link
                               href={householdHref(it.household_id)}
-                              className="font-semibold text-[15px] text-[#243431] hover:underline truncate min-w-0"
+                              className="font-semibold text-[15px] text-[#18212F] hover:underline truncate min-w-0"
                             >
                               {it.household_name}
                             </Link>
@@ -239,8 +237,8 @@ export default function DueListPage() {
                               {it.due_date ? `${badge.label} · ${formatDisplayDate(it.due_date)}` : badge.label}
                             </span>
                           </div>
-                          <p className="text-[14px] text-[#243431] mt-0.5">{dueReason(it, t)}</p>
-                          <p className="text-[12px] text-[#71817B] mt-0.5 flex flex-wrap gap-x-2">
+                          <p className="text-[14px] text-[#18212F] mt-0.5">{dueReason(it, t)}</p>
+                          <p className="text-[12px] text-[#5B6576] mt-0.5 flex flex-wrap gap-x-2">
                             {it.last_visit_date && <span>{d.lastVisit(formatDisplayDate(it.last_visit_date))}</span>}
                             {it.is_demo && <span className="badge badge-grey text-[10px]">{t.dashboard.demoBadge}</span>}
                           </p>

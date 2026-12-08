@@ -10,18 +10,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Primary teal
+        // Primary brand (deep indigo-blue). Kept under the "teal" key so existing utility classes remap.
         teal: {
-          50:  "#EAF9F5",
-          100: "#D4F4ED",
-          200: "#B2EBE0",
-          400: "#5ECFB7",
-          500: "#34B899",
-          600: "#269B83",
-          700: "#1D8070",
-          800: "#176B62",
-          900: "#0F4F49",
-          950: "#0A3A35",
+          50:  "#EEF3FA",
+          100: "#DCE5F4",
+          200: "#BCCDEA",
+          400: "#7396CF",
+          500: "#4673BA",
+          600: "#2E5BA3",
+          700: "#244B8A",
+          800: "#1B3B6F",
+          900: "#13294F",
+          950: "#0C1B36",
         },
         // Design system aliases
         bg: {
@@ -50,11 +50,11 @@ const config: Config = {
           ink: "var(--teal-800)",
         },
         rec: {
-          DEFAULT: "#C8643C",
-          tint: "#FBE5D6",
+          DEFAULT: "#C2412D",
+          tint: "#FBE7E1",
         },
         danger: "#991B1B",
-        mint: "#DDF4EA",
+        mint: "#E3EAF5",
         peach: "#FCE9D8",
         lavender: "#EAE7F7",
         // Backward compat
@@ -86,17 +86,17 @@ const config: Config = {
       },
       borderRadius: {
         input:  "12px",
-        card:   "20px",
-        sheet:  "24px",
-        "2xl":  "24px",
-        "3xl":  "28px",
+        card:   "14px",
+        sheet:  "18px",
+        "2xl":  "16px",
+        "3xl":  "20px",
       },
       boxShadow: {
-        xs:   "0 1px 2px rgba(36,52,49,0.05)",
-        soft: "0 1px 3px rgba(36,52,49,0.06), 0 2px 4px rgba(36,52,49,0.04)",
-        warm: "0 4px 6px rgba(36,52,49,0.06), 0 2px 4px rgba(36,52,49,0.04)",
-        card: "0 10px 25px rgba(36,52,49,0.08), 0 4px 6px rgba(36,52,49,0.04)",
-        glow: "0 8px 24px rgba(23,107,98,0.25)",
+        xs:   "0 1px 2px rgba(16,24,40,0.05)",
+        soft: "0 1px 3px rgba(16,24,40,0.06), 0 2px 4px rgba(16,24,40,0.04)",
+        warm: "0 4px 6px rgba(16,24,40,0.06), 0 2px 4px rgba(16,24,40,0.04)",
+        card: "0 10px 25px rgba(16,24,40,0.08), 0 4px 6px rgba(16,24,40,0.04)",
+        glow: "0 4px 12px rgba(27,59,111,0.18)",
       },
       minHeight: {
         touch: "44px",

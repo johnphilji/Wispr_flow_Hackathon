@@ -50,7 +50,7 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
       title={t.privacy.title}
     >
       <div className="space-y-4">
-        <ul className="space-y-2 text-[14px] list-disc list-inside text-[#243431]">
+        <ul className="space-y-2 text-[14px] list-disc list-inside text-[#18212F]">
           {t.home.privacyPoints.map((pt) => (
             <li key={pt}>{pt}</li>
           ))}
@@ -65,7 +65,7 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
           </div>
         )}
 
-        <div className="border-t pt-4 space-y-3 border-[#E8EAE6]">
+        <div className="border-t pt-4 space-y-3 border-[#E3E7ED]">
           {!confirmDelete ? (
             <div className="flex flex-col sm:flex-row gap-2.5">
               <Button

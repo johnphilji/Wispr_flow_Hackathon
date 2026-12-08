@@ -1,7 +1,7 @@
 /**
  * generate-icons.mjs – Dependency-free PNG icon generator for the ASHA Saathi PWA.
  *
- * Draws a white microphone on the brand teal (#176B62) using 4x4 supersampling and
+ * Draws a white microphone on the brand indigo-blue (#1B3B6F) using 4x4 supersampling and
  * writes PNGs to public/icons/. Re-run with: node scripts/generate-icons.mjs
  */
 
@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "icons");
-const BG = [0x17, 0x6b, 0x62];
+const BG = [0x1b, 0x3b, 0x6f];
 const FG = [0xff, 0xff, 0xff];
 
 const CRC_TABLE = new Uint32Array(256).map((_, n) => {

@@ -137,18 +137,18 @@ export function BackupPanel({ onRestored }: { onRestored?: () => void }) {
   return (
     <div className="space-y-5">
       <section className="card p-4 sm:p-5 space-y-3">
-        <h2 className="font-bold text-[17px] text-[#243431]">{b.title}</h2>
-        <p className="text-[14px] text-[#4B5C57] leading-relaxed">{b.intro}</p>
+        <h2 className="font-bold text-[17px] text-[#18212F]">{b.title}</h2>
+        <p className="text-[14px] text-[#4A5566] leading-relaxed">{b.intro}</p>
 
-        <div className="rounded-xl bg-[#FAFAF5] p-3 text-[14px] space-y-1">
-          <p className="font-semibold text-[#243431]">
+        <div className="rounded-xl bg-[#F8F9FB] p-3 text-[14px] space-y-1">
+          <p className="font-semibold text-[#18212F]">
             {lastBackupAt
               ? b.lastBackup(formatDisplayDate(toLocalISO(new Date(lastBackupAt))))
               : b.neverBackedUp}
           </p>
           {unbacked > 0 && <p className="text-[#92400E]">{b.unbacked(unbacked)}</p>}
           {persisted !== null && (
-            <p className="text-[12px] text-[#71817B]">
+            <p className="text-[12px] text-[#5B6576]">
               {persisted ? b.storageProtected : b.storageNotProtected}
             </p>
           )}
@@ -173,8 +173,8 @@ export function BackupPanel({ onRestored }: { onRestored?: () => void }) {
       </section>
 
       <section className="card p-4 sm:p-5 space-y-3">
-        <h2 className="font-bold text-[17px] text-[#243431]">{b.restoreTitle}</h2>
-        <p className="text-[14px] text-[#71817B]">{b.restoreHint}</p>
+        <h2 className="font-bold text-[17px] text-[#18212F]">{b.restoreTitle}</h2>
+        <p className="text-[14px] text-[#5B6576]">{b.restoreHint}</p>
 
         <input
           ref={fileInput}
@@ -196,8 +196,8 @@ export function BackupPanel({ onRestored }: { onRestored?: () => void }) {
         )}
 
         {pending && (
-          <div className="rounded-xl border border-[#E5DFD3] p-3.5 space-y-3">
-            <p className="font-semibold text-[14px] text-[#243431]">
+          <div className="rounded-xl border border-[#E3E7ED] p-3.5 space-y-3">
+            <p className="font-semibold text-[14px] text-[#18212F]">
               {b.previewLine(
                 pending.backup.counts.records,
                 pending.backup.counts.households,
@@ -209,7 +209,7 @@ export function BackupPanel({ onRestored }: { onRestored?: () => void }) {
             )}
             <fieldset className="space-y-2">
               {(["merge", "replace"] as const).map((m) => (
-                <label key={m} className="flex items-start gap-2.5 text-[14px] text-[#243431] cursor-pointer">
+                <label key={m} className="flex items-start gap-2.5 text-[14px] text-[#18212F] cursor-pointer">
                   <input
                     type="radio"
                     name="restore-mode"

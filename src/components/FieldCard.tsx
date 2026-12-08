@@ -56,7 +56,7 @@ export function FieldCard({
           : meta.status === "needs_check"
           ? "border-[#8A2E14]/40 bg-[#FBE0D8]/20"
           : meta.status === "assumed"
-          ? "border-[#7A4B00]/40 bg-[#FCEFD2]/35"
+          ? "border-[#7A4B00]/40 bg-[#FDF1E0]/35"
           : "",
       ]
         .filter(Boolean)

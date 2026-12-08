@@ -16,15 +16,15 @@ interface StatusPillProps {
 const STATUS_STYLE: Record<Status, { icon: IconName; className: string }> = {
   confirmed: {
     icon: "check",
-    className: "bg-[#E3F0EC] text-[#1D5C52] border-transparent",
+    className: "bg-[#E3EAF5] text-[#244B8A] border-transparent",
   },
   extracted: {
     icon: "check",
-    className: "bg-[#E3F0EC] text-[#1D5C52] border-transparent",
+    className: "bg-[#E3EAF5] text-[#244B8A] border-transparent",
   },
   assumed: {
     icon: "help",
-    className: "bg-[#FCEFD2] text-[#7A4B00] border-transparent",
+    className: "bg-[#FDF1E0] text-[#7A4B00] border-transparent",
   },
   needs_check: {
     icon: "warning",
@@ -32,12 +32,12 @@ const STATUS_STYLE: Record<Status, { icon: IconName; className: string }> = {
   },
   not_recorded: {
     icon: "minus",
-    className: "bg-[#EFE6D6] text-[#5E554C] border-transparent",
+    className: "bg-[#E4E7EC] text-[#5B6170] border-transparent",
   },
   missing: {
     icon: "help",
     className:
-      "bg-transparent text-[#5E554C] border-[1.5px] border-dashed border-line",
+      "bg-transparent text-[#5B6170] border-[1.5px] border-dashed border-line",
   },
 };
 

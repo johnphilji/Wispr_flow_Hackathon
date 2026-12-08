@@ -104,15 +104,15 @@ export default function FollowUpsPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 sm:p-12 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-[#EAF4F0] text-[#176B62] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-[#EEF3FA] text-[#1B3B6F] flex items-center justify-center mx-auto">
               <CheckCircle2 size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#243431]">
+            <h2 className="font-bold text-[18px] text-[#18212F]">
               {filter === "pending"
                 ? t.followups.emptyPendingTitle
                 : t.followups.emptyAllTitle}
             </h2>
-            <p className="text-[14px] text-[#71817B]">
+            <p className="text-[14px] text-[#5B6576]">
               {filter === "pending"
                 ? t.followups.emptyPendingSub
                 : t.followups.emptyAllSub}
@@ -149,16 +149,16 @@ export default function FollowUpsPage() {
                           <td className="py-3.5 px-4 font-semibold text-[14px]">
                             <Link
                               href={householdHref(fu.household_id)}
-                              className="hover:underline text-[#243431]"
+                              className="hover:underline text-[#18212F]"
                               style={{ textDecoration: "none" }}
                             >
                               {household?.name ?? "—"}
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#71817B]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#5B6576]">
                             {fu.title}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#71817B]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#5B6576]">
                             {formatDisplayDate(fu.due_date)}
                           </td>
                           <td className="py-3.5 px-4">
@@ -200,7 +200,7 @@ export default function FollowUpsPage() {
                 return (
                   <div key={fu.id} className="card p-4 space-y-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="avatar avatar-md shrink-0 font-bold bg-[#EAF4F0] text-[#176B62]">
+                      <div className="avatar avatar-md shrink-0 font-bold bg-[#EEF3FA] text-[#1B3B6F]">
                         {initials}
                       </div>
 
@@ -208,7 +208,7 @@ export default function FollowUpsPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
                           <Link
                             href={householdHref(fu.household_id)}
-                            className="font-semibold text-[15px] text-[#243431] hover:underline truncate min-w-0"
+                            className="font-semibold text-[15px] text-[#18212F] hover:underline truncate min-w-0"
                           >
                             {household?.name ?? "—"}
                           </Link>
@@ -220,9 +220,9 @@ export default function FollowUpsPage() {
                             <span className={`${cls} shrink-0`}>{label}</span>
                           )}
                         </div>
-                        <p className="text-[14px] text-[#71817B]">{fu.title}</p>
+                        <p className="text-[14px] text-[#5B6576]">{fu.title}</p>
                         {fu.note && (
-                          <p className="text-[13px] mt-1 italic text-[#9CACA6]">
+                          <p className="text-[13px] mt-1 italic text-[#8A94A3]">
                             {fu.note}
                           </p>
                         )}

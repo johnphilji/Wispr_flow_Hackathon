@@ -10,11 +10,11 @@ interface AvatarProps {
 }
 
 const WARM_TINTS = [
-  "bg-[#E3F0EC] text-[#1D5C52]",
+  "bg-[#E3EAF5] text-[#244B8A]",
   "bg-[#FBE5D6] text-[#8A2E14]",
-  "bg-[#FCEFD2] text-[#7A4B00]",
-  "bg-[#EFE6D6] text-[#2A2420]",
-  "bg-[#E8E2D8] text-[#2A2420]",
+  "bg-[#FDF1E0] text-[#7A4B00]",
+  "bg-[#E4E7EC] text-[#18212F]",
+  "bg-[#E3E7ED] text-[#18212F]",
 ];
 
 function hashName(name: string): number {

@@ -13,7 +13,7 @@ interface ToastProps {
 
 const TONE_CLASSES = {
   success: "bg-primary-tint text-primary-ink border-primary/30",
-  warning: "bg-[#FCEFD2] text-[#7A4B00] border-[#7A4B00]/30",
+  warning: "bg-[#FDF1E0] text-[#7A4B00] border-[#7A4B00]/30",
   error: "bg-[#FBE0D8] text-[#8A2E14] border-[#8A2E14]/30",
 };
 

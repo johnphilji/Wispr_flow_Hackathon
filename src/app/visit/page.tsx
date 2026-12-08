@@ -382,10 +382,10 @@ function VisitFlowInner() {
           <div className="card p-4 sm:p-5 space-y-3 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-bold text-[15px] text-[#243431]">
+                <h2 className="font-bold text-[15px] text-[#18212F]">
                   {t.visitExtra.householdLabel}
                 </h2>
-                <p className="text-[13px] text-[#71817B]">
+                <p className="text-[13px] text-[#5B6576]">
                   {t.visitExtra.householdHint}
                 </p>
               </div>
@@ -468,7 +468,7 @@ function VisitFlowInner() {
             )}
 
             {pendingFollowUps.length > 0 && (
-              <Card className="bg-[#FCEFD2]/45 border-[#7A4B00]/30 space-y-2.5">
+              <Card className="bg-[#FDF1E0]/45 border-[#7A4B00]/30 space-y-2.5">
                 <p className="text-secondary font-bold text-[#7A4B00]">
                   {t.visitExtra.pendingFollowupsPrefix(pendingFollowUps.length)}
                 </p>
@@ -570,7 +570,7 @@ function VisitFlowInner() {
               {/* Open items from last visit (Loop-Closing Moment) */}
               {loopEval.items.length > 0 && (
                 <div className="card p-4 space-y-2.5" aria-live="polite">
-                  <p className="text-[12px] font-bold uppercase tracking-wide text-[#176B62]">
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-[#1B3B6F]">
                     {t.visitExtra.openFromLastTitle}
                   </p>
                   <ul className="space-y-2">
@@ -696,7 +696,7 @@ function VisitFlowInner() {
               title={t.visit.demoSheetTitle}
             >
               <div className="space-y-3">
-                <p className="text-caption font-semibold text-[#7A4B00] bg-[#FCEFD2] rounded-input px-3 py-2">
+                <p className="text-caption font-semibold text-[#7A4B00] bg-[#FDF1E0] rounded-input px-3 py-2">
                   Simulated demo narration – not live voice
                 </p>
                 {ASR_TIMELINES.map((tl) => (
@@ -742,7 +742,7 @@ function VisitFlowInner() {
                       cy="18"
                       r="14"
                       fill="none"
-                      stroke="#E8DDCB"
+                      stroke="#DDE2E9"
                       strokeWidth="4"
                     />
                     <circle
@@ -750,7 +750,7 @@ function VisitFlowInner() {
                       cy="18"
                       r="14"
                       fill="none"
-                      stroke="#2C7A6E"
+                      stroke="#2E5BA3"
                       strokeWidth="4"
                       strokeDasharray={88}
                       strokeDashoffset={88 - (88 * progressPct) / 100}
@@ -768,7 +768,7 @@ function VisitFlowInner() {
                 </div>
 
                 {activeDraft.input_mode === "simulated" && (
-                  <span className="rounded-full bg-[#FCEFD2] text-[#7A4B00] px-3 py-1 text-caption font-semibold shrink-0">
+                  <span className="rounded-full bg-[#FDF1E0] text-[#7A4B00] px-3 py-1 text-caption font-semibold shrink-0">
                     {t.visit.simulatedChip}
                   </span>
                 )}
@@ -829,7 +829,7 @@ function VisitFlowInner() {
           <div className="max-w-[480px] mx-auto space-y-4">
             {loopEval.items.some((i) => i.source === "followup" && i.tentativeClosed) && (
               <div className="card p-4 space-y-2.5">
-                <p className="text-[14px] font-bold text-[#243431]">
+                <p className="text-[14px] font-bold text-[#18212F]">
                   {t.visitExtra.bandKareinHeading}
                 </p>
                 <div className="space-y-2">
@@ -854,9 +854,9 @@ function VisitFlowInner() {
                                     : prev.filter((x) => x !== item.id)
                                 );
                               }}
-                              className="w-5 h-5 accent-[#176B62]"
+                              className="w-5 h-5 accent-[#1B3B6F]"
                             />
-                            <span className="text-[14px] font-medium truncate text-[#243431]">
+                            <span className="text-[14px] font-medium truncate text-[#18212F]">
                               {item.title}
                             </span>
                           </div>

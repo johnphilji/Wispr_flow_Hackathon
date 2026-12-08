@@ -28,10 +28,10 @@ export function EmptyState({
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <rect x="8" y="6" width="24" height="28" rx="5" stroke="#2C7A6E" strokeWidth="2.5" />
-          <path d="M14 15H26M14 20H26M14 25H20" stroke="#2C7A6E" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="30" cy="12" r="6" fill="#E3F0EC" stroke="#2C7A6E" strokeWidth="1.5" />
-          <path d="M28 12l1.5 1.5L32 10" stroke="#2C7A6E" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="8" y="6" width="24" height="28" rx="5" stroke="#2E5BA3" strokeWidth="2.5" />
+          <path d="M14 15H26M14 20H26M14 25H20" stroke="#2E5BA3" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="30" cy="12" r="6" fill="#E3EAF5" stroke="#2E5BA3" strokeWidth="1.5" />
+          <path d="M28 12l1.5 1.5L32 10" stroke="#2E5BA3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
 
