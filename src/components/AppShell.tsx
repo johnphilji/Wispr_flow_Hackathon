@@ -18,11 +18,16 @@ import {
   Globe,
   Home,
   Mic,
+  Plus,
   Search,
   ShieldCheck,
   Users,
 } from "lucide-react";
 import { listFollowUps } from "@/lib/followups";
+import { listHouseholds } from "@/lib/households";
+import { listRecords } from "@/lib/storage";
+import { buildDueList, countByBucket } from "@/lib/dueList";
+import { formatDisplayDate, todayISO } from "@/lib/dates";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { LANG_OPTIONS } from "@/lib/lang";
 import { getTranslations, useAppLang } from "@/lib/i18n";
@@ -47,12 +52,13 @@ function BrandMark({ tagline }: { tagline?: string }) {
     <div className="flex items-center gap-2.5 min-w-0">
       <div
         aria-hidden="true"
-        className="w-9 h-9 rounded-xl bg-[#176B62] text-white flex items-center justify-center shrink-0"
+        className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_-6px_rgba(13,62,56,0.8)]"
+        style={{ background: "linear-gradient(150deg, #1A7A6E 0%, #0D3E38 100%)" }}
       >
         <Mic size={18} strokeWidth={2.2} />
       </div>
       <div className="min-w-0">
-        <div className="font-bold text-[15px] leading-tight truncate text-[#243431]">
+        <div className="font-extrabold text-[15px] leading-tight truncate text-[#10231F] tracking-tight">
           ASHA Saathi
         </div>
         {tagline && (
@@ -65,25 +71,43 @@ function BrandMark({ tagline }: { tagline?: string }) {
   );
 }
 
-// ── Sidebar (>= 768px) ────────────────────────────────────────────────────────
+/** Today's due + overdue count, recomputed on navigation. */
+function useTodayDueCount(pathname: string): { due: number; pending: number } {
+  const [counts, setCounts] = React.useState({ due: 0, pending: 0 });
+  React.useEffect(() => {
+    seedDemoDataIfNeeded();
+    const followUps = listFollowUps();
+    const c = countByBucket(
+      buildDueList({
+        households: listHouseholds(),
+        records: listRecords(),
+        followUps,
+        todayIso: todayISO(),
+      })
+    );
+    setCounts({
+      due: c.today + c.overdue,
+      pending: followUps.filter((f) => f.status === "pending").length,
+    });
+  }, [pathname]);
+  return counts;
+}
+
+// ── Sidebar (>= 768px; icon rail 768–1099px) ─────────────────────────────────
 export function Sidebar() {
   const pathname = usePathname();
   const [lang] = useAppLang();
   const t = getTranslations(lang);
-  const [pendingCount, setPendingCount] = React.useState(0);
-
-  React.useEffect(() => {
-    seedDemoDataIfNeeded();
-    const all = listFollowUps();
-    setPendingCount(all.filter((f) => f.status === "pending").length);
-  }, [pathname]);
+  const { due, pending } = useTodayDueCount(pathname);
+  const [today, setToday] = React.useState("");
+  React.useEffect(() => setToday(formatDisplayDate(todayISO())), []);
 
   const navItems = [
     { href: "/",           label: t.nav.home,       icon: <Home size={19} />,          exact: true },
-    { href: "/due",        label: t.ops.navDueList, icon: <ClipboardList size={19} />, exact: false },
+    { href: "/due",        label: t.ops.navDueList, icon: <ClipboardList size={19} />, badge: due, exact: false },
     { href: "/households", label: t.nav.households, icon: <Users size={19} />,         exact: false },
     { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={19} />,      exact: false },
-    { href: "/followups",  label: t.nav.followups,  icon: <CheckSquare size={19} />,   badge: pendingCount, exact: false },
+    { href: "/followups",  label: t.nav.followups,  icon: <CheckSquare size={19} />,   badge: pending, exact: false },
     { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={19} />,      exact: false },
     { href: "/data",       label: t.ops.navData,    icon: <ShieldCheck size={19} />,   exact: false },
   ];
@@ -95,47 +119,73 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="px-5 pt-5 pb-4 border-b border-[#E5DFD3]">
-        <Link href="/" style={{ textDecoration: "none" }}>
-          <BrandMark tagline={t.nav.tagline} />
+      <div className="px-5 pt-6 pb-5">
+        <Link href="/" style={{ textDecoration: "none" }} className="flex items-center gap-3 min-w-0 justify-center min-[1100px]:justify-start">
+          <div
+            aria-hidden="true"
+            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-[#3B2300]"
+            style={{ background: "linear-gradient(150deg, #F9C56A 0%, #EC8F2C 100%)", boxShadow: "0 10px 22px -8px rgba(236,143,44,0.8)" }}
+          >
+            <Mic size={19} strokeWidth={2.3} />
+          </div>
+          <div className="min-w-0 rail-hide">
+            <div className="font-extrabold text-[17px] leading-tight text-white tracking-tight truncate">
+              ASHA Saathi
+            </div>
+            <div className="text-[11.5px] leading-tight text-white/60 truncate">{t.nav.tagline}</div>
+          </div>
         </Link>
       </div>
 
-      <nav className="flex-1 py-3" aria-label="Main navigation">
+      <div className="px-3.5 pb-3">
+        <Link
+          href="/visit"
+          aria-label={t.ops.ui.newVisitShort}
+          title={t.ops.ui.newVisitShort}
+          className="btn-accent w-full"
+          style={{ textDecoration: "none" }}
+        >
+          <Plus size={18} strokeWidth={2.6} />
+          <span className="rail-hide">{t.ops.ui.newVisitShort}</span>
+        </Link>
+      </div>
+
+      <nav className="flex-1 py-2" aria-label="Main navigation">
         {navItems.map((item) => (
           <Link
-            key={item.href + item.label}
+            key={item.href}
             href={item.href}
+            title={item.label}
+            aria-label={item.label}
             className={`nav-item ${isActive(item.href, item.exact) ? "active" : ""}`}
           >
             <span className="shrink-0">{item.icon}</span>
-            <span className="flex-1 truncate">{item.label}</span>
-            {item.badge != null && item.badge > 0 && (
-              <span
-                className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full"
-                style={{ background: "#E99A54", color: "#fff", minWidth: 22, textAlign: "center" }}
-              >
-                {item.badge}
-              </span>
-            )}
+            <span className="flex-1 truncate rail-hide">{item.label}</span>
+            {item.badge != null && item.badge > 0 && <span className="nav-badge">{item.badge}</span>}
           </Link>
         ))}
       </nav>
 
-      {/* Subtle worker card & prototype note */}
-      <div className="mx-3 mt-auto pt-3 border-t border-[#E5DFD3] space-y-2.5 px-2">
-        <div className="flex items-center gap-2.5">
-          <div className="avatar avatar-sm font-bold text-white bg-[#243431] shrink-0">
-            U
+      {/* Today card */}
+      <div className="mx-3.5 mt-4 rail-hide">
+        <Link
+          href="/due"
+          style={{ textDecoration: "none" }}
+          className="block rounded-2xl p-4 border border-white/10 bg-white/[0.06] hover:bg-white/[0.1] transition-colors"
+        >
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#F9C56A]">
+            {t.ops.ui.todayLabel} · {today}
           </div>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-[#243431] truncate">
-              {t.nav.userLabel}
-            </p>
-            <p className="text-[11px] text-[#71817B] truncate">
-              {t.disclaimerBold}
-            </p>
-          </div>
+          <div className="mt-1.5 text-[22px] font-extrabold leading-none text-white">{due}</div>
+          <div className="text-[12.5px] text-white/70 mt-1">{t.ops.due.dashboardCta} →</div>
+        </Link>
+      </div>
+
+      <div className="mx-3.5 mt-4 pt-4 border-t border-white/10 flex items-center gap-2.5 justify-center min-[1100px]:justify-start px-1">
+        <div className="avatar avatar-sm font-bold text-[#0D3E38] bg-[#D4F4ED] shrink-0">U</div>
+        <div className="min-w-0 rail-hide">
+          <p className="text-[13px] font-semibold text-white truncate">{t.nav.userLabel}</p>
+          <p className="text-[11px] text-white/55 truncate">{t.disclaimerBold}</p>
         </div>
       </div>
     </aside>
@@ -152,12 +202,13 @@ export function BottomNav() {
     return null;
   }
 
-  const items = [
-    { href: "/",           label: t.nav.home,       icon: <Home size={20} />,          exact: true },
-    { href: "/due",        label: t.ops.navDueList, icon: <ClipboardList size={20} />, exact: false },
-    { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={20} />,      exact: false },
-    { href: "/households", label: t.nav.households, icon: <Users size={20} />,         exact: false },
-    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={20} />,      exact: false },
+  const left = [
+    { href: "/",    label: t.nav.home,       icon: <Home size={20} />,          exact: true },
+    { href: "/due", label: t.ops.navDueList, icon: <ClipboardList size={20} />, exact: false },
+  ];
+  const right = [
+    { href: "/households", label: t.nav.households, icon: <Users size={20} />,    exact: false },
+    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={20} />, exact: false },
   ];
 
   function isActive(href: string, exact?: boolean): boolean {
@@ -165,18 +216,25 @@ export function BottomNav() {
     return pathname.startsWith(href);
   }
 
+  const renderItem = (item: (typeof left)[number]) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      className={`bottom-nav-item ${isActive(item.href, item.exact) ? "active" : ""}`}
+      aria-current={isActive(item.href, item.exact) ? "page" : undefined}
+    >
+      <span className="bn-icon">{item.icon}</span>
+      <span className="truncate max-w-full px-0.5">{item.label}</span>
+    </Link>
+  );
+
   return (
     <nav className="bottom-nav" aria-label="Mobile navigation">
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className={`bottom-nav-item min-w-0 ${isActive(item.href, item.exact) ? "active" : ""}`}
-        >
-          <span>{item.icon}</span>
-          <span className="truncate max-w-full px-1">{item.label}</span>
-        </Link>
-      ))}
+      {left.map(renderItem)}
+      <Link href="/visit" className="bottom-nav-fab" aria-label={t.ops.ui.newVisitShort}>
+        <Mic size={24} strokeWidth={2.3} />
+      </Link>
+      {right.map(renderItem)}
     </nav>
   );
 }
@@ -197,7 +255,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
 
   return (
     <header className="top-bar">
-      <div className="w-full max-w-[1120px] mx-auto px-3 sm:px-6 min-h-[60px] flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="w-full max-w-[var(--content-max)] mx-auto px-3.5 sm:px-6 lg:px-9 min-h-[64px] flex items-center gap-2 sm:gap-3 min-w-0">
         {showBack && (
           <button
             type="button"
@@ -218,13 +276,13 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
         )}
 
         {title && (
-          <h1 className="font-bold text-[16px] sm:text-[18px] truncate min-w-0 text-[#243431]">
+          <h1 className="font-extrabold tracking-tight text-[16px] sm:text-[19px] truncate min-w-0 text-[#10231F]">
             {title}
           </h1>
         )}
 
         {search && (
-          <div className="hidden md:flex flex-1 max-w-sm items-center gap-2.5 rounded-full bg-[#F2EFE7] border border-[#E4DFD4] px-3.5 min-h-[40px] focus-within:border-[#269B83] focus-within:bg-white transition-colors min-w-0">
+          <div className="hidden md:flex flex-1 max-w-md items-center gap-2.5 rounded-full bg-white/80 border border-[rgba(16,35,31,0.10)] shadow-[0_1px_2px_rgba(16,35,31,0.05)] px-4 min-h-[42px] focus-within:border-[#269B83] focus-within:bg-white transition-colors min-w-0">
             <Search size={16} className="text-[#71817B] shrink-0" />
             <input
               type="search"
@@ -290,7 +348,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
           </Link>
 
           <div className="flex items-center gap-2">
-            <div className="avatar avatar-sm font-bold text-white bg-[#243431]">
+            <div className="avatar avatar-sm font-bold text-white" style={{ background: "linear-gradient(150deg, #1A7A6E, #0D3E38)" }}>
               U
             </div>
             <span className="hidden lg:inline text-[13px] font-medium text-[#243431]">
@@ -303,7 +361,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
       {/* Mobile Search Row (< md) when search is enabled */}
       {search && (
         <div className="md:hidden px-3 pb-2.5 w-full">
-          <div className="flex items-center gap-2.5 rounded-full bg-[#F2EFE7] border border-[#E4DFD4] px-3.5 min-h-[42px] focus-within:border-[#269B83] focus-within:bg-white transition-colors w-full">
+          <div className="flex items-center gap-2.5 rounded-full bg-white/85 border border-[rgba(16,35,31,0.10)] px-4 min-h-[44px] focus-within:border-[#269B83] focus-within:bg-white transition-colors w-full">
             <Search size={16} className="text-[#71817B] shrink-0" />
             <input
               type="search"

@@ -621,9 +621,36 @@ function VisitFlowInner() {
                 textareaRef={transcriptRef}
               />
 
-              {/* ActionBar (Voice + Continue) */}
-              <div className="card p-5 space-y-4">
-                <div className="flex justify-center">
+              {/* ActionBar (Voice + Continue) – sticky dock on phones/tablets */}
+              <div className="card voice-dock p-3.5 sm:p-5 space-y-3 sm:space-y-4">
+                {/* Phones: compact row (orb + status + continue) */}
+                <div className="sm:hidden">
+                  <MicButton
+                    state={micState}
+                    onStart={handleStartMic}
+                    onStop={handleStopMic}
+                    disabled={!speechSupported}
+                    layout="row"
+                  >
+                    <div className="flex items-center gap-2">
+                      {hasTranscript && (
+                        <button type="button" onClick={handleClear} className="btn-ghost !px-2 shrink-0">
+                          {t.visit.clear}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!hasTranscript}
+                        onClick={handleContinueToStep2}
+                        className="btn-primary flex-1 !min-h-[44px] !px-3 whitespace-nowrap"
+                      >
+                        {t.visit.continueBtn}
+                      </button>
+                    </div>
+                  </MicButton>
+                </div>
+
+                <div className="hidden sm:flex justify-center">
                   <MicButton
                     state={micState}
                     onStart={handleStartMic}
@@ -632,7 +659,7 @@ function VisitFlowInner() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-2">
                   {hasTranscript && (
                     <Button variant="ghost" size="lg" onClick={handleClear}>
                       {t.visit.clear}

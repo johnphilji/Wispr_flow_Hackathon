@@ -393,6 +393,21 @@ export interface Translations {
       futureDateError: string;
       guidanceNote: string;
     };
+    ui: {
+      greetMorning: string;
+      greetAfternoon: string;
+      greetEvening: string;
+      heroDue: (n: number) => string;
+      heroAllClear: string;
+      heroSpeak: string;
+      heroSpeakSub: string;
+      progressCaption: string;
+      agendaTitle: string;
+      agendaEmpty: string;
+      newVisitShort: string;
+      todayLabel: string;
+      overviewTitle: string;
+    };
   };
 }
 
@@ -759,6 +774,21 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
         futureDateError: "Delivery ki taareekh aaj ya pehle ki honi chahiye.",
         guidanceNote: "Sirf taareekhon ki yojana – koi chikitsa salah nahi. Apni ANM se schedule pakka karein.",
       },
+      ui: {
+        greetMorning: "Suprabhat",
+        greetAfternoon: "Namaste",
+        greetEvening: "Shubh sandhya",
+        heroDue: (n) => (n === 1 ? "Aaj 1 ghar jaana hai" : `Aaj ${n} ghar jaane hain`),
+        heroAllClear: "Aaj ke sabhi kaam poore – shabaash!",
+        heroSpeak: "Bolkar nayi visit",
+        heroSpeakSub: "Mic dabayein aur apni bhasha mein bolein",
+        progressCaption: "aaj poore",
+        agendaTitle: "Aaj ka agenda",
+        agendaEmpty: "Aaj koi visit tay nahi hai.",
+        newVisitShort: "Nayi visit",
+        todayLabel: "Aaj",
+        overviewTitle: "Ek nazar mein",
+      },
     },
   },
 
@@ -1124,6 +1154,21 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
         futureDateError: "Delivery date must be today or earlier.",
         guidanceNote: "Date planning only – no medical advice. Confirm the schedule with your ANM.",
       },
+      ui: {
+        greetMorning: "Good morning",
+        greetAfternoon: "Good afternoon",
+        greetEvening: "Good evening",
+        heroDue: (n) => (n === 1 ? "1 home to visit today" : `${n} homes to visit today`),
+        heroAllClear: "Everything for today is done – well done!",
+        heroSpeak: "Start a visit by voice",
+        heroSpeakSub: "Tap the mic and speak in your language",
+        progressCaption: "done today",
+        agendaTitle: "Today's agenda",
+        agendaEmpty: "No visits scheduled for today.",
+        newVisitShort: "New visit",
+        todayLabel: "Today",
+        overviewTitle: "At a glance",
+      },
     },
   },
 
@@ -1488,6 +1533,21 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
         followUpTitle: (d) => `नवजात गृहभेट (HBNC) – दिवस ${d}`,
         futureDateError: "प्रसूतीची तारीख आज किंवा त्यापूर्वीची असावी.",
         guidanceNote: "फक्त तारखांचे नियोजन – कोणताही वैद्यकीय सल्ला नाही. वेळापत्रक आपल्या ANM कडून निश्चित करा.",
+      },
+      ui: {
+        greetMorning: "सुप्रभात",
+        greetAfternoon: "नमस्कार",
+        greetEvening: "शुभ संध्या",
+        heroDue: (n) => `आज ${n} घरी जायचे आहे`,
+        heroAllClear: "आजची सर्व कामे पूर्ण – छान!",
+        heroSpeak: "बोलून नवीन भेट",
+        heroSpeakSub: "माइक दाबा आणि आपल्या भाषेत बोला",
+        progressCaption: "आज पूर्ण",
+        agendaTitle: "आजचा अजेंडा",
+        agendaEmpty: "आज कोणतीही भेट ठरलेली नाही.",
+        newVisitShort: "नवीन भेट",
+        todayLabel: "आज",
+        overviewTitle: "एका नजरेत",
       },
     },
   },

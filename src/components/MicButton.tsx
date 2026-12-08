@@ -15,6 +15,9 @@ interface MicButtonProps {
   onStart: () => void;
   onStop: () => void;
   disabled?: boolean;
+  /** "row" puts the status (and children, e.g. a Continue button) beside the orb – used in the mobile dock. */
+  layout?: "column" | "row";
+  children?: React.ReactNode;
 }
 
 function formatElapsed(sec: number): string {
@@ -23,7 +26,7 @@ function formatElapsed(sec: number): string {
   return `${m}:${s}`;
 }
 
-export function MicButton({ state, onStart, onStop, disabled }: MicButtonProps) {
+export function MicButton({ state, onStart, onStop, disabled, layout = "column", children }: MicButtonProps) {
   const [lang] = useAppLang();
   const t = getTranslations(lang);
   const [elapsed, setElapsed] = useState(0);
@@ -44,8 +47,10 @@ export function MicButton({ state, onStart, onStop, disabled }: MicButtonProps) 
     ? "listening"
     : "idle";
 
+  const row = layout === "row";
+
   return (
-    <div className="flex flex-col items-center gap-2.5">
+    <div className={row ? "flex items-center gap-4 w-full" : "flex flex-col items-center gap-2.5"}>
       <Orb
         size={88}
         state={orbState}
@@ -56,8 +61,8 @@ export function MicButton({ state, onStart, onStop, disabled }: MicButtonProps) 
         }}
       />
 
-      <div className="text-center space-y-0.5" aria-live="polite">
-        <p className="text-secondary font-bold text-ink">
+      <div className={row ? "flex-1 min-w-0 space-y-2" : "text-center space-y-0.5"} aria-live="polite">
+        <p className={row ? "text-[14px] font-bold text-ink leading-snug" : "text-secondary font-bold text-ink"}>
           {disabled
             ? t.visit.micUnavailable
             : isListening
@@ -66,6 +71,7 @@ export function MicButton({ state, onStart, onStop, disabled }: MicButtonProps) 
             ? t.visit.micRetry
             : t.visit.micIdle}
         </p>
+        {row && children}
       </div>
     </div>
   );

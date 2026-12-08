@@ -15,6 +15,7 @@ import { formatDisplayDate } from "@/lib/dates";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { HouseholdProfile } from "@/lib/types";
 import { householdHref } from "@/lib/routes";
+import { avatarTone, initials } from "@/lib/avatarTone";
 
 export default function HouseholdsPage() {
   const [lang] = useAppLang();
@@ -101,13 +102,13 @@ export default function HouseholdsPage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
             {filtered.map((p) => {
               const visits = getHouseholdTimeline(p.id);
               const pending = getPendingFollowUps(p.id);
               const latest = visits[0];
               const lastDate = latest?.values?.visit_date ?? latest?.visit_date;
-              const initials = p.name.slice(0, 2).toUpperCase();
+              const tone = avatarTone(p.name);
 
               return (
                 <Link
@@ -116,14 +117,17 @@ export default function HouseholdsPage() {
                   style={{ textDecoration: "none" }}
                   className="min-w-0"
                 >
-                  <div className="card card-hover p-4 flex items-start gap-3.5 min-w-0">
-                    <div className="avatar avatar-lg font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
-                      {initials}
+                  <div className="card card-hover p-4 sm:p-5 flex items-start gap-3.5 min-w-0 h-full">
+                    <div
+                      className="avatar avatar-lg font-extrabold shrink-0"
+                      style={{ background: tone.bg, color: tone.fg }}
+                    >
+                      {initials(p.name)}
                     </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-start justify-between gap-1.5 mb-1">
-                        <h2 className="font-bold text-[16px] text-[#243431] truncate min-w-0">
+                        <h2 className="font-extrabold tracking-tight text-[16px] text-[#10231F] truncate min-w-0">
                           {p.name}
                         </h2>
                         <div className="flex items-center gap-1.5 shrink-0">

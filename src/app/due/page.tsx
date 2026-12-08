@@ -19,12 +19,13 @@ import {
   buildDueList,
   countByBucket,
   groupByVillage,
-  NO_RECENT_VISIT_DAYS,
   type DueBucket,
   type DueItem,
 } from "@/lib/dueList";
+import { BUCKET_ACCENT, bucketBadge, dueReason } from "@/lib/dueLabels";
 import { householdHref } from "@/lib/routes";
-import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
+import { avatarTone, initials } from "@/lib/avatarTone";
+import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { AppLang } from "@/lib/lang";
 
 type Tab = "today" | "week" | "all";
@@ -36,36 +37,6 @@ const TAB_BUCKETS: Record<Tab, readonly DueBucket[]> = {
 };
 
 const SPEECH_LANG: Record<AppLang, string> = { hi: "hi-IN", en: "en-IN", mr: "mr-IN" };
-
-function dueReason(item: DueItem, t: Translations): string {
-  const d = t.ops.due;
-  switch (item.kind) {
-    case "hbnc":
-      return item.hbnc_day !== undefined ? d.kindHbnc(item.hbnc_day) : item.title ?? d.kindFollowup;
-    case "next_visit":
-      return d.kindNextVisit;
-    case "no_recent_visit":
-      return d.kindNoRecentVisit(NO_RECENT_VISIT_DAYS);
-    default:
-      return item.title ?? d.kindFollowup;
-  }
-}
-
-function bucketBadge(bucket: DueBucket, t: Translations): { label: string; cls: string } {
-  const d = t.ops.due;
-  switch (bucket) {
-    case "overdue":
-      return { label: d.bucketOverdue, cls: "badge badge-red" };
-    case "today":
-      return { label: d.bucketToday, cls: "badge badge-orange" };
-    case "week":
-      return { label: d.bucketWeek, cls: "badge badge-amber" };
-    case "later":
-      return { label: d.bucketLater, cls: "badge badge-teal" };
-    default:
-      return { label: d.bucketNoDate, cls: "badge badge-grey" };
-  }
-}
 
 export default function DueListPage() {
   const [lang] = useAppLang();
@@ -159,9 +130,27 @@ export default function DueListPage() {
         search={{ value: search, onChange: setSearch, placeholder: t.nav.searchPlaceholder }}
       />
       <main className="page-content space-y-4">
-        <section className="no-print space-y-1">
-          <h1 className="text-[20px] sm:text-[24px] font-bold leading-tight text-[#243431]">{d.title}</h1>
-          <p className="text-[14px] text-[#71817B]">{d.subtitle}</p>
+        <section className="no-print space-y-4">
+          <div className="space-y-1">
+            <p className="eyebrow">{t.ops.ui.todayLabel} · {formatDisplayDate(today)}</p>
+            <h1 className="text-[24px] sm:text-[30px] font-extrabold leading-tight tracking-[-0.025em] text-[#10231F]">
+              {d.title}
+            </h1>
+            <p className="text-[14px] sm:text-[15px] text-[#71817B] max-w-2xl">{d.subtitle}</p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            {(["overdue", "today", "week", "later"] as const).map((bk) => {
+              const b = bucketBadge(bk, t);
+              return (
+                <div key={bk} className="summary-pill" style={{ boxShadow: `inset 0 3px 0 ${b.dot}` }}>
+                  <strong style={{ color: bk === "overdue" && counts.overdue > 0 ? "#B23A35" : "#10231F" }}>
+                    {counts[bk]}
+                  </strong>
+                  <span>{b.label}</span>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         <div className="no-print flex flex-wrap items-center gap-2">
@@ -220,19 +209,23 @@ export default function DueListPage() {
         ) : (
           <div className="no-print space-y-5">
             {groups.map((g) => (
-              <section key={g.village ?? "__none"} className="space-y-2.5 min-w-0">
-                <h2 className="flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wide text-[#71817B]">
+              <section key={g.village ?? "__none"} className="space-y-3 min-w-0">
+                <h2 className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.08em] text-[#176B62]">
                   <MapPin size={14} aria-hidden="true" />
                   <span className="truncate">{g.village ?? d.noVillage}</span>
                   <span className="font-semibold normal-case">· {g.items.length}</span>
                 </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
                 {g.items.map((it) => {
                   const badge = bucketBadge(it.bucket, t);
                   return (
-                    <div key={it.key} className="card p-4 space-y-3 min-w-0">
+                    <div key={it.key} className={`card card-hover ${BUCKET_ACCENT[it.bucket]} p-4 sm:p-5 flex flex-col gap-3 min-w-0`}>
                       <div className="flex items-start gap-3 min-w-0">
-                        <div className="avatar avatar-md shrink-0 font-bold bg-[#EAF4F0] text-[#176B62]">
-                          {it.household_name.slice(0, 2).toUpperCase()}
+                        <div
+                          className="avatar avatar-md shrink-0 font-extrabold"
+                          style={{ background: avatarTone(it.household_name).bg, color: avatarTone(it.household_name).fg }}
+                        >
+                          {initials(it.household_name)}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -253,9 +246,9 @@ export default function DueListPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 mt-auto">
                         <Link href={`/visit?householdId=${encodeURIComponent(it.household_id)}`} className="flex-1">
-                          <span className="btn-primary w-full text-[14px] gap-1.5 min-h-[44px]">
+                          <span className="btn-primary w-full text-[14px] gap-1.5 min-h-[44px] !px-3 whitespace-nowrap">
                             <Mic size={15} aria-hidden="true" />
                             <span>{d.startVisitBtn}</span>
                           </span>
@@ -264,7 +257,7 @@ export default function DueListPage() {
                           <button
                             type="button"
                             onClick={() => handleDone(it.follow_up_id!)}
-                            className="btn-secondary flex-1 text-[14px] gap-1.5 min-h-[44px]"
+                            className="btn-secondary flex-1 text-[14px] gap-1.5 min-h-[44px] !px-3 whitespace-nowrap"
                           >
                             <Check size={15} aria-hidden="true" />
                             <span>{d.markDoneBtn}</span>
@@ -274,6 +267,7 @@ export default function DueListPage() {
                     </div>
                   );
                 })}
+                </div>
               </section>
             ))}
           </div>

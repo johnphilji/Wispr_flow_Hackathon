@@ -58,7 +58,7 @@ export function Orb({
             ? "bg-bg-deep text-ink-faint cursor-not-allowed shadow-none"
             : isListening
             ? "bg-rec text-white"
-            : "bg-primary text-white hover:bg-primary-press",
+            : "orb-idle",
         ].join(" ")}
       >
         <Icon name={isListening ? "stop" : "mic"} size={iconSize} />

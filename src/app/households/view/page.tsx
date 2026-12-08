@@ -22,6 +22,7 @@ import { listFollowUps } from "@/lib/followups";
 import { formatDisplayDate } from "@/lib/dates";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import { recordHref } from "@/lib/routes";
+import { avatarTone, initials } from "@/lib/avatarTone";
 import type { FollowUpAction, HouseholdProfile, VisitRecord } from "@/lib/types";
 
 type ProfileTab = "overview" | "history" | "followups";
@@ -106,21 +107,24 @@ function HouseholdDetailInner() {
         ) : (
           <div className="space-y-5">
             {/* Profile Header Card */}
-            <div className="card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="avatar avatar-xl font-bold shrink-0 bg-[#EAF4F0] text-[#176B62]">
-                  {profile.name.slice(0, 2).toUpperCase()}
+            <div className="hero p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="flex items-center gap-4 min-w-0">
+                <div
+                  className="avatar avatar-xl font-extrabold shrink-0 ring-4 ring-white/15"
+                  style={{ background: avatarTone(profile.name).bg, color: avatarTone(profile.name).fg }}
+                >
+                  {initials(profile.name)}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-bold text-[20px] sm:text-[22px] text-[#243431] truncate">
+                    <h1 className="font-extrabold tracking-[-0.02em] text-[22px] sm:text-[28px] text-white truncate">
                       {profile.name}
                     </h1>
                     {profile.is_demo && (
                       <span className="badge badge-amber">{t.dashboard.demoBadge}</span>
                     )}
                   </div>
-                  <p className="text-[13px] sm:text-[14px] mt-0.5 text-[#71817B] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <p className="text-[13px] sm:text-[14px] mt-1 text-white/75 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span>{t.households.visitsCount(timeline.length)}</span>
                     {profile.village && (
                       <span className="inline-flex items-center gap-1">
@@ -135,7 +139,7 @@ function HouseholdDetailInner() {
               </div>
 
               <Link href={`/visit?householdId=${profile.id}`} className="shrink-0">
-                <button type="button" className="btn-primary w-full sm:w-auto gap-2">
+                <button type="button" className="btn-accent w-full sm:w-auto gap-2">
                   <Mic size={17} />
                   <span>{t.households.startVisitBtn}</span>
                 </button>
@@ -143,7 +147,7 @@ function HouseholdDetailInner() {
             </div>
 
             {/* Tabs */}
-            <div className="flex flex-wrap gap-2 border-b pb-3 border-[#E8EAE6]">
+            <div className="flex flex-wrap gap-2">
               {(
                 [
                   { id: "overview", label: t.households.tabOverview },
@@ -169,7 +173,7 @@ function HouseholdDetailInner() {
 
             {/* Tab 1: Overview */}
             {activeTab === "overview" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 <div className="card p-4 sm:p-5 space-y-4 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>

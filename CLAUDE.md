@@ -98,6 +98,9 @@ npm run build                   # Production Next.js build
    - Keep custom component classes (`.card`, `.btn-*`, `.input-field`, `.badge`, `.nav-item`, etc.) inside `@layer components` in `src/app/globals.css` so Tailwind utilities always take precedence cleanly.
    - Maintain 3-language support (`hi`, `en`, `mr`) for all visible UI copy via `src/lib/i18n.ts` (finale features live under `t.ops.*`).
    - Maintain zero horizontal overflow down to `320px` mobile width (`min-w-0` on grid/flex children).
+   - **Never use `overflow-x: hidden` on `html`, `body`, `.app-layout` or `.main-with-sidebar`** – it turns them into scroll containers and silently breaks every `position: sticky` (top bar, mobile voice dock). Use `overflow-x: clip`.
+   - Tailwind scans `src/lib/**` too, because some component classes (e.g. `BUCKET_ACCENT` in `src/lib/dueLabels.ts`) are referenced from lib code; classes only named there would otherwise be purged.
+   - Design language: deep forest sidebar (full ≥1100px, icon rail 768–1099px via `.rail-hide`), floating bottom bar with centre mic FAB (<768px), `.hero` gradient panels, marigold `.btn-accent` / `.voice-orb` for voice actions, `.stat-tile`, `.agenda-item`, `.accent-{overdue,today,week,later,none}`, `avatarTone()` colours per name.
    - Bundle fonts locally (`@fontsource-variable/plus-jakarta-sans`, `@fontsource/noto-sans-devanagari`) — never fetch fonts from CDNs at runtime or build time.
 3. **Testing**:
    - `vitest.config.mjs` + `tsconfig.vitest.json` handle TSX RTL tests (`@vitest-environment jsdom`). Keep all existing tests passing and add regression tests for any engine or workflow fix.
