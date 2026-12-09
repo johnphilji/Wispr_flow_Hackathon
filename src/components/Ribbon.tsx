@@ -59,11 +59,11 @@ export function Ribbon({ className = "" }: { className?: string }) {
 
       <g className="ribbon-drift">
         {/* Soft coloured haze under the band */}
-        <path d={CURVE} fill="none" stroke={`url(#${id}-g1)`} strokeWidth="190" opacity="0.32" filter={`url(#${id}-soft)`} />
-        <path d={CURVE} transform="translate(0 70)" fill="none" stroke={`url(#${id}-g5)`} strokeWidth="150" opacity="0.28" filter={`url(#${id}-soft)`} />
+        <path className="ribbon-haze" d={CURVE} fill="none" stroke={`url(#${id}-g1)`} strokeWidth="190" opacity="0.32" filter={`url(#${id}-soft)`} />
+        <path className="ribbon-haze" d={CURVE} transform="translate(0 70)" fill="none" stroke={`url(#${id}-g5)`} strokeWidth="150" opacity="0.28" filter={`url(#${id}-soft)`} />
 
         {/* Spectral bands */}
-        <g filter={`url(#${id}-edge)`} style={{ mixBlendMode: "screen" }}>
+        <g filter={`url(#${id}-edge)`} className="ribbon-strokes">
           {SPECTRUM.map((_, i) => (
             <path
               key={i}
@@ -79,7 +79,7 @@ export function Ribbon({ className = "" }: { className?: string }) {
         </g>
 
         {/* Second, thinner strand */}
-        <g opacity="0.5" filter={`url(#${id}-edge)`} style={{ mixBlendMode: "screen" }}>
+        <g opacity="0.5" filter={`url(#${id}-edge)`} className="ribbon-strokes">
           {[1, 2, 4, 5, 6].map((c, i) => (
             <path
               key={c}
@@ -95,6 +95,7 @@ export function Ribbon({ className = "" }: { className?: string }) {
 
         {/* Specular highlight */}
         <path
+          className="ribbon-sheen"
           d={CURVE}
           transform="translate(10 38)"
           fill="none"

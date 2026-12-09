@@ -1,14 +1,14 @@
 /**
- * avatarTone.ts – Stable, friendly avatar colours per name so households are recognisable at a glance.
+ * avatarTone.ts – Stable, theme-adaptive avatar colours per name via CSS variables.
  */
 
 const TONES: ReadonlyArray<{ bg: string; fg: string }> = [
-  { bg: "#16213A", fg: "#8AB4FF" }, // blue
-  { bg: "#2A160D", fg: "#FF9A6B" }, // orange
-  { bg: "#2A1420", fg: "#F49AC1" }, // rose
-  { bg: "#1F1F24", fg: "#C9C9D1" }, // graphite
-  { bg: "#2A1A12", fg: "#E8A47A" }, // clay
-  { bg: "#1F1B2E", fg: "#C4B5FD" }, // violet
+  { bg: "var(--av-0-bg)", fg: "var(--av-0-fg)" },
+  { bg: "var(--av-1-bg)", fg: "var(--av-1-fg)" },
+  { bg: "var(--av-2-bg)", fg: "var(--av-2-fg)" },
+  { bg: "var(--av-3-bg)", fg: "var(--av-3-fg)" },
+  { bg: "var(--av-4-bg)", fg: "var(--av-4-fg)" },
+  { bg: "var(--av-5-bg)", fg: "var(--av-5-fg)" },
 ];
 
 export function avatarTone(name: string): { bg: string; fg: string } {

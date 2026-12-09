@@ -1,18 +1,18 @@
-/* ASHA Saathi service worker – offline-first app shell.
+/* ASHA Saathi service worker – seamless offline-first app shell.
  *
- * - Pages (navigations): network-first, falling back to the cached page, then /offline.html.
- * - Hashed build assets (/_next/static), icons, fonts: cache-first.
- * - React Server Component fetches are never served from cache: if they fail offline,
- *   Next.js falls back to a full navigation, which this worker answers from cache.
- * - All visit data lives in localStorage on the device; this worker never sees or sends it.
- *
- * Bump CACHE_VERSION when changing this file's caching behaviour.
+ * - Pages (navigations): network-first (with 2.5s timeout fallback on flaky networks),
+ *   then cached page shell (query-agnostic), then legacy detail redirect, then /offline.html.
+ * - Hashed build assets (/_next/static) including fonts/CSS/chunks, icons: cache-first.
+ * - Precache scans BOTH HTML pages AND downloaded CSS bundles for /_next/static/* fonts/media
+ *   so every bundled local font works offline on first visit.
+ * - All visit data & Light/Dark theme preference live locally on device (localStorage).
  */
 
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 const CACHE_NAME = `asha-saathi-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
-const MAX_RUNTIME_ENTRIES = 250;
+const MAX_RUNTIME_ENTRIES = 350;
+const NAV_TIMEOUT_MS = 2500;
 
 const PRECACHE_PAGES = [
   "/",
@@ -29,8 +29,10 @@ const PRECACHE_PAGES = [
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   "/manifest.webmanifest",
+  "/icons/apple-touch-icon.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
 ];
 
 const STATIC_ASSET_RE = /\/_next\/static\/[^"'\s)\\]+/g;
@@ -48,6 +50,7 @@ async function cacheQuietly(cache, url) {
 async function precache() {
   const cache = await caches.open(CACHE_NAME);
   await Promise.all(PRECACHE_ASSETS.map((u) => cacheQuietly(cache, u)));
+
   const assetUrls = new Set();
   await Promise.all(
     PRECACHE_PAGES.map(async (page) => {
@@ -57,7 +60,19 @@ async function precache() {
       for (const m of html.matchAll(STATIC_ASSET_RE)) assetUrls.add(m[0]);
     })
   );
-  await Promise.all([...assetUrls].map((u) => cacheQuietly(cache, u)));
+
+  // Download CSS & JS chunks first, and scan CSS bundles for local @font-face media URLs.
+  const nestedMediaUrls = new Set();
+  await Promise.all(
+    [...assetUrls].map(async (u) => {
+      const res = await cacheQuietly(cache, u);
+      if (!res || !res.ok || !u.endsWith(".css")) return;
+      const css = await res.text();
+      for (const m of css.matchAll(STATIC_ASSET_RE)) nestedMediaUrls.add(m[0]);
+    })
+  );
+
+  await Promise.all([...nestedMediaUrls].map((u) => cacheQuietly(cache, u)));
 }
 
 async function trimCache() {
@@ -89,14 +104,14 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// The page sends the build assets it already loaded so they are available offline too.
+// Accept build asset URLs pushed from the client (JS chunks, CSS, woff2 fonts).
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || data.type !== "CACHE_URLS" || !Array.isArray(data.urls)) return;
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      for (const raw of data.urls.slice(0, 200)) {
+      for (const raw of data.urls.slice(0, 250)) {
         let url;
         try {
           url = new URL(raw, self.location.origin);
@@ -116,20 +131,47 @@ function isRscRequest(request, url) {
   return request.headers.get("RSC") === "1" || url.searchParams.has("_rsc");
 }
 
+function legacyRedirectTarget(pathname) {
+  const hh = pathname.match(/^\/households\/(?!view$)([^/]+)\/?$/);
+  if (hh) return `/households/view?id=${encodeURIComponent(decodeURIComponent(hh[1]))}`;
+  const reg = pathname.match(/^\/registers\/(?!view$)([^/]+)\/?$/);
+  if (reg) return `/registers/view?id=${encodeURIComponent(decodeURIComponent(reg[1]))}`;
+  return null;
+}
+
+async function fetchWithTimeout(request, ms) {
+  if (typeof AbortController === "undefined") return fetch(request);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(request, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function networkFirstPage(request) {
   const cache = await caches.open(CACHE_NAME);
+  const url = new URL(request.url);
   try {
-    const res = await fetch(request);
+    const res = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
     if (res.ok && res.type === "basic") {
-      const url = new URL(request.url);
       await cache.put(url.pathname, res.clone());
       trimCache();
     }
     return res;
   } catch {
-    const url = new URL(request.url);
-    const cached = (await cache.match(url.pathname)) || (await cache.match(request));
+    const cached =
+      (await cache.match(url.pathname, { ignoreSearch: true })) ||
+      (await cache.match(request, { ignoreSearch: true }));
     if (cached) return cached;
+
+    const legacy = legacyRedirectTarget(url.pathname);
+    if (legacy) {
+      const shell = await cache.match(legacy.split("?")[0], { ignoreSearch: true });
+      if (shell) return Response.redirect(legacy, 307);
+    }
+
     const offline = await cache.match(OFFLINE_URL);
     return offline || new Response("Offline", { status: 503, statusText: "Offline" });
   }
@@ -140,9 +182,13 @@ async function cacheFirst(request) {
   const url = new URL(request.url);
   const cached = await cache.match(url.pathname);
   if (cached) return cached;
-  const res = await fetch(request);
-  if (res.ok && res.type === "basic") await cache.put(url.pathname, res.clone());
-  return res;
+  try {
+    const res = await fetch(request);
+    if (res.ok && res.type === "basic") await cache.put(url.pathname, res.clone());
+    return res;
+  } catch {
+    return new Response("", { status: 504, statusText: "Offline" });
+  }
 }
 
 async function staleWhileRevalidate(request) {
@@ -164,7 +210,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (isRscRequest(request, url)) return; // let Next.js handle failure with a full navigation
+  if (isRscRequest(request, url)) return; // let Next.js fall back cleanly to a full navigation
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));

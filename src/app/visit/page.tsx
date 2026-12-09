@@ -395,10 +395,10 @@ function VisitFlowInner() {
           <div className="card p-4 sm:p-5 space-y-3 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-bold text-[15px] text-[#F4F4F5]">
+                <h2 className="font-bold text-[15px] text-ink">
                   {t.visitExtra.householdLabel}
                 </h2>
-                <p className="text-[13px] text-[#A1A1AA]">
+                <p className="text-[13px] text-ink-soft">
                   {t.visitExtra.householdHint}
                 </p>
               </div>
@@ -481,8 +481,8 @@ function VisitFlowInner() {
             )}
 
             {pendingFollowUps.length > 0 && (
-              <Card className="bg-[#2A1C0E]/45 border-[#F5B454]/30 space-y-2.5">
-                <p className="text-secondary font-bold text-[#F5B454]">
+              <Card className="bg-[var(--amber-soft)] border-[var(--amber-dk)]/30 space-y-2.5">
+                <p className="text-secondary font-bold text-[var(--amber-dk)]">
                   {t.visitExtra.pendingFollowupsPrefix(pendingFollowUps.length)}
                 </p>
                 <div className="space-y-2">
@@ -552,7 +552,7 @@ function VisitFlowInner() {
               {!online && (
                 <div
                   role="status"
-                  className="rounded-card bg-[#2A1C0E] border border-[#F5B454]/30 p-3.5 flex items-start gap-2.5 text-[#F5B454]"
+                  className="rounded-card bg-[var(--amber-soft)] border border-[var(--amber-dk)]/30 p-3.5 flex items-start gap-2.5 text-[var(--amber-dk)]"
                 >
                   <Icon name="warning" size={18} className="shrink-0 mt-0.5" />
                   <p className="text-secondary font-semibold">{t.ops.offlineMicNote}</p>
@@ -562,9 +562,9 @@ function VisitFlowInner() {
               {(!speechSupported || errorMsg) && (
                 <div
                   role="alert"
-                  className="rounded-card bg-[#2E1512] border border-[#FF8A70]/30 p-4 space-y-3"
+                  className="rounded-card bg-[var(--red-soft)] border border-[var(--red-dk)]/30 p-4 space-y-3"
                 >
-                  <div className="flex items-start gap-2.5 text-[#FF8A70]">
+                  <div className="flex items-start gap-2.5 text-[var(--red-dk)]">
                     <Icon name="warning" size={20} className="shrink-0 mt-0.5" />
                     <p className="text-secondary font-semibold">
                       {errorMsg ?? UNSUPPORTED_BROWSER_MESSAGE}
@@ -583,7 +583,7 @@ function VisitFlowInner() {
               {/* Open items from last visit (Loop-Closing Moment) */}
               {loopEval.items.length > 0 && (
                 <div className="card p-4 space-y-2.5" aria-live="polite">
-                  <p className="text-[12px] font-bold uppercase tracking-wide text-[#F4F4F5]">
+                  <p className="text-[12px] font-bold uppercase tracking-wide text-ink">
                     {t.visitExtra.openFromLastTitle}
                   </p>
                   <ul className="space-y-2">
@@ -592,8 +592,8 @@ function VisitFlowInner() {
                         key={item.id}
                         className="flex items-start justify-between gap-2 rounded-xl px-3 py-2 border text-[13px]"
                         style={{
-                          borderColor: item.tentativeClosed ? "#1F5C3D" : "var(--border)",
-                          background: item.tentativeClosed ? "#0F2A1C" : "var(--bg-base)",
+                          borderColor: item.tentativeClosed ? "var(--green-dk)" : "var(--border)",
+                          background: item.tentativeClosed ? "var(--green-soft)" : "var(--bg-base)",
                         }}
                       >
                         <div className="flex items-start gap-2 min-w-0">
@@ -709,7 +709,7 @@ function VisitFlowInner() {
               title={t.visit.demoSheetTitle}
             >
               <div className="space-y-3">
-                <p className="text-caption font-semibold text-[#F5B454] bg-[#2A1C0E] rounded-input px-3 py-2">
+                <p className="text-caption font-semibold text-[var(--amber-dk)] bg-[var(--amber-soft)] rounded-input px-3 py-2">
                   Simulated demo narration – not live voice
                 </p>
                 {ASR_TIMELINES.map((tl) => (
@@ -755,7 +755,7 @@ function VisitFlowInner() {
                       cy="18"
                       r="14"
                       fill="none"
-                      stroke="#2A2A2F"
+                      stroke="var(--border)"
                       strokeWidth="4"
                     />
                     <circle
@@ -763,7 +763,7 @@ function VisitFlowInner() {
                       cy="18"
                       r="14"
                       fill="none"
-                      stroke="#FF6A2B"
+                      stroke="var(--accent)"
                       strokeWidth="4"
                       strokeDasharray={88}
                       strokeDashoffset={88 - (88 * progressPct) / 100}
@@ -781,7 +781,7 @@ function VisitFlowInner() {
                 </div>
 
                 {activeDraft.input_mode === "simulated" && (
-                  <span className="rounded-full bg-[#2A1C0E] text-[#F5B454] px-3 py-1 text-caption font-semibold shrink-0">
+                  <span className="rounded-full bg-[var(--amber-soft)] text-[var(--amber-dk)] px-3 py-1 text-caption font-semibold shrink-0">
                     {t.visit.simulatedChip}
                   </span>
                 )}
@@ -842,7 +842,7 @@ function VisitFlowInner() {
           <div className="max-w-[480px] mx-auto space-y-4">
             {loopEval.items.some((i) => i.source === "followup" && i.tentativeClosed) && (
               <div className="card p-4 space-y-2.5">
-                <p className="text-[14px] font-bold text-[#F4F4F5]">
+                <p className="text-[14px] font-bold text-ink">
                   {t.visitExtra.bandKareinHeading}
                 </p>
                 <div className="space-y-2">
@@ -867,9 +867,9 @@ function VisitFlowInner() {
                                     : prev.filter((x) => x !== item.id)
                                 );
                               }}
-                              className="w-5 h-5 accent-[#FF6A2B]"
+                              className="w-5 h-5 accent-[var(--accent)]"
                             />
-                            <span className="text-[14px] font-medium truncate text-[#F4F4F5]">
+                            <span className="text-[14px] font-medium truncate text-ink">
                               {item.title}
                             </span>
                           </div>
@@ -886,7 +886,7 @@ function VisitFlowInner() {
             {saveError && (
               <div
                 role="alert"
-                className="rounded-card bg-[#2E1512] border border-[#FF8A70]/30 p-4 flex items-start gap-2.5 text-[#FF8A70]"
+                className="rounded-card bg-[var(--red-soft)] border border-[var(--red-dk)]/30 p-4 flex items-start gap-2.5 text-[var(--red-dk)]"
               >
                 <Icon name="warning" size={20} className="shrink-0 mt-0.5" />
                 <p className="text-secondary font-semibold">{saveError}</p>

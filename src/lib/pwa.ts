@@ -9,6 +9,22 @@
 
 import { useEffect, useState } from "react";
 
+function collectLoadedStaticUrls(): string[] {
+  if (typeof performance === "undefined") return [];
+  return performance
+    .getEntriesByType("resource")
+    .map((e) => e.name)
+    .filter((u) => u.includes("/_next/static/"));
+}
+
+function sendAssetsToWorker(worker: ServiceWorker | null | undefined): void {
+  if (!worker) return;
+  const urls = collectLoadedStaticUrls();
+  if (urls.length > 0) {
+    worker.postMessage({ type: "CACHE_URLS", urls });
+  }
+}
+
 export function registerServiceWorker(): void {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   if (process.env.NODE_ENV !== "production") return;
@@ -17,12 +33,17 @@ export function registerServiceWorker(): void {
     try {
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       await navigator.serviceWorker.ready;
-      // Hand the worker every build asset this page already loaded so it works offline next time.
-      const urls = performance
-        .getEntriesByType("resource")
-        .map((e) => e.name)
-        .filter((u) => u.includes("/_next/static/"));
-      (reg.active ?? navigator.serviceWorker.controller)?.postMessage({ type: "CACHE_URLS", urls });
+      sendAssetsToWorker(reg.active ?? navigator.serviceWorker.controller);
+
+      reg.addEventListener("updatefound", () => {
+        const next = reg.installing;
+        if (!next) return;
+        next.addEventListener("statechange", () => {
+          if (next.state === "activated") {
+            sendAssetsToWorker(next);
+          }
+        });
+      });
     } catch {
       // Registration can fail in private mode or unsupported browsers; the app still works online.
     }

@@ -106,15 +106,15 @@ export default function FollowUpsPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 sm:p-12 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-[#1C1C20] text-[#F4F4F5] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-bg-deep text-ink flex items-center justify-center mx-auto">
               <CheckCircle2 size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#F4F4F5]">
+            <h2 className="font-bold text-[18px] text-ink">
               {filter === "pending"
                 ? t.followups.emptyPendingTitle
                 : t.followups.emptyAllTitle}
             </h2>
-            <p className="text-[14px] text-[#A1A1AA]">
+            <p className="text-[14px] text-ink-soft">
               {filter === "pending"
                 ? t.followups.emptyPendingSub
                 : t.followups.emptyAllSub}
@@ -147,20 +147,20 @@ export default function FollowUpsPage() {
                       const household = householdMap.get(fu.household_id);
                       const { label, cls } = getDueStatus(fu.due_date, t);
                       return (
-                        <tr key={fu.id} className="hover:bg-[#1A1A1D]/70 transition-colors">
+                        <tr key={fu.id} className="hover:bg-[var(--row-hover)] transition-colors">
                           <td className="py-3.5 px-4 font-semibold text-[14px]">
                             <Link
                               href={householdHref(fu.household_id)}
-                              className="hover:underline text-[#F4F4F5]"
+                              className="hover:underline text-ink"
                               style={{ textDecoration: "none" }}
                             >
                               {household?.name ?? "—"}
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
+                          <td className="py-3.5 px-4 text-[14px] text-ink-soft">
                             {fu.title}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
+                          <td className="py-3.5 px-4 text-[14px] text-ink-soft">
                             {formatDisplayDate(fu.due_date)}
                           </td>
                           <td className="py-3.5 px-4">
@@ -212,7 +212,7 @@ export default function FollowUpsPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
                           <Link
                             href={householdHref(fu.household_id)}
-                            className="font-semibold text-[15px] text-[#F4F4F5] hover:underline truncate min-w-0"
+                            className="font-semibold text-[15px] text-ink hover:underline truncate min-w-0"
                           >
                             {household?.name ?? "—"}
                           </Link>
@@ -224,9 +224,9 @@ export default function FollowUpsPage() {
                             <span className={`${cls} shrink-0`}>{label}</span>
                           )}
                         </div>
-                        <p className="text-[14px] text-[#A1A1AA]">{fu.title}</p>
+                        <p className="text-[14px] text-ink-soft">{fu.title}</p>
                         {fu.note && (
-                          <p className="text-[13px] mt-1 italic text-[#75757F]">
+                          <p className="text-[13px] mt-1 italic text-ink-faint">
                             {fu.note}
                           </p>
                         )}

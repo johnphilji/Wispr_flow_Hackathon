@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,28 +11,26 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Legacy "teal" key, remapped to the dark theme's neutral scale (high = bright).
         teal: {
-          50:  "#1C1C20",
-          100: "#26262B",
-          200: "#34343A",
-          300: "#4A4A52",
-          400: "#71717A",
-          500: "#A1A1AA",
-          600: "#C9C9D1",
-          700: "#E4E4E7",
-          800: "#F4F4F5",
-          900: "#FFFFFF",
-          950: "#FFFFFF",
+          50:  "var(--teal-50)",
+          100: "var(--teal-100)",
+          200: "var(--teal-200)",
+          300: "var(--teal-300)",
+          400: "var(--teal-400)",
+          500: "var(--teal-500)",
+          600: "var(--teal-600)",
+          700: "var(--teal-700)",
+          800: "var(--teal-800)",
+          900: "var(--teal-900)",
+          950: "var(--teal-900)",
         },
         accent: {
-          DEFAULT: "#FF6A2B",
-          hover: "#FF7F47",
-          ink: "#140700",
-          soft: "#2A160D",
-          text: "#FF9A6B",
+          DEFAULT: "var(--accent)",
+          hover: "var(--accent-hover)",
+          ink: "var(--accent-ink)",
+          soft: "var(--accent-soft)",
+          text: "var(--accent-text)",
         },
-        // Design system aliases
         bg: {
           DEFAULT: "var(--bg-base)",
           deep: "var(--bg-cream)",
@@ -39,7 +38,7 @@ const config: Config = {
         },
         surface: {
           DEFAULT: "var(--bg-white)",
-          raised: "var(--bg-white)",
+          raised: "var(--bg-raised)",
         },
         line: "var(--border)",
         border: {
@@ -52,31 +51,30 @@ const config: Config = {
           faint: "var(--text-muted)",
         },
         primary: {
-          DEFAULT: "var(--teal-800)",
-          press: "var(--teal-900)",
-          tint: "var(--teal-50)",
-          ink: "var(--teal-800)",
+          DEFAULT: "var(--brand)",
+          press: "var(--brand-hover)",
+          tint: "var(--brand-tint)",
+          ink: "var(--brand)",
         },
         rec: {
-          DEFAULT: "#E5484D",
-          tint: "#2E1512",
+          DEFAULT: "#D9383A",
+          tint: "var(--red-soft)",
         },
-        danger: "#FF8A70",
-        mint: "#16213A",
-        peach: "#2A1C0E",
-        lavender: "#1F1B2E",
-        // Backward compat
+        danger: "var(--red-dk)",
+        mint: "var(--slate-soft)",
+        peach: "var(--peach)",
+        lavender: "var(--lavender)",
         brand: {
           bg: "var(--bg-base)",
           text: "var(--text-primary)",
           border: "var(--border)",
-          warning: "#F5B454",
-          error: "#FF8A70",
-          teal: "var(--teal-800)",
+          warning: "var(--amber-dk)",
+          error: "var(--red-dk)",
+          teal: "var(--brand)",
         },
       },
       fontFamily: {
-        display: ['"Inter Tight Variable"', '"Noto Sans Devanagari"', "system-ui", "sans-serif"],
+        display: ['"Inter Tight Variable"', '"Plus Jakarta Sans Variable"', '"Noto Sans Devanagari"', "system-ui", "sans-serif"],
         sans: [
           '"Plus Jakarta Sans Variable"',
           '"Plus Jakarta Sans"',
@@ -101,11 +99,11 @@ const config: Config = {
         "3xl":  "20px",
       },
       boxShadow: {
-        xs:   "0 1px 2px rgba(16,24,40,0.05)",
-        soft: "0 1px 3px rgba(0,0,0,0.4)",
-        warm: "0 4px 12px rgba(0,0,0,0.45)",
-        card: "0 14px 40px rgba(0,0,0,0.55)",
-        glow: "0 4px 12px rgba(0,0,0,0.5)",
+        xs:   "var(--shadow-xs)",
+        soft: "var(--shadow-sm)",
+        warm: "var(--shadow-md)",
+        card: "var(--shadow-lg)",
+        glow: "var(--shadow-md)",
       },
       minHeight: {
         touch: "44px",

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "Voice-first digital companion for ASHA workers – record household visits in Hindi, Hinglish, English or Marathi.",
   applicationName: "ASHA Saathi",
-  appleWebApp: { capable: true, title: "ASHA Saathi", statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: "ASHA Saathi", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
@@ -24,8 +24,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#0A0A0B",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F9F8F4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0D" },
+  ],
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('asha.theme');if(t!=='light'&&t!=='dark'){t='dark';}var r=document.documentElement;r.dataset.theme=t;if(t==='dark')r.classList.add('dark');else r.classList.remove('dark');r.style.colorScheme=t;}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -33,7 +38,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="hi-Latn">
+    <html lang="hi-Latn" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh bg-bg text-ink font-sans antialiased">
         {children}
       </body>

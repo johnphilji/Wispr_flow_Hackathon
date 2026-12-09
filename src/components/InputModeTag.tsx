@@ -15,10 +15,10 @@ interface InputModeTagProps {
 }
 
 const modeStyles: Record<InputMode, string> = {
-  microphone: "bg-teal-50 text-teal-800 border-teal-300",
-  microphone_edited: "bg-[#16213A] text-[#8AB4FF] border-[#2B3F66]",
-  typed: "bg-[#1A1A1D] text-[#D4D4D8] border-[#34343A]",
-  simulated: "bg-[#2A1F0B] text-[#F5B454] border-[#5A3D14]",
+  microphone: "bg-[var(--green-soft)] text-[var(--green-dk)] border-[var(--green-dk)]/25",
+  microphone_edited: "bg-[var(--slate-soft)] text-[var(--slate)] border-[var(--slate)]/25",
+  typed: "bg-bg-deep text-ink-soft border-line",
+  simulated: "bg-[var(--amber-soft)] text-[var(--amber-dk)] border-[var(--amber-dk)]/30",
 };
 
 const modeIcons: Record<InputMode, string> = {

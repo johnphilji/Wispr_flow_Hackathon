@@ -119,15 +119,15 @@ export default function RegistersPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 sm:p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[#1C1C20] text-[#F4F4F5] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-bg-deep text-ink flex items-center justify-center mx-auto">
               <BookOpen size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#F4F4F5]">
+            <h2 className="font-bold text-[18px] text-ink">
               {search || filter !== "all"
                 ? t.registerList.emptyMatchTitle
                 : t.registers.emptyTitle}
             </h2>
-            <p className="text-[14px] text-[#A1A1AA]">
+            <p className="text-[14px] text-ink-soft">
               {search || filter !== "all"
                 ? t.registerList.emptyMatchSub
                 : t.registers.emptySubtitle}
@@ -175,11 +175,11 @@ export default function RegistersPage() {
                       const iron = rec.values?.iron_given;
 
                       return (
-                        <tr key={rec.id} className="hover:bg-[#1A1A1D]/70 transition-colors">
+                        <tr key={rec.id} className="hover:bg-[var(--row-hover)] transition-colors">
                           <td className="py-3.5 px-4">
                             <Link
                               href={recordHref(rec.id)}
-                              className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-[#F4F4F5]"
+                              className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-ink"
                               style={{ textDecoration: "none" }}
                             >
                               <span
@@ -191,13 +191,13 @@ export default function RegistersPage() {
                               <span>{name}</span>
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
+                          <td className="py-3.5 px-4 text-[14px] text-ink-soft">
                             {formatDisplayDate(visitDate)}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#F4F4F5]">
+                          <td className="py-3.5 px-4 text-[14px] text-ink">
                             {month ?? "—"}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#F4F4F5]">
+                          <td className="py-3.5 px-4 text-[14px] text-ink">
                             {weight !== undefined ? `${weight} kg` : "—"}
                           </td>
                           <td className="py-3.5 px-4 text-[14px]">
@@ -209,7 +209,7 @@ export default function RegistersPage() {
                               "—"
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
+                          <td className="py-3.5 px-4 text-[14px] text-ink-soft">
                             {nextVisit ? formatDisplayDate(nextVisit) : "—"}
                           </td>
                           <td className="py-3.5 px-4">
@@ -251,12 +251,12 @@ export default function RegistersPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-                            <h2 className="font-bold text-[16px] text-[#F4F4F5] truncate min-w-0">
+                            <h2 className="font-bold text-[16px] text-ink truncate min-w-0">
                               {name}
                             </h2>
                             <InputModeTag mode={rec.input_mode} size="sm" />
                           </div>
-                          <p className="text-[13px] text-[#A1A1AA]">
+                          <p className="text-[13px] text-ink-soft">
                             {t.registers.visitLabel}: {formatDisplayDate(visitDate)}
                           </p>
                           <div className="flex flex-wrap gap-1.5 mt-2">

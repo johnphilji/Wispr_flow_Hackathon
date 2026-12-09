@@ -109,8 +109,8 @@ export function LiveRecord({
 
       {/* One inline Ambiguity question at a time */}
       {firstAmbiguity && (
-        <Card className="bg-[#2A1C0E]/60 border-[#F5B454]/40 space-y-3">
-          <p className="text-body font-bold text-[#F5B454]">
+        <Card className="bg-[var(--amber-soft)] border-[var(--amber-dk)]/40 space-y-3">
+          <p className="text-body font-bold text-[var(--amber-dk)]">
             {firstAmbiguity.question}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -167,7 +167,7 @@ export function LiveRecord({
                   isTentative
                     ? "border-2 border-dashed border-ink-faint"
                     : isNeedsCheck
-                    ? "border-2 border-solid border-[#FF8A70]"
+                    ? "border-2 border-solid border-[var(--red-dk)]"
                     : isCorrected
                     ? "border-2 border-solid border-primary"
                     : "border border-solid border-line shadow-soft",
@@ -189,7 +189,7 @@ export function LiveRecord({
                       {lang === "en" ? "Corrected" : lang === "mr" ? "दुरुस्त" : "Corrected"}
                     </span>
                   ) : isNeedsCheck ? (
-                    <span className="rounded-full bg-[#2E1512] text-[#FF8A70] px-2.5 py-0.5 text-caption font-semibold shrink-0">
+                    <span className="rounded-full bg-[var(--red-soft)] text-[var(--red-dk)] px-2.5 py-0.5 text-caption font-semibold shrink-0">
                       {t.statuses.needs_check}
                     </span>
                   ) : fs.locked ? (

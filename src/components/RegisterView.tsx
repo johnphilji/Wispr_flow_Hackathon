@@ -73,7 +73,7 @@ export function RegisterView({ record }: RegisterViewProps) {
         <table className="w-full text-left border-collapse text-caption">
           <caption className="sr-only">{t.registers.registerCaption}</caption>
           <thead>
-            <tr className="bg-primary text-[#0A0A0B]">
+            <tr className="bg-primary text-[var(--brand-text)]">
               <th className="px-3 py-3 font-bold border-b border-primary-press whitespace-nowrap">
                 {t.fields.visit_date}
               </th>

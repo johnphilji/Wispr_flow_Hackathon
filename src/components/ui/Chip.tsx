@@ -25,8 +25,8 @@ export function Chip({
         "inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5",
         "min-h-[48px] text-secondary font-semibold press-feedback border",
         selected
-          ? "bg-primary text-[#0A0A0B] border-primary"
-          : "bg-primary-tint text-primary-ink border-primary/30 hover:border-primary",
+          ? "bg-primary text-[var(--brand-text)] border-primary"
+          : "bg-bg-deep text-ink border-line hover:border-primary",
         className,
       ]
         .filter(Boolean)

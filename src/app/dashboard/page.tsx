@@ -1,8 +1,8 @@
 /**
- * Dashboard (/dashboard) – the main page after logging in from the landing page (/).
- * Black "today" panel (huge greeting, voice action, iridescent ribbon), agenda, key figures,
+ * Dashboard (/dashboard) – the main workspace after logging in from the landing page (/).
+ * Clean editorial Today panel matching the home page design language, agenda, key figures,
  * follow-ups and recent visits.
- * Localized (HI / EN / MR); responsive from 320px phones to wide laptops.
+ * Localized (HI / EN / MR); Light & Dark mode ready; responsive from 320px phones to laptops.
  */
 
 "use client";
@@ -75,7 +75,7 @@ function NameAvatar({ name, size = 36 }: { name: string; size?: number }) {
 
 function SectionHead({ title, href, more }: { title: string; href: string; more: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-[#242428]">
+    <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-line">
       <h2 className="section-title truncate">{title}</h2>
       <Link href={href} className="link-more">
         {more}
@@ -170,12 +170,12 @@ export default function DashboardPage() {
 
       <main className="page-content space-y-6">
         {backupStatus.remind && (
-          <div className="card p-4 flex flex-col min-[480px]:flex-row min-[480px]:items-center gap-3 !border-[#4A3416] !bg-[#2A1C0E]">
+          <div className="card p-4 flex flex-col min-[480px]:flex-row min-[480px]:items-center gap-3 !border-[var(--amber-dk)]/30 !bg-[var(--amber-soft)]">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <ShieldAlert size={20} className="text-[#F5B454] shrink-0 mt-0.5" aria-hidden="true" />
+              <ShieldAlert size={20} className="text-[var(--amber-dk)] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0">
-                <div className="font-semibold text-[15px] text-[#F4F4F5]">{t.ops.backup.reminderTitle}</div>
-                <div className="text-[13.5px] text-[#A1A1AA]">
+                <div className="font-semibold text-[15px] text-ink">{t.ops.backup.reminderTitle}</div>
+                <div className="text-[13.5px] text-ink-soft">
                   {t.ops.backup.reminderBody(backupStatus.unbackedCount)}
                 </div>
               </div>
@@ -190,14 +190,14 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Today panel + agenda */}
+        {/* Today panel + agenda (matches / hero ribbon & editorial display scale in Light + Dark) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <section
-            className="hero lg:col-span-7 p-5 sm:p-8 min-h-[360px] sm:min-h-[420px] flex"
+            className="hero lg:col-span-7 p-5 sm:p-8 min-h-[340px] sm:min-h-[400px] flex min-w-0"
             aria-label={ui.todayLabel}
           >
             <Ribbon />
-            <div className="flex flex-col justify-between gap-7 min-w-0 w-full">
+            <div className="relative z-10 flex flex-col justify-between gap-7 min-w-0 w-full">
               <p className="label-caps min-h-[18px]">
                 {ui.todayLabel}
                 {today && (
@@ -214,22 +214,22 @@ export default function DashboardPage() {
               </p>
 
               <div className="min-w-0">
-                <h1 className="display text-[44px] min-[400px]:text-[54px] sm:text-[72px] xl:text-[84px] min-h-[0.9em] break-words">
+                <h1 className="display text-[44px] min-[400px]:text-[54px] sm:text-[68px] xl:text-[78px] text-ink min-h-[0.9em] break-words">
                   {greetHead}
                   {greetTail && (
                     <>
                       <br />
-                      <span className="text-white/70">{greetTail}</span>
+                      <span className="text-ink-soft">{greetTail}</span>
                     </>
                   )}
                 </h1>
-                <p className="mt-4 text-[15px] sm:text-[16.5px] text-white/75 min-h-[24px] max-w-sm">
+                <p className="mt-4 text-[15px] sm:text-[16.5px] text-ink-soft min-h-[24px] max-w-sm leading-relaxed">
                   {!today ? " " : dueNow > 0 ? ui.heroDue(dueNow) : ui.heroAllClear}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-                <button type="button" onClick={() => router.push("/visit")} className="btn-accent">
+                <button type="button" onClick={() => router.push("/visit")} className="btn-accent !min-h-[48px]">
                   <Mic size={18} strokeWidth={2.2} aria-hidden="true" />
                   {ui.heroSpeak}
                   <ArrowRight size={17} aria-hidden="true" />
@@ -238,7 +238,7 @@ export default function DashboardPage() {
                   <div className="hero-stat">
                     <strong className="tabular">
                       {doneToday}
-                      <span className="text-white/45 text-[26px]">/{doneToday + dueNow}</span>
+                      <span className="text-ink-faint text-[26px]">/{doneToday + dueNow}</span>
                     </strong>
                     <span>{ui.progressCaption}</span>
                   </div>
@@ -262,8 +262,8 @@ export default function DashboardPage() {
                 </div>
               ) : agenda.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-10 gap-2">
-                  <CheckCircle2 size={22} className="text-[#75757F]" aria-hidden="true" />
-                  <p className="text-[14px] text-[#A1A1AA]">{ui.agendaEmpty}</p>
+                  <CheckCircle2 size={22} className="text-ink-faint" aria-hidden="true" />
+                  <p className="text-[14px] text-ink-soft">{ui.agendaEmpty}</p>
                 </div>
               ) : (
                 <ol>
@@ -272,13 +272,13 @@ export default function DashboardPage() {
                     return (
                       <li key={it.key}>
                         <Link href={householdHref(it.household_id)} className="list-row">
-                          <span className="w-6 text-[13px] font-semibold text-[#75757F] tabular shrink-0">
+                          <span className="w-6 text-[13px] font-semibold text-ink-faint tabular shrink-0">
                             {String(i + 1).padStart(2, "0")}
                           </span>
                           <NameAvatar name={it.household_name} />
                           <div className="flex-1 min-w-0">
-                            <div className="font-semibold text-[14.5px] text-[#F4F4F5] truncate">{it.household_name}</div>
-                            <div className="text-[13px] text-[#A1A1AA] truncate">
+                            <div className="font-semibold text-[14.5px] text-ink truncate">{it.household_name}</div>
+                            <div className="text-[13px] text-ink-soft truncate">
                               {dueReason(it, t)}
                               {it.village ? ` · ${it.village}` : ""}
                             </div>
@@ -305,7 +305,7 @@ export default function DashboardPage() {
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="stat-label truncate">{s.label}</span>
-                <span className="text-[#75757F] shrink-0">{s.icon}</span>
+                <span className="text-ink-faint shrink-0">{s.icon}</span>
               </span>
               <span className="stat-value mt-3">{s.value}</span>
             </Link>
@@ -318,7 +318,7 @@ export default function DashboardPage() {
             <SectionHead title={t.dashboard.todayFollowups} href="/followups" more={t.dashboard.viewAll} />
             <div className="p-2">
               {pendingFollowUps.length === 0 ? (
-                <p className="text-[14px] text-[#A1A1AA] text-center py-10">
+                <p className="text-[14px] text-ink-soft text-center py-10">
                   {q ? t.dashboard.noMatchingFollowups : t.dashboard.noFollowups}
                 </p>
               ) : (
@@ -328,8 +328,8 @@ export default function DashboardPage() {
                   return (
                     <Link key={fu.id} href={householdHref(fu.household_id)} className="list-row">
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-[14.5px] text-[#F4F4F5] truncate">{name}</div>
-                        <div className="text-[13px] text-[#A1A1AA] truncate">{fu.title}</div>
+                        <div className="font-semibold text-[14.5px] text-ink truncate">{name}</div>
+                        <div className="text-[13px] text-ink-soft truncate">{fu.title}</div>
                       </div>
                       <span className={`${cls} shrink-0`}>{label}</span>
                     </Link>
@@ -344,7 +344,7 @@ export default function DashboardPage() {
             <div className="p-2">
               {recentVisits.length === 0 ? (
                 <div className="text-center py-10 space-y-1.5">
-                  <p className="text-[14px] text-[#A1A1AA]">
+                  <p className="text-[14px] text-ink-soft">
                     {q ? t.dashboard.noMatchingVisits : t.dashboard.noVisits}
                   </p>
                   {!q && (
@@ -360,8 +360,8 @@ export default function DashboardPage() {
                     <Link key={rec.id} href={recordHref(rec.id)} className="list-row">
                       <NameAvatar name={name} />
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-[14.5px] text-[#F4F4F5] truncate">{name}</div>
-                        <div className="text-[13px] text-[#A1A1AA] tabular">{formatDisplayDate(visitDateOf(rec))}</div>
+                        <div className="font-semibold text-[14.5px] text-ink truncate">{name}</div>
+                        <div className="text-[13px] text-ink-soft tabular">{formatDisplayDate(visitDateOf(rec))}</div>
                       </div>
                       {rec.input_mode === "simulated" && (
                         <span className="badge badge-grey shrink-0">{t.dashboard.demoBadge}</span>
@@ -375,19 +375,19 @@ export default function DashboardPage() {
         </div>
 
         {/* Footer */}
-        <footer className="pt-3 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-[#242428]">
-          <p className="text-[12.5px] text-[#A1A1AA] max-w-xl">{t.dashboard.footerNote}</p>
+        <footer className="pt-3 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-line">
+          <p className="text-[12.5px] text-ink-soft max-w-xl">{t.dashboard.footerNote}</p>
           <div className="flex flex-wrap gap-x-1 -ml-3 sm:ml-0">
             <button
               type="button"
               onClick={() => setPrivacyOpen(true)}
-              className="inline-flex items-center min-h-[44px] px-3 text-[13px] font-semibold text-[#FF9A6B] hover:underline underline-offset-2"
+              className="inline-flex items-center min-h-[44px] px-3 text-[13px] font-semibold text-[var(--accent-text)] hover:underline underline-offset-2"
             >
               {t.dashboard.privacyDeleteBtn}
             </button>
             <Link
               href="/data"
-              className="inline-flex items-center min-h-[44px] px-3 text-[13px] font-semibold text-[#FF9A6B] hover:underline underline-offset-2"
+              className="inline-flex items-center min-h-[44px] px-3 text-[13px] font-semibold text-[var(--accent-text)] hover:underline underline-offset-2"
             >
               {t.ops.backup.title}
             </Link>

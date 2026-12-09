@@ -12,9 +12,9 @@ interface ToastProps {
 }
 
 const TONE_CLASSES = {
-  success: "bg-primary-tint text-primary-ink border-primary/30",
-  warning: "bg-[#2A1C0E] text-[#F5B454] border-[#F5B454]/30",
-  error: "bg-[#2E1512] text-[#FF8A70] border-[#FF8A70]/30",
+  success: "bg-[var(--green-soft)] text-[var(--green-dk)] border-[var(--green-dk)]/30",
+  warning: "bg-[var(--amber-soft)] text-[var(--amber-dk)] border-[var(--amber-dk)]/30",
+  error: "bg-[var(--red-soft)] text-[var(--red-dk)] border-[var(--red-dk)]/30",
 };
 
 const TONE_ICONS = {

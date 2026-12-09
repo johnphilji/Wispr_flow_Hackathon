@@ -20,15 +20,15 @@ export function TranscriptDisplay({
   if (!transcript && !interimTranscript && !isSimulated) return null;
 
   return (
-    <div className="rounded-xl bg-[#1A1A1D] border border-brand-border px-4 py-3 text-[16px] leading-relaxed min-h-[56px]">
+    <div className="rounded-xl bg-bg-deep border border-line px-4 py-3 text-[16px] leading-relaxed min-h-[56px]">
       {isSimulated && (
-        <p className="text-xs font-semibold text-[#F5B454] mb-1">
+        <p className="text-xs font-semibold text-[var(--amber-dk)] mb-1">
           Simulated demo narration – not live voice
         </p>
       )}
-      <span className="text-brand-text">{transcript}</span>
+      <span className="text-ink">{transcript}</span>
       {interimTranscript && (
-        <span className="text-[#A1A1AA] italic"> {interimTranscript}</span>
+        <span className="text-ink-soft italic"> {interimTranscript}</span>
       )}
     </div>
   );

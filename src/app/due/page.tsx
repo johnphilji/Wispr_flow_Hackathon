@@ -136,7 +136,7 @@ export default function DueListPage() {
             <h1 className="page-title">
               {d.title}
             </h1>
-            <p className="text-[14px] sm:text-[15px] text-[#A1A1AA] max-w-2xl">{d.subtitle}</p>
+            <p className="text-[14px] sm:text-[15px] text-ink-soft max-w-2xl">{d.subtitle}</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
             {(["overdue", "today", "week", "later"] as const).map((bk) => {
@@ -147,7 +147,11 @@ export default function DueListPage() {
                     <i className="agenda-dot" style={{ ["--dot" as string]: b.dot } as React.CSSProperties} aria-hidden="true" />
                     {b.label}
                   </span>
-                  <strong style={{ color: bk === "overdue" && counts.overdue > 0 ? "#FF8A70" : "#F4F4F5" }}>
+                  <strong
+                    style={{
+                      color: bk === "overdue" && counts.overdue > 0 ? "var(--red-dk)" : "var(--text-primary)",
+                    }}
+                  >
                     {counts[bk]}
                   </strong>
                 </div>
@@ -200,18 +204,18 @@ export default function DueListPage() {
           </div>
         ) : visible.length === 0 ? (
           <div className="no-print card p-8 sm:p-12 text-center space-y-2.5">
-            <ClipboardList size={26} className="text-[#75757F] mx-auto" aria-hidden="true" />
-            <h2 className="font-bold text-[18px] text-[#F4F4F5]">{d.emptyTitle}</h2>
-            <p className="text-[14px] text-[#A1A1AA]">{d.emptySub}</p>
+            <ClipboardList size={26} className="text-ink-faint mx-auto" aria-hidden="true" />
+            <h2 className="font-bold text-[18px] text-ink">{d.emptyTitle}</h2>
+            <p className="text-[14px] text-ink-soft">{d.emptySub}</p>
           </div>
         ) : (
           <div className="no-print space-y-5">
             {groups.map((g) => (
               <section key={g.village ?? "__none"} className="space-y-3 min-w-0">
-                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#F4F4F5]">
+                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
                   <MapPin size={14} aria-hidden="true" />
                   <span className="truncate">{g.village ?? d.noVillage}</span>
-                  <span className="font-normal text-[#75757F]">· {g.items.length}</span>
+                  <span className="font-normal text-ink-faint">· {g.items.length}</span>
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {g.items.map((it) => {
@@ -229,7 +233,7 @@ export default function DueListPage() {
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <Link
                               href={householdHref(it.household_id)}
-                              className="font-semibold text-[15px] text-[#F4F4F5] hover:underline truncate min-w-0"
+                              className="font-semibold text-[15px] text-ink hover:underline truncate min-w-0"
                             >
                               {it.household_name}
                             </Link>
@@ -237,8 +241,8 @@ export default function DueListPage() {
                               {it.due_date ? `${badge.label} · ${formatDisplayDate(it.due_date)}` : badge.label}
                             </span>
                           </div>
-                          <p className="text-[14px] text-[#F4F4F5] mt-0.5">{dueReason(it, t)}</p>
-                          <p className="text-[12px] text-[#A1A1AA] mt-0.5 flex flex-wrap gap-x-2">
+                          <p className="text-[14px] text-ink mt-0.5">{dueReason(it, t)}</p>
+                          <p className="text-[12px] text-ink-soft mt-0.5 flex flex-wrap gap-x-2">
                             {it.last_visit_date && <span>{d.lastVisit(formatDisplayDate(it.last_visit_date))}</span>}
                             {it.is_demo && <span className="badge badge-grey text-[10px]">{t.dashboard.demoBadge}</span>}
                           </p>

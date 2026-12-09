@@ -34,6 +34,7 @@ import { getTranslations, useAppLang } from "@/lib/i18n";
 import { registerServiceWorker, requestPersistentStorage } from "@/lib/pwa";
 import { runMigrations } from "@/lib/backup";
 import { ConnectivityBanner } from "@/components/ConnectivityBanner";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 let bootstrapped = false;
 /** One-time client bootstrap: schema migrations, offline service worker, persistent storage. */
@@ -51,7 +52,7 @@ function LogoTile({ size = 32 }: { size?: number }) {
   return (
     <div
       aria-hidden="true"
-      className="rounded-full bg-[#FF6A2B] text-[#140700] flex items-center justify-center shrink-0"
+      className="rounded-full bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center shrink-0"
       style={{ width: size, height: size }}
     >
       <Mic size={Math.round(size * 0.5)} strokeWidth={2.2} />
@@ -63,7 +64,7 @@ function BrandMark() {
   return (
     <div className="flex items-center gap-2 min-w-0">
       <LogoTile size={28} />
-      <div className="font-display font-bold uppercase text-[15px] sm:text-[17px] leading-none truncate text-white tracking-[-0.03em]">ASHA Saathi</div>
+      <div className="font-display font-bold uppercase text-[15px] sm:text-[17px] leading-none truncate text-ink tracking-[-0.03em]">ASHA Saathi</div>
     </div>
   );
 }
@@ -116,12 +117,12 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="px-4 h-[60px] flex items-center border-b border-[#1D1D20]">
+      <div className="px-4 h-[60px] flex items-center border-b border-[var(--hairline)]">
         <Link href="/dashboard" style={{ textDecoration: "none" }} className="flex items-center gap-2.5 min-w-0 w-full justify-center min-[1100px]:justify-start">
           <LogoTile />
           <div className="min-w-0 rail-hide">
-            <div className="font-display font-bold uppercase text-[17px] leading-none text-white tracking-[-0.03em] truncate">ASHA Saathi</div>
-            <div className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] leading-tight text-[#75757F] truncate">{t.nav.tagline}</div>
+            <div className="font-display font-bold uppercase text-[17px] leading-none text-ink tracking-[-0.03em] truncate">ASHA Saathi</div>
+            <div className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] leading-tight text-ink-faint truncate">{t.nav.tagline}</div>
           </div>
         </Link>
       </div>
@@ -158,11 +159,11 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="mx-3 pt-3 border-t border-[#1D1D20] flex items-center gap-2.5 justify-center min-[1100px]:justify-start px-1">
-        <div className="avatar avatar-sm bg-[#1C1C20] text-[#A1A1AA] shrink-0">U</div>
+      <div className="mx-3 pt-3 border-t border-[var(--hairline)] flex items-center gap-2.5 justify-center min-[1100px]:justify-start px-1">
+        <div className="avatar avatar-sm bg-bg-deep text-ink-soft shrink-0">U</div>
         <div className="min-w-0 rail-hide">
-          <p className="text-[13px] font-semibold text-[#F4F4F5] truncate">{t.nav.userLabel}</p>
-          <p className="text-[11.5px] text-[#75757F] truncate">{today}</p>
+          <p className="text-[13px] font-semibold text-ink truncate">{t.nav.userLabel}</p>
+          <p className="text-[11.5px] text-ink-faint truncate">{today}</p>
         </div>
       </div>
     </aside>
@@ -253,18 +254,18 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
         )}
 
         {title && (
-          <h1 className="font-semibold tracking-tight text-[16px] sm:text-[18px] truncate min-w-0 text-[#F4F4F5]">
+          <h1 className="font-semibold tracking-tight text-[16px] sm:text-[18px] truncate min-w-0 text-ink">
             {title}
           </h1>
         )}
 
         {search && (
-          <div className="hidden md:flex flex-1 max-w-md items-center gap-2.5 rounded-full bg-[#1A1A1D] border border-transparent px-4 min-h-[40px] focus-within:border-[#FF6A2B] focus-within:bg-[#131315] transition-colors min-w-0">
-            <Search size={16} className="text-[#A1A1AA] shrink-0" />
+          <div className="hidden md:flex flex-1 max-w-md items-center gap-2.5 rounded-full bg-bg-deep border border-line px-4 min-h-[40px] focus-within:border-[var(--accent)] focus-within:bg-surface transition-colors min-w-0">
+            <Search size={16} className="text-ink-soft shrink-0" />
             <input
               type="search"
               aria-label={search.placeholder ?? t.nav.searchPlaceholder}
-              className="flex-1 min-w-0 bg-transparent border-0 text-[14px] text-[#F4F4F5] placeholder:text-[#A1A1AA] focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent border-0 text-[14px] text-ink placeholder:text-ink-faint focus:outline-none"
               placeholder={search.placeholder ?? t.nav.searchPlaceholder}
               value={search.value}
               onChange={(e) => search.onChange(e.target.value)}
@@ -275,23 +276,25 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
         <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
           {actions}
 
+          {/* Animated Light / Dark Theme Toggle */}
+          <ThemeToggle variant="topbar" />
+
           {/* Global Language Switcher */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setLangOpen((o) => !o)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#242428] bg-[#131315] px-2.5 py-1.5 text-[12px] font-semibold text-[#F4F4F5] hover:bg-[#1A1A1D] min-h-[36px]"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-bg-deep min-h-[36px]"
               aria-label="Change language"
             >
-              <Globe size={14} className="text-[#A1A1AA]" />
+              <Globe size={14} className="text-ink-soft" />
               <span className="uppercase">{lang}</span>
             </button>
             {langOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLangOpen(false)} />
                 <div
-                  className="absolute right-0 top-full mt-1.5 bg-[#131315] rounded-xl shadow-card border p-1.5 min-w-[180px] z-50"
-                  style={{ borderColor: "var(--border)" }}
+                  className="absolute right-0 top-full mt-1.5 bg-surface-raised rounded-xl shadow-warm border border-line p-1.5 min-w-[180px] z-50"
                 >
                   {LANG_OPTIONS.map((opt) => (
                     <button
@@ -303,8 +306,8 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
                       }}
                       className={`w-full text-left px-3 py-2 rounded-lg text-[14px] font-medium transition-colors flex items-center justify-between ${
                         lang === opt.code
-                          ? "text-[#F4F4F5] bg-[#1C1C20] font-semibold"
-                          : "text-[#F4F4F5] hover:bg-[#1A1A1D]"
+                          ? "text-ink bg-bg-deep font-semibold"
+                          : "text-ink hover:bg-[var(--row-hover)]"
                       }`}
                     >
                       <span>{opt.label}</span>
@@ -319,16 +322,16 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
           <Link
             href="/followups"
             aria-label={t.nav.followups}
-            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#1A1A1D] transition-colors text-[#F4F4F5]"
+            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-bg-deep transition-colors text-ink"
           >
             <Bell size={18} />
           </Link>
 
           <div className="flex items-center gap-2">
-            <div className="avatar avatar-sm bg-[#1C1C20] text-[#A1A1AA]">
+            <div className="avatar avatar-sm bg-bg-deep text-ink-soft">
               U
             </div>
-            <span className="hidden lg:inline text-[13px] font-medium text-[#F4F4F5]">
+            <span className="hidden lg:inline text-[13px] font-medium text-ink">
               {t.nav.userLabel}
             </span>
           </div>
@@ -338,12 +341,12 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
       {/* Mobile Search Row (< md) when search is enabled */}
       {search && (
         <div className="md:hidden px-3 pb-2.5 w-full">
-          <div className="flex items-center gap-2.5 rounded-full bg-[#1A1A1D] border border-transparent px-4 min-h-[44px] focus-within:border-[#FF6A2B] focus-within:bg-[#131315] transition-colors w-full">
-            <Search size={16} className="text-[#A1A1AA] shrink-0" />
+          <div className="flex items-center gap-2.5 rounded-full bg-bg-deep border border-line px-4 min-h-[44px] focus-within:border-[var(--accent)] focus-within:bg-surface transition-colors w-full">
+            <Search size={16} className="text-ink-soft shrink-0" />
             <input
               type="search"
               aria-label={search.placeholder ?? t.nav.searchPlaceholder}
-              className="flex-1 min-w-0 bg-transparent border-0 text-[15px] text-[#F4F4F5] placeholder:text-[#A1A1AA] focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent border-0 text-[15px] text-ink placeholder:text-ink-faint focus:outline-none"
               placeholder={search.placeholder ?? t.nav.searchPlaceholder}
               value={search.value}
               onChange={(e) => search.onChange(e.target.value)}

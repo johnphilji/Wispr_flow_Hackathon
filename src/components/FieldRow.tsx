@@ -37,20 +37,20 @@ export function FieldRow({
       ].join(" ")}
     >
       <div className="sm:w-48 shrink-0">
-        <p className="font-bold text-[18px] text-brand-text leading-tight">{hindiLabel}</p>
-        <p className="text-xs text-[#A1A1AA] leading-tight">{englishLabel}</p>
+        <p className="font-bold text-[18px] text-ink leading-tight">{hindiLabel}</p>
+        <p className="text-xs text-ink-soft leading-tight">{englishLabel}</p>
       </div>
       <div className="flex items-center gap-2 flex-1">
         <p
           className={[
             "text-[18px]",
-            isEmpty || missing ? "text-[#A1A1AA] italic" : "text-brand-text",
+            isEmpty || missing ? "text-ink-faint italic" : "text-ink",
           ].join(" ")}
         >
           {display}
         </p>
         {assumed && !isEmpty && (
-          <span className="text-xs bg-[#2A1F0B] text-[#F5B454] border border-[#5A3D14] rounded px-1.5 py-0.5 font-medium">
+          <span className="text-xs bg-[var(--amber-soft)] text-[var(--amber-dk)] border border-[var(--amber-dk)]/30 rounded px-1.5 py-0.5 font-medium">
             assumed
           </span>
         )}

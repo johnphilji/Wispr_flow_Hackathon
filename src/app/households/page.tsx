@@ -88,13 +88,13 @@ export default function HouseholdsPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 sm:p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[#1C1C20] text-[#F4F4F5] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-bg-deep text-ink flex items-center justify-center mx-auto">
               <Users size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#F4F4F5]">
+            <h2 className="font-bold text-[18px] text-ink">
               {search ? t.households.emptySearchTitle : t.households.emptyTitle}
             </h2>
-            <p className="text-[14px] text-[#A1A1AA] max-w-sm mx-auto">
+            <p className="text-[14px] text-ink-soft max-w-sm mx-auto">
               {search ? t.households.emptySearchSubtitle : t.households.emptySubtitle}
             </p>
             {!search && (
@@ -131,7 +131,7 @@ export default function HouseholdsPage() {
 
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-start justify-between gap-1.5 mb-1">
-                        <h2 className="font-semibold tracking-tight text-[16px] text-[#F4F4F5] truncate min-w-0">
+                        <h2 className="font-semibold tracking-tight text-[16px] text-ink truncate min-w-0">
                           {p.name}
                         </h2>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -148,7 +148,7 @@ export default function HouseholdsPage() {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[#A1A1AA]">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-soft">
                         <span>{t.households.visitsCount(visits.length)}</span>
                         {lastDate && (
                           <span>
@@ -164,7 +164,7 @@ export default function HouseholdsPage() {
                       </div>
                     </div>
 
-                    <ChevronRight size={16} className="text-[#75757F] shrink-0 mt-1" />
+                    <ChevronRight size={16} className="text-ink-faint shrink-0 mt-1" />
                   </div>
                 </Link>
               );

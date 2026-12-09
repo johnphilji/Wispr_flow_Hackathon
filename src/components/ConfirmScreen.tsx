@@ -281,7 +281,7 @@ export function ConfirmScreen({
       </div>
 
       {draft.input_mode === "simulated" && (
-        <div className="rounded-input bg-[#2A1C0E] px-3.5 py-2 text-caption font-semibold text-[#F5B454]">
+        <div className="rounded-input bg-[var(--amber-soft)] px-3.5 py-2 text-caption font-semibold text-[var(--amber-dk)]">
           {t.visit.simulatedBanner}
         </div>
       )}
@@ -390,7 +390,7 @@ export function ConfirmScreen({
                     isHighlighted
                       ? "bg-primary-tint/35"
                       : isAssumed
-                      ? "bg-[#2A1C0E]/45"
+                      ? "bg-[var(--amber-soft)]/50"
                       : "",
                   ]
                     .filter(Boolean)
@@ -446,7 +446,7 @@ export function ConfirmScreen({
       {/* ActionBar */}
       <div className="space-y-3 pt-2">
         {!canSave && blockingMessage && (
-          <p className="text-secondary font-semibold text-[#F5B454] text-center">
+          <p className="text-secondary font-semibold text-[var(--amber-dk)] text-center">
             {blockingMessage}
           </p>
         )}
