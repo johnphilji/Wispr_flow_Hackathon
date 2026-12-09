@@ -51,6 +51,7 @@
   --hero-bg:    #FFFFFF;
   --hero-scrim: linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 55%, rgba(255,255,255,0.20) 100%);
   --landing-scrim: linear-gradient(90deg, rgba(249,248,244,0.92) 0%, rgba(249,248,244,0.68) 52%, rgba(249,248,244,0.12) 85%);
+  --landing-scrim-mobile: linear-gradient(180deg, rgba(249,248,244,0.95) 0%, rgba(249,248,244,0.78) 52%, rgba(249,248,244,0.45) 85%, rgba(249,248,244,0.85) 100%);
 
   /* ── Status ────────────────────────────── */
   --lavender:    #EEEBFB;
@@ -153,6 +154,7 @@
   --hero-bg:    #000000;
   --hero-scrim: linear-gradient(90deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.42) 55%, rgba(0,0,0,0.08) 100%), linear-gradient(0deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 34%);
   --landing-scrim: linear-gradient(90deg, rgba(0,0,0,0.58) 0%, rgba(0,0,0,0) 62%);
+  --landing-scrim-mobile: linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.52) 48%, rgba(0,0,0,0.20) 80%, rgba(0,0,0,0.72) 100%);
 
   --lavender:    #1F1B2E;
   --lavender-dk: #C4B5FD;
@@ -550,7 +552,9 @@ button, a[role="button"] {
   background: var(--hero-scrim);
 }
 .ribbon { display: block; }
-@media (max-width: 639px) { .hero > .ribbon { left: 0; top: 10%; } }
+@media (max-width: 767px) {
+  .hero > .ribbon { left: 0; top: 28%; opacity: 0.55; }
+}
 @keyframes ribbon-drift {
   from { transform: translate(0, 0) rotate(0deg); }
   to   { transform: translate(-30px, 14px) rotate(-1.5deg); }
@@ -584,18 +588,22 @@ button, a[role="button"] {
   position: absolute; inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: var(--landing-scrim);
+  background: var(--landing-scrim-mobile);
+}
+@media (min-width: 768px) {
+  .landing-hero::after { background: var(--landing-scrim); }
 }
 .landing-ribbon {
   position: absolute;
-  left: -30%; right: -20%;
-  top: 22%; bottom: -12%;
-  width: 150%; height: 90%;
+  left: -25%; right: -20%;
+  top: 46%; bottom: -8%;
+  width: 145%; height: 64%;
+  opacity: 0.68;
   z-index: 0;
   pointer-events: none;
 }
 @media (min-width: 768px) {
-  .landing-ribbon { left: -10%; right: -10%; top: 18%; width: 120%; height: 95%; }
+  .landing-ribbon { left: -10%; right: -10%; top: 18%; bottom: -12%; width: 120%; height: 95%; opacity: 1; }
 }
 .landing-ribbon-final { top: 0; height: 120%; opacity: 0.5; }
 .landing-title {

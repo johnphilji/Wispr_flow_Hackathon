@@ -327,7 +327,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
             <Bell size={18} />
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2">
             <div className="avatar avatar-sm bg-bg-deep text-ink-soft">
               U
             </div>

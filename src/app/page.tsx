@@ -99,7 +99,7 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <ThemeToggle variant="pill" />
-            <div className="hidden xs:block">
+            <div className="hidden sm:block">
               <LangSwitch />
             </div>
             <Link href={LOGIN_HREF} className="btn-primary !min-h-[38px] !py-1.5 !px-4 text-[13.5px] whitespace-nowrap" style={{ textDecoration: "none" }}>
@@ -108,24 +108,24 @@ export default function LandingPage() {
           </div>
         </header>
 
-        {/* Language switch on extra-small screens (<360px) */}
-        <div className="relative z-10 xs:hidden px-4 pt-3 flex justify-end">
+        {/* Language switch on phones (<640px) so the header brand never truncates */}
+        <div className="relative z-10 sm:hidden mx-auto w-full max-w-[1320px] px-4 pt-3 flex justify-end">
           <LangSwitch />
         </div>
 
-        <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-14 sm:pt-20 lg:pt-24 pb-16 sm:pb-24">
+        <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-8 sm:pt-20 lg:pt-24 pb-14 sm:pb-24">
           <p className="label-caps">
             {L.eyebrow}
             <span className="sep">/</span>HI · Hinglish · EN · MR
           </p>
 
-          <h1 className="display landing-title text-ink mt-5 sm:mt-6">
+          <h1 className="display landing-title text-ink mt-4 sm:mt-6">
             <span className="block">{L.heroLines[0]}</span>
             <span className="block md:pl-[24%]">{L.heroLines[1]}</span>
             <span className="block md:pl-[24%]">{L.heroLines[2]}</span>
           </h1>
 
-          <div className="mt-8 sm:mt-12 md:pl-[24%] max-w-[calc(24%+480px)]">
+          <div className="mt-7 sm:mt-12 md:pl-[24%] max-w-[calc(24%+480px)]">
             <p className="text-[15.5px] sm:text-[17px] leading-relaxed text-ink-soft max-w-[480px]">{L.heroSub}</p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link href={LOGIN_HREF} className="btn-accent" style={{ textDecoration: "none" }}>
@@ -136,7 +136,9 @@ export default function LandingPage() {
                 {L.ctaSecondary}
               </a>
             </div>
-            <p className="mt-4 text-[12.5px] text-ink-faint max-w-[480px]">{L.loginNote}</p>
+            <p className="mt-4 inline-block rounded-lg bg-[var(--landing-bg)]/75 px-2.5 py-1 text-[12.5px] text-ink-soft max-w-[480px] backdrop-blur-[2px]">
+              {L.loginNote}
+            </p>
           </div>
         </div>
       </section>
