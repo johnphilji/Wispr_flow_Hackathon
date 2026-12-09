@@ -19,6 +19,10 @@ export default function DataPage() {
     <AppShell>
       <TopBar title={t.ops.backup.title} />
       <main className="page-content space-y-5">
+        <div className="space-y-1">
+          <p className="label-caps">{t.ops.navData}</p>
+          <h1 className="page-title">{t.ops.backup.title}</h1>
+        </div>
         <BackupPanel />
         <div className="text-center">
           <button

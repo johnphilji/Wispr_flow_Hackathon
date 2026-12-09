@@ -15,6 +15,7 @@ import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import type { FollowUpAction, HouseholdProfile } from "@/lib/types";
 import { householdHref } from "@/lib/routes";
+import { avatarTone, initials } from "@/lib/avatarTone";
 
 function getDueStatus(
   dueDate: string | undefined,
@@ -73,19 +74,20 @@ export default function FollowUpsPage() {
   return (
     <AppShell>
       <TopBar title={t.followups.title} />
-      <main className="page-content">
-        <div className="flex flex-wrap gap-2 mb-5">
+      <main className="page-content space-y-5">
+        <div className="space-y-1">
+          <p className="label-caps">{t.nav.followups}</p>
+          <h1 className="page-title">{t.followups.title}</h1>
+        </div>
+
+        <div className="seg" role="group" aria-label={t.followups.title}>
           {(["pending", "all", "completed"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setFilter(tab)}
-              className="px-4 py-2 rounded-full text-[14px] font-semibold transition-colors"
-              style={
-                filter === tab
-                  ? { background: "var(--teal-800)", color: "#0A0A0B" }
-                  : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
-              }
+              aria-pressed={filter === tab}
+              className="seg-btn"
             >
               {tab === "pending"
                 ? t.followups.tabPending(pendingCount)
@@ -193,15 +195,17 @@ export default function FollowUpsPage() {
               {filtered.map((fu) => {
                 const household = householdMap.get(fu.household_id);
                 const { label, cls } = getDueStatus(fu.due_date, t);
-                const initials = (household?.name ?? fu.household_id)
-                  .slice(0, 2)
-                  .toUpperCase();
+                const displayName = household?.name ?? fu.household_id;
+                const tone = avatarTone(displayName);
 
                 return (
                   <div key={fu.id} className="card p-4 space-y-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="avatar avatar-md shrink-0 font-bold bg-[#1C1C20] text-[#F4F4F5]">
-                        {initials}
+                      <div
+                        className="avatar avatar-md shrink-0 font-bold"
+                        style={{ background: tone.bg, color: tone.fg }}
+                      >
+                        {initials(displayName)}
                       </div>
 
                       <div className="flex-1 min-w-0">

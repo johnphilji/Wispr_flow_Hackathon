@@ -373,6 +373,19 @@ function VisitFlowInner() {
       />
 
       <main className="page-content space-y-5">
+        <div className="space-y-1">
+          <p className="label-caps">
+            {t.nav.visits}
+            {household ? (
+              <>
+                <span className="sep">/</span>
+                {household.name}
+              </>
+            ) : null}
+          </p>
+          <h1 className="page-title">{t.visit.headerTitle}</h1>
+        </div>
+
         <div className="max-w-xl mx-auto">
           <Stepper currentStep={step} />
         </div>

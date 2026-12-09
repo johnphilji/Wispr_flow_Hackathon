@@ -296,7 +296,7 @@ export function ConfirmScreen({
         <p className="text-secondary font-bold text-ink">
           {t.confirm.correctionPrompt}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           {speechAvailable && (
             <button
               type="button"
@@ -408,7 +408,7 @@ export function ConfirmScreen({
                       {formatRowValue(key, draft.values[key])}
                     </p>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                       {isAssumed && (
                         <Button
                           size="md"

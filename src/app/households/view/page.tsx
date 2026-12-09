@@ -69,11 +69,13 @@ function HouseholdDetailInner() {
         showBack
         actions={
           profile ? (
-            <Link href={`/visit?householdId=${profile.id}`}>
-              <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
-                <Plus size={15} />
-                <span className="hidden sm:inline">{t.nav.visits}</span>
-              </button>
+            <Link
+              href={`/visit?householdId=${profile.id}`}
+              className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
+              style={{ textDecoration: "none" }}
+            >
+              <Plus size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
             </Link>
           ) : null
         }
@@ -97,10 +99,8 @@ function HouseholdDetailInner() {
               {t.households.notFoundSubtitle}
             </p>
             <div className="pt-2">
-              <Link href="/households">
-                <button type="button" className="btn-primary">
-                  {t.households.allHouseholdsBtn}
-                </button>
+              <Link href="/households" className="btn-primary" style={{ textDecoration: "none" }}>
+                {t.households.allHouseholdsBtn}
               </Link>
             </div>
           </div>

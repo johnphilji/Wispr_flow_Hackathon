@@ -72,7 +72,7 @@ export function BottomSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -82,7 +82,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="bottom-sheet-title"
-        className="w-full max-w-[480px] rounded-t-sheet sm:rounded-sheet bg-surface-raised border border-line shadow-warm p-5 space-y-4 screen-enter"
+        className="w-full max-w-[480px] max-h-[85dvh] overflow-y-auto rounded-t-sheet sm:rounded-sheet bg-surface-raised border border-line shadow-warm p-5 space-y-4 screen-enter"
         style={{
           paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
         }}

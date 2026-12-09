@@ -40,9 +40,9 @@ export function SegmentedControl<T extends string>({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={[
-              "flex-1 rounded-full px-4 py-2.5 min-h-[48px] text-secondary font-semibold press-feedback",
+              "flex-1 rounded-full px-4 py-2.5 min-h-[44px] text-secondary font-semibold press-feedback transition-colors",
               active
-                ? "bg-white text-[#0A0A0B]"
+                ? "bg-primary text-[#0A0A0B]"
                 : "text-ink-soft hover:text-ink",
             ].join(" ")}
           >

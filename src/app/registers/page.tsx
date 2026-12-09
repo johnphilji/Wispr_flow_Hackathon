@@ -16,6 +16,7 @@ import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { VisitRecord } from "@/lib/types";
 import { recordHref } from "@/lib/routes";
+import { avatarTone, initials } from "@/lib/avatarTone";
 
 type FilterMode = "all" | "real" | "simulated" | "recent";
 
@@ -69,45 +70,45 @@ export default function RegistersPage() {
           placeholder: t.registerList.searchPlaceholder,
         }}
         actions={
-          <Link href="/visit">
-            <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
-              <Plus size={15} />
-              <span className="hidden sm:inline">{t.nav.visits}</span>
-            </button>
+          <Link
+            href="/visit"
+            className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
+            style={{ textDecoration: "none" }}
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
           </Link>
         }
       />
 
-      <main className="page-content">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: "all", label: t.registerList.filterAll(records.length) },
-                { id: "recent", label: t.registerList.filterRecent },
-                { id: "real", label: t.registerList.filterReal },
-                { id: "simulated", label: t.registerList.filterSimulated },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors"
-                style={
-                  filter === tab.id
-                    ? { background: "var(--teal-800)", color: "#0A0A0B" }
-                    : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
-                }
-              >
-                {tab.label}
-              </button>
-            ))}
+      <main className="page-content space-y-5">
+        <div className="space-y-1">
+          <p className="label-caps">{t.nav.register}</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h1 className="page-title">{t.registerList.title}</h1>
+            <p className="page-meta">{t.registerList.showing(filtered.length)}</p>
           </div>
+        </div>
 
-          <p className="text-[13px] text-[#A1A1AA]">
-            {t.registerList.showing(filtered.length)}
-          </p>
+        <div className="seg" role="group" aria-label={t.registerList.title}>
+          {(
+            [
+              { id: "all", label: t.registerList.filterAll(records.length) },
+              { id: "recent", label: t.registerList.filterRecent },
+              { id: "real", label: t.registerList.filterReal },
+              { id: "simulated", label: t.registerList.filterSimulated },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              aria-pressed={filter === tab.id}
+              className="seg-btn"
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {!loaded ? (
@@ -133,10 +134,8 @@ export default function RegistersPage() {
             </p>
             {!search && filter === "all" && (
               <div className="pt-2">
-                <Link href="/visit">
-                  <button type="button" className="btn-primary">
-                    {t.registers.firstVisitBtn}
-                  </button>
+                <Link href="/visit" className="btn-accent" style={{ textDecoration: "none" }}>
+                  {t.registers.firstVisitBtn}
                 </Link>
               </div>
             )}
@@ -183,8 +182,11 @@ export default function RegistersPage() {
                               className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-[#F4F4F5]"
                               style={{ textDecoration: "none" }}
                             >
-                              <span className="avatar avatar-sm font-bold shrink-0 bg-[#1C1C20] text-[#F4F4F5]">
-                                {name.slice(0, 2).toUpperCase()}
+                              <span
+                                className="avatar avatar-sm font-bold shrink-0"
+                                style={{ background: avatarTone(name).bg, color: avatarTone(name).fg }}
+                              >
+                                {initials(name)}
                               </span>
                               <span>{name}</span>
                             </Link>
@@ -241,8 +243,11 @@ export default function RegistersPage() {
                   <li key={rec.id}>
                     <Link href={recordHref(rec.id)} style={{ textDecoration: "none" }}>
                       <div className="card card-hover p-4 flex items-start gap-3 min-w-0">
-                        <div className="avatar avatar-md font-bold shrink-0 bg-[#1C1C20] text-[#F4F4F5]">
-                          {name.slice(0, 2).toUpperCase()}
+                        <div
+                          className="avatar avatar-md font-bold shrink-0"
+                          style={{ background: avatarTone(name).bg, color: avatarTone(name).fg }}
+                        >
+                          {initials(name)}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-start justify-between gap-2 mb-1">

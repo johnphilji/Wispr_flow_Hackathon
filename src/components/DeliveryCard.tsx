@@ -107,19 +107,14 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
 
           <fieldset className="space-y-1.5">
             <legend className="text-[13px] font-semibold text-[#F4F4F5] mb-1">{h.place}</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="seg" role="group">
               {(["institutional", "home"] as const).map((p) => (
                 <button
                   key={p}
                   type="button"
                   aria-pressed={place === p}
                   onClick={() => setPlace(p)}
-                  className="px-4 py-2 rounded-full text-[14px] font-semibold min-h-[40px]"
-                  style={
-                    place === p
-                      ? { background: "var(--teal-800)", color: "#0A0A0B" }
-                      : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
-                  }
+                  className="seg-btn"
                 >
                   {placeLabel(p)}
                 </button>

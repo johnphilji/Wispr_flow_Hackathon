@@ -56,23 +56,29 @@ export default function HouseholdsPage() {
           placeholder: t.households.searchPlaceholder,
         }}
         actions={
-          <Link href="/visit">
-            <button type="button" className="btn-primary text-[13px] px-3 sm:px-4 py-2 min-h-[38px] gap-1">
-              <Plus size={16} />
-              <span className="hidden sm:inline">{t.nav.visits}</span>
-            </button>
+          <Link
+            href="/visit"
+            className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
+            style={{ textDecoration: "none" }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
           </Link>
         }
       />
 
-      <main className="page-content">
-        {loaded && profiles.length > 0 && (
-          <div className="mb-4">
-            <p className="text-[13px] text-[#A1A1AA]">
-              {t.households.showingCount(filtered.length, profiles.length)}
-            </p>
+      <main className="page-content space-y-5">
+        <div className="space-y-1">
+          <p className="label-caps">{t.nav.households}</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h1 className="page-title">{t.households.title}</h1>
+            {loaded && profiles.length > 0 && (
+              <p className="page-meta">
+                {t.households.showingCount(filtered.length, profiles.length)}
+              </p>
+            )}
           </div>
-        )}
+        </div>
 
         {!loaded ? (
           <div className="space-y-3">
@@ -93,10 +99,8 @@ export default function HouseholdsPage() {
             </p>
             {!search && (
               <div className="pt-2">
-                <Link href="/visit">
-                  <button type="button" className="btn-primary">
-                    {t.households.startFirstVisit}
-                  </button>
+                <Link href="/visit" className="btn-accent" style={{ textDecoration: "none" }}>
+                  {t.households.startFirstVisit}
                 </Link>
               </div>
             )}

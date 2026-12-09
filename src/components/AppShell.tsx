@@ -61,9 +61,9 @@ function LogoTile({ size = 32 }: { size?: number }) {
 
 function BrandMark() {
   return (
-    <div className="flex items-center gap-2.5 min-w-0">
-      <LogoTile />
-      <div className="font-display font-bold uppercase text-[17px] leading-none truncate text-white tracking-[-0.03em]">ASHA Saathi</div>
+    <div className="flex items-center gap-2 min-w-0">
+      <LogoTile size={28} />
+      <div className="font-display font-bold uppercase text-[15px] sm:text-[17px] leading-none truncate text-white tracking-[-0.03em]">ASHA Saathi</div>
     </div>
   );
 }
@@ -232,7 +232,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
 
   return (
     <header className="top-bar">
-      <div className="w-full max-w-[var(--content-max)] mx-auto px-3.5 sm:px-6 lg:px-9 min-h-[60px] flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="w-full max-w-[var(--content-max)] mx-auto px-3 sm:px-6 lg:px-9 min-h-[60px] flex items-center gap-1.5 sm:gap-3 min-w-0">
         {showBack && (
           <button
             type="button"

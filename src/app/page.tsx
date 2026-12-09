@@ -83,25 +83,31 @@ export default function LandingPage() {
       <section className="landing-hero relative isolate overflow-hidden">
         <Ribbon className="landing-ribbon" />
 
-        <header className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-5 sm:pt-7 flex items-start justify-between gap-3">
-          <Link href="/" aria-label="ASHA Saathi" className="min-w-0 pt-1" style={{ textDecoration: "none" }}>
+        <header className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-5 sm:pt-7 flex items-center justify-between gap-3">
+          <Link href="/" aria-label="ASHA Saathi" className="min-w-0 shrink" style={{ textDecoration: "none" }}>
             <Wordmark />
           </Link>
 
-          <div className="flex items-start gap-3 sm:gap-6 shrink-0">
-            <nav aria-label="Page sections" className="hidden md:flex flex-col items-end gap-1.5 pt-1">
-              <a href="#how" className="landing-nav-link">{L.navHow}</a>
-              <a href="#features" className="landing-nav-link">{L.navFeatures}</a>
-              <a href="#privacy" className="landing-nav-link">{L.navPrivacy}</a>
-            </nav>
-            <div className="flex flex-col items-end gap-2">
-              <Link href={LOGIN_HREF} className="btn-primary !min-h-[40px] !py-2 !px-4 text-[14px]" style={{ textDecoration: "none" }}>
-                {L.login}
-              </Link>
+          <nav aria-label="Page sections" className="hidden md:flex items-center gap-7">
+            <a href="#how" className="landing-nav-link whitespace-nowrap">{L.navHow}</a>
+            <a href="#features" className="landing-nav-link whitespace-nowrap">{L.navFeatures}</a>
+            <a href="#privacy" className="landing-nav-link whitespace-nowrap">{L.navPrivacy}</a>
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden xs:block">
               <LangSwitch />
             </div>
+            <Link href={LOGIN_HREF} className="btn-primary !min-h-[38px] !py-1.5 !px-4 text-[13.5px] whitespace-nowrap" style={{ textDecoration: "none" }}>
+              {L.login}
+            </Link>
           </div>
         </header>
+
+        {/* Language switch on extra-small screens (<360px) */}
+        <div className="relative z-10 xs:hidden px-4 pt-3 flex justify-end">
+          <LangSwitch />
+        </div>
 
         <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-14 sm:pt-20 lg:pt-24 pb-16 sm:pb-24">
           <p className="label-caps !text-white/60">

@@ -217,10 +217,12 @@ function RegisterDetailInner() {
             </div>
 
             <div className="no-print max-w-[480px] mx-auto space-y-3 pt-2">
-              <Link href="/visit" className="block">
-                <Button size="lg" fullWidth>
-                  {t.registers.newVisit}
-                </Button>
+              <Link
+                href="/visit"
+                className="btn-accent w-full !min-h-[56px] text-[17px]"
+                style={{ textDecoration: "none" }}
+              >
+                {t.registers.newVisit}
               </Link>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

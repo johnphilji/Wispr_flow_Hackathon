@@ -180,7 +180,7 @@ button, a[role="button"] {
   overflow-x: clip;
 }
 
-/* Sidebar – plain white panel; full on laptops, icon rail on tablets, hidden on phones */
+/* Sidebar – dark panel; full on laptops, icon rail on tablets, hidden on phones */
 .sidebar {
   position: fixed;
   left: 0; top: 0; bottom: 0;
@@ -636,12 +636,15 @@ button, a[role="button"] {
   display: inline-flex;
   max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 3px;
   gap: 2px;
   border-radius: 999px;
   background: var(--bg-cream);
   border: 1px solid var(--border);
 }
+.seg::-webkit-scrollbar { display: none; }
 .seg-btn {
   padding: 6px 14px;
   min-height: 36px;

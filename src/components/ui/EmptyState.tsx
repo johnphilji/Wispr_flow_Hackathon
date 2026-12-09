@@ -16,10 +16,10 @@ export function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <div className="rounded-[24px] border border-line bg-surface-raised shadow-card text-center py-12 px-6 space-y-5 mt-4">
+    <div className="card text-center py-10 px-6 space-y-4 mt-2">
       <div
         aria-hidden="true"
-        className="mx-auto w-20 h-20 rounded-full bg-primary-tint flex items-center justify-center shadow-soft"
+        className="mx-auto w-16 h-16 rounded-full bg-primary-tint border border-line flex items-center justify-center"
       >
         <svg
           width="40"
