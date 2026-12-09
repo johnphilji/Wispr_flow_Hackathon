@@ -19,10 +19,10 @@ export function DraftReview({ draft }: DraftReviewProps) {
 
   return (
     <section aria-label="Captured fields so far" className="space-y-2">
-      <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wide px-1">
+      <h3 className="text-sm font-bold text-[#A1A1AA] uppercase tracking-wide px-1">
         Abhi Tak Mila / Captured So Far
       </h3>
-      <div className="bg-white rounded-xl border border-brand-border px-5 divide-y divide-brand-border">
+      <div className="bg-[#131315] rounded-xl border border-brand-border px-5 divide-y divide-brand-border">
         <FieldRow
           hindiLabel="Naam"
           englishLabel="Beneficiary Name"

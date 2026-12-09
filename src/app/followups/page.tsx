@@ -83,7 +83,7 @@ export default function FollowUpsPage() {
               className="px-4 py-2 rounded-full text-[14px] font-semibold transition-colors"
               style={
                 filter === tab
-                  ? { background: "var(--teal-800)", color: "#fff" }
+                  ? { background: "var(--teal-800)", color: "#0A0A0B" }
                   : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
               }
             >
@@ -104,15 +104,15 @@ export default function FollowUpsPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 sm:p-12 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-[#EEF3FA] text-[#1B3B6F] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-[#1C1C20] text-[#F4F4F5] flex items-center justify-center mx-auto">
               <CheckCircle2 size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#18212F]">
+            <h2 className="font-bold text-[18px] text-[#F4F4F5]">
               {filter === "pending"
                 ? t.followups.emptyPendingTitle
                 : t.followups.emptyAllTitle}
             </h2>
-            <p className="text-[14px] text-[#5B6576]">
+            <p className="text-[14px] text-[#A1A1AA]">
               {filter === "pending"
                 ? t.followups.emptyPendingSub
                 : t.followups.emptyAllSub}
@@ -145,20 +145,20 @@ export default function FollowUpsPage() {
                       const household = householdMap.get(fu.household_id);
                       const { label, cls } = getDueStatus(fu.due_date, t);
                       return (
-                        <tr key={fu.id} className="hover:bg-gray-50/70 transition-colors">
+                        <tr key={fu.id} className="hover:bg-[#1A1A1D]/70 transition-colors">
                           <td className="py-3.5 px-4 font-semibold text-[14px]">
                             <Link
                               href={householdHref(fu.household_id)}
-                              className="hover:underline text-[#18212F]"
+                              className="hover:underline text-[#F4F4F5]"
                               style={{ textDecoration: "none" }}
                             >
                               {household?.name ?? "—"}
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#5B6576]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
                             {fu.title}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#5B6576]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
                             {formatDisplayDate(fu.due_date)}
                           </td>
                           <td className="py-3.5 px-4">
@@ -200,7 +200,7 @@ export default function FollowUpsPage() {
                 return (
                   <div key={fu.id} className="card p-4 space-y-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="avatar avatar-md shrink-0 font-bold bg-[#EEF3FA] text-[#1B3B6F]">
+                      <div className="avatar avatar-md shrink-0 font-bold bg-[#1C1C20] text-[#F4F4F5]">
                         {initials}
                       </div>
 
@@ -208,7 +208,7 @@ export default function FollowUpsPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
                           <Link
                             href={householdHref(fu.household_id)}
-                            className="font-semibold text-[15px] text-[#18212F] hover:underline truncate min-w-0"
+                            className="font-semibold text-[15px] text-[#F4F4F5] hover:underline truncate min-w-0"
                           >
                             {household?.name ?? "—"}
                           </Link>
@@ -220,9 +220,9 @@ export default function FollowUpsPage() {
                             <span className={`${cls} shrink-0`}>{label}</span>
                           )}
                         </div>
-                        <p className="text-[14px] text-[#5B6576]">{fu.title}</p>
+                        <p className="text-[14px] text-[#A1A1AA]">{fu.title}</p>
                         {fu.note && (
-                          <p className="text-[13px] mt-1 italic text-[#8A94A3]">
+                          <p className="text-[13px] mt-1 italic text-[#75757F]">
                             {fu.note}
                           </p>
                         )}

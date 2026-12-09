@@ -25,14 +25,14 @@ export function DialogueBubble({ message, phase, isTypoCheck }: DialogueBubblePr
       className={[
         "rounded-2xl px-5 py-4 text-[18px] leading-relaxed border",
         isWarning
-          ? "bg-amber-50 border-amber-300 text-amber-900"
+          ? "bg-[#2A1F0B] border-[#5A3D14] text-[#F5B454]"
           : isConfirm
           ? "bg-teal-50 border-teal-300 text-teal-900"
-          : "bg-white border-brand-border text-brand-text",
+          : "bg-[#131315] border-brand-border text-brand-text",
       ].join(" ")}
     >
       {isWarning && (
-        <span className="block text-xs font-bold uppercase tracking-wide mb-1 text-amber-700">
+        <span className="block text-xs font-bold uppercase tracking-wide mb-1 text-[#F5B454]">
           Typo Check / Jaanch
         </span>
       )}

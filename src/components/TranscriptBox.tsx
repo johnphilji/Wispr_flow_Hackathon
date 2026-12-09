@@ -52,7 +52,7 @@ export function TranscriptBox({
         {isSimulated && (
           <span
             role="status"
-            className="inline-flex items-center gap-1 rounded-full bg-[#FDF1E0] text-[#7A4B00] px-3 py-1 text-caption font-semibold"
+            className="inline-flex items-center gap-1 rounded-full bg-[#2A1C0E] text-[#F5B454] px-3 py-1 text-caption font-semibold"
           >
             {t.visit.simulatedChip}
           </span>
@@ -60,7 +60,7 @@ export function TranscriptBox({
       </div>
 
       {isSimulated && (
-        <div className="bg-[#FDF1E0]/60 border-b border-line px-4 py-2 text-caption font-semibold text-[#7A4B00]">
+        <div className="bg-[#2A1C0E]/60 border-b border-line px-4 py-2 text-caption font-semibold text-[#F5B454]">
           {t.visit.simulatedBanner}
         </div>
       )}

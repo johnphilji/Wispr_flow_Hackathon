@@ -10,18 +10,26 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Primary brand (deep indigo-blue). Kept under the "teal" key so existing utility classes remap.
+        // Legacy "teal" key, remapped to the dark theme's neutral scale (high = bright).
         teal: {
-          50:  "#EEF3FA",
-          100: "#DCE5F4",
-          200: "#BCCDEA",
-          400: "#7396CF",
-          500: "#4673BA",
-          600: "#2E5BA3",
-          700: "#244B8A",
-          800: "#1B3B6F",
-          900: "#13294F",
-          950: "#0C1B36",
+          50:  "#1C1C20",
+          100: "#26262B",
+          200: "#34343A",
+          300: "#4A4A52",
+          400: "#71717A",
+          500: "#A1A1AA",
+          600: "#C9C9D1",
+          700: "#E4E4E7",
+          800: "#F4F4F5",
+          900: "#FFFFFF",
+          950: "#FFFFFF",
+        },
+        accent: {
+          DEFAULT: "#FF6A2B",
+          hover: "#FF7F47",
+          ink: "#140700",
+          soft: "#2A160D",
+          text: "#FF9A6B",
         },
         // Design system aliases
         bg: {
@@ -50,24 +58,25 @@ const config: Config = {
           ink: "var(--teal-800)",
         },
         rec: {
-          DEFAULT: "#C2412D",
-          tint: "#FBE7E1",
+          DEFAULT: "#E5484D",
+          tint: "#2E1512",
         },
-        danger: "#991B1B",
-        mint: "#E3EAF5",
-        peach: "#FCE9D8",
-        lavender: "#EAE7F7",
+        danger: "#FF8A70",
+        mint: "#16213A",
+        peach: "#2A1C0E",
+        lavender: "#1F1B2E",
         // Backward compat
         brand: {
           bg: "var(--bg-base)",
           text: "var(--text-primary)",
           border: "var(--border)",
-          warning: "#92400E",
-          error: "#991B1B",
+          warning: "#F5B454",
+          error: "#FF8A70",
           teal: "var(--teal-800)",
         },
       },
       fontFamily: {
+        display: ['"Inter Tight Variable"', '"Noto Sans Devanagari"', "system-ui", "sans-serif"],
         sans: [
           '"Plus Jakarta Sans Variable"',
           '"Plus Jakarta Sans"',
@@ -86,17 +95,17 @@ const config: Config = {
       },
       borderRadius: {
         input:  "12px",
-        card:   "14px",
-        sheet:  "18px",
+        card:   "18px",
+        sheet:  "22px",
         "2xl":  "16px",
         "3xl":  "20px",
       },
       boxShadow: {
         xs:   "0 1px 2px rgba(16,24,40,0.05)",
-        soft: "0 1px 3px rgba(16,24,40,0.06), 0 2px 4px rgba(16,24,40,0.04)",
-        warm: "0 4px 6px rgba(16,24,40,0.06), 0 2px 4px rgba(16,24,40,0.04)",
-        card: "0 10px 25px rgba(16,24,40,0.08), 0 4px 6px rgba(16,24,40,0.04)",
-        glow: "0 4px 12px rgba(27,59,111,0.18)",
+        soft: "0 1px 3px rgba(0,0,0,0.4)",
+        warm: "0 4px 12px rgba(0,0,0,0.45)",
+        card: "0 14px 40px rgba(0,0,0,0.55)",
+        glow: "0 4px 12px rgba(0,0,0,0.5)",
       },
       minHeight: {
         touch: "44px",

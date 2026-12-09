@@ -19,13 +19,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-white hover:bg-primary-press shadow-soft disabled:bg-bg-deep disabled:text-ink-faint disabled:shadow-none",
+    "bg-primary text-[#0A0A0B] hover:bg-primary-press shadow-soft disabled:bg-bg-deep disabled:text-ink-faint disabled:shadow-none",
   secondary:
     "bg-surface-raised text-ink border border-line hover:bg-bg-deep shadow-soft disabled:opacity-50",
   ghost:
     "bg-transparent text-primary-ink hover:bg-primary-tint disabled:text-ink-faint",
   danger:
-    "bg-danger text-white hover:opacity-90 shadow-soft disabled:opacity-50",
+    "bg-danger text-[#140700] hover:opacity-90 shadow-soft disabled:opacity-50",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

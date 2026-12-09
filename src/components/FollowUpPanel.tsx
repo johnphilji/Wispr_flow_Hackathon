@@ -163,8 +163,8 @@ export function FollowUpPanel({
                     act.status === "completed"
                       ? "bg-primary-tint text-primary-ink"
                       : act.status === "not_completed"
-                      ? "bg-[#FBE0D8] text-[#8A2E14]"
-                      : "bg-[#FDF1E0] text-[#7A4B00]",
+                      ? "bg-[#2E1512] text-[#FF8A70]"
+                      : "bg-[#2A1C0E] text-[#F5B454]",
                   ].join(" ")}
                 >
                   {act.status === "completed"
@@ -261,7 +261,7 @@ export function FollowUpPanel({
         {clarification && (
           <p
             role="alert"
-            className="text-caption font-semibold text-[#7A4B00] bg-[#FDF1E0] rounded-input px-3 py-2"
+            className="text-caption font-semibold text-[#F5B454] bg-[#2A1C0E] rounded-input px-3 py-2"
           >
             {clarification}
           </p>

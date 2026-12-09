@@ -49,7 +49,7 @@ export function PageShell({
               </button>
             ) : (
               <Link
-                href="/"
+                href="/dashboard"
                 aria-label="Home"
                 className="inline-flex items-center justify-center rounded-full min-w-[48px] min-h-[48px] text-ink hover:bg-bg-deep press-feedback"
               >

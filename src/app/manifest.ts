@@ -8,12 +8,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description:
       "Voice-first visit register for ASHA workers – Hindi, Hinglish, English, Marathi. Works offline once installed.",
     id: "/",
-    start_url: "/",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#F4F5F7",
-    theme_color: "#1B3B6F",
+    background_color: "#0A0A0B",
+    theme_color: "#0A0A0B",
     lang: "hi",
     categories: ["health", "medical", "productivity"],
     icons: [

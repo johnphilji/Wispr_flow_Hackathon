@@ -50,7 +50,7 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
       title={t.privacy.title}
     >
       <div className="space-y-4">
-        <ul className="space-y-2 text-[14px] list-disc list-inside text-[#18212F]">
+        <ul className="space-y-2 text-[14px] list-disc list-inside text-[#F4F4F5]">
           {t.home.privacyPoints.map((pt) => (
             <li key={pt}>{pt}</li>
           ))}
@@ -59,13 +59,13 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
         {deletedBanner && (
           <div
             role="status"
-            className="rounded-xl p-3 text-[14px] font-semibold bg-[#D1FAE5] text-[#065F46]"
+            className="rounded-xl p-3 text-[14px] font-semibold bg-[#0F2A1C] text-[#5EE0A0]"
           >
             {t.privacy.deletedBanner}
           </div>
         )}
 
-        <div className="border-t pt-4 space-y-3 border-[#E3E7ED]">
+        <div className="border-t pt-4 space-y-3 border-[#242428]">
           {!confirmDelete ? (
             <div className="flex flex-col sm:flex-row gap-2.5">
               <Button
@@ -80,7 +80,7 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
               </Button>
             </div>
           ) : (
-            <div className="rounded-xl p-4 space-y-3 bg-[#FEE2E2] text-[#991B1B]">
+            <div className="rounded-xl p-4 space-y-3 bg-[#2E1512] text-[#FF8A70]">
               <p className="text-[14px] font-semibold">
                 {t.privacy.confirmPrompt}
               </p>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/inter-tight";
 import "@fontsource/noto-sans-devanagari/400.css";
 import "@fontsource/noto-sans-devanagari/500.css";
 import "@fontsource/noto-sans-devanagari/600.css";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "Voice-first digital companion for ASHA workers – record household visits in Hindi, Hinglish, English or Marathi.",
   applicationName: "ASHA Saathi",
-  appleWebApp: { capable: true, title: "ASHA Saathi", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "ASHA Saathi", statusBarStyle: "black" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
@@ -23,7 +24,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#1B3B6F",
+  themeColor: "#0A0A0B",
 };
 
 export default function RootLayout({

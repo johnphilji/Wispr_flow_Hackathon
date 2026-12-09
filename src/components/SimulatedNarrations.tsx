@@ -34,10 +34,10 @@ export function SimulatedNarrations({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-300 rounded-full px-2 py-0.5">
+        <span className="text-xs font-bold text-[#F5B454] bg-[#2A1F0B] border border-[#5A3D14] rounded-full px-2 py-0.5">
           ⚠️ Demo only
         </span>
-        <p className="text-xs text-gray-500">Simulated narrations – not live voice</p>
+        <p className="text-xs text-[#A1A1AA]">Simulated narrations – not live voice</p>
       </div>
       <div className="grid gap-2">
         {DEMO_NARRATIONS.map((demo) => (
@@ -47,7 +47,7 @@ export function SimulatedNarrations({
             disabled={disabled}
             onClick={() => onSelect(demo.text)}
             className={[
-              "text-left rounded-xl border border-brand-border bg-white px-4 py-3",
+              "text-left rounded-xl border border-brand-border bg-[#131315] px-4 py-3",
               "text-[16px] text-brand-text hover:border-teal-700 hover:bg-teal-50",
               "min-h-[56px] transition-colors",
               "focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700",
@@ -55,7 +55,7 @@ export function SimulatedNarrations({
             ].join(" ")}
           >
             <p className="font-semibold text-sm text-teal-800">{demo.label}</p>
-            <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{demo.text}</p>
+            <p className="text-xs text-[#A1A1AA] mt-0.5 line-clamp-2">{demo.text}</p>
           </button>
         ))}
       </div>

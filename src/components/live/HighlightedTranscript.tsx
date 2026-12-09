@@ -20,15 +20,15 @@ interface HighlightedTranscriptProps {
 }
 
 const FIELD_SPAN_STYLE: Record<LiveField, string> = {
-  woman_name: "bg-[#E3EAF5] text-[#244B8A]",
-  pregnancy_month: "bg-[#FDF1E0] text-[#7A4B00]",
-  weight_kg: "bg-[#E3EAF5] text-[#244B8A]",
-  iron_given: "bg-[#E4E7EC] text-[#18212F]",
-  hemoglobin: "bg-[#FBE0D8] text-[#8A2E14]",
-  next_visit: "bg-[#FDF1E0] text-[#7A4B00]",
-  last_visit_date: "bg-[#E4E7EC] text-[#5B6170]",
-  blood_pressure: "bg-[#E3EAF5] text-[#244B8A]",
-  visit_date: "bg-[#E4E7EC] text-[#5B6170]",
+  woman_name: "bg-[#16213A] text-[#F4F4F5]",
+  pregnancy_month: "bg-[#2A1C0E] text-[#F5B454]",
+  weight_kg: "bg-[#16213A] text-[#F4F4F5]",
+  iron_given: "bg-[#26262B] text-[#F4F4F5]",
+  hemoglobin: "bg-[#2E1512] text-[#FF8A70]",
+  next_visit: "bg-[#2A1C0E] text-[#F5B454]",
+  last_visit_date: "bg-[#26262B] text-[#A1A1AA]",
+  blood_pressure: "bg-[#16213A] text-[#F4F4F5]",
+  visit_date: "bg-[#26262B] text-[#A1A1AA]",
 };
 
 interface SpanSegment {
@@ -117,7 +117,7 @@ export function HighlightedTranscript({
 
         <div className="flex items-center gap-2">
           {inputMode === "simulated" && (
-            <span className="rounded-full bg-[#FDF1E0] text-[#7A4B00] px-2.5 py-0.5 text-caption font-semibold">
+            <span className="rounded-full bg-[#2A1C0E] text-[#F5B454] px-2.5 py-0.5 text-caption font-semibold">
               {t.visit.simulatedChip}
             </span>
           )}
@@ -133,7 +133,7 @@ export function HighlightedTranscript({
       </div>
 
       {inputMode === "simulated" && (
-        <div className="bg-[#FDF1E0]/60 border-b border-line px-4 py-2 text-caption font-semibold text-[#7A4B00]">
+        <div className="bg-[#2A1C0E]/60 border-b border-line px-4 py-2 text-caption font-semibold text-[#F5B454]">
           Simulated demo narration – not live voice
         </div>
       )}

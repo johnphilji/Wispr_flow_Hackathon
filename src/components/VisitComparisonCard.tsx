@@ -109,7 +109,7 @@ export function VisitComparisonCard({
 
           const badgeClass =
             item.kind === "changed"
-              ? "bg-[#FDF1E0] text-[#7A4B00]"
+              ? "bg-[#2A1C0E] text-[#F5B454]"
               : item.kind === "newly_recorded"
               ? "bg-primary-tint text-primary-ink"
               : "bg-bg-deep text-ink-soft";

@@ -23,15 +23,15 @@ export function bucketBadge(bucket: DueBucket, t: Translations): { label: string
   const d = t.ops.due;
   switch (bucket) {
     case "overdue":
-      return { label: d.bucketOverdue, cls: "badge badge-red", dot: "#C2412D" };
+      return { label: d.bucketOverdue, cls: "badge badge-red", dot: "#FF5A47" };
     case "today":
-      return { label: d.bucketToday, cls: "badge badge-orange", dot: "#E8891A" };
+      return { label: d.bucketToday, cls: "badge badge-orange", dot: "#FF6A2B" };
     case "week":
-      return { label: d.bucketWeek, cls: "badge badge-teal", dot: "#4673BA" };
+      return { label: d.bucketWeek, cls: "badge badge-teal", dot: "#8AB4FF" };
     case "later":
-      return { label: d.bucketLater, cls: "badge badge-grey", dot: "#8A94A3" };
+      return { label: d.bucketLater, cls: "badge badge-grey", dot: "#75757F" };
     default:
-      return { label: d.bucketNoDate, cls: "badge badge-grey", dot: "#8A94A3" };
+      return { label: d.bucketNoDate, cls: "badge badge-grey", dot: "#75757F" };
   }
 }
 

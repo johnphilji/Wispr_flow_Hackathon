@@ -53,6 +53,134 @@ export function useAppLang(): [AppLang, (next: AppLang) => void] {
   ];
 }
 
+/** Copy for the public landing page (/). */
+export interface LandingCopy {
+  navHow: string;
+  navFeatures: string;
+  navPrivacy: string;
+  login: string;
+  eyebrow: string;
+  heroLines: [string, string, string];
+  heroSub: string;
+  ctaSecondary: string;
+  loginNote: string;
+  howTitle: string;
+  steps: { title: string; body: string }[];
+  featuresTitle: string;
+  features: { title: string; body: string }[];
+  honestyTitle: string;
+  honestyPoints: string[];
+  finalLines: [string, string];
+}
+
+export const LANDING: Record<AppLang, LandingCopy> = {
+  hi: {
+    navHow: "Kaise kaam karta hai",
+    navFeatures: "Suvidhayein",
+    navPrivacy: "Privacy",
+    login: "Log in",
+    eyebrow: "ASHA karyakartaon ke liye",
+    heroLines: ["Visit boliye.", "Register hum", "bharenge."],
+    heroSub:
+      "Awaaz se chalne wala saathi. Hindi, Hinglish, English ya Marathi mein boliye – ASHA Saathi visit register bharta hai, har parivaar ki pichhli visit yaad rakhta hai aur adhoore follow-up aage le jaata hai.",
+    ctaSecondary: "Kaise kaam karta hai",
+    loginNote: "Sign-in jald aa raha hai – abhi Log in isi phone par app kholta hai.",
+    howTitle: "Teen kadam",
+    steps: [
+      { title: "Boliye", body: "Mic dabayein aur visit apne shabdon mein batayein. Chahein to type bhi kar sakti hain." },
+      { title: "Jaanchiye", body: "Bolte hi khaane bharte jaate hain. 'Saatva nahi, aathva' jaisa sudhaar samajh aata hai; jo saaf nahi hai woh poocha jaata hai, andaaza nahi lagaya jaata." },
+      { title: "Pakka kariye", body: "Dekhiye, pichhli visit ke follow-up band kariye aur save kariye. Parivaar ki timeline isi phone par update hoti hai." },
+    ],
+    featuresTitle: "Field ke liye bana",
+    features: [
+      { title: "Live register", body: "Bolte waqt register bharta hua dikhta hai." },
+      { title: "Parivaar ki nirantarta", body: "Pichhli pakki visit se kya badla, turant dikhta hai." },
+      { title: "Due list", body: "Aaj aur is hafte ke ghar, gaon ke hisaab se." },
+      { title: "Navjaat schedule", body: "Aapki di hui delivery taareekh se HBNC visit ki taareekhein." },
+      { title: "Bina internet", body: "Install ke baad register, due list aur backup offline chalte hain. Awaaz ke liye internet chahiye; type karna hamesha chalta hai." },
+      { title: "Backup aur restore", body: "Backup file save karein aur kisi bhi phone par wapas laayein." },
+    ],
+    honestyTitle: "Imaandaari se bana",
+    honestyPoints: [
+      "Records isi phone ke browser mein rehte hain – koi server nahi, abhi koi account nahi.",
+      "Koi diagnosis ya chikitsa salah nahi – sirf wahi jo aapne darj kiya.",
+      "Jo value boli nahi gayi woh khaali rehti hai; kuch banaya nahi jaata.",
+      "Register ke layout sirf udaharan hain, sarkari register nahi.",
+    ],
+    finalLines: ["Aaj ke daure ke", "liye taiyaar?"],
+  },
+  en: {
+    navHow: "How it works",
+    navFeatures: "Features",
+    navPrivacy: "Privacy",
+    login: "Log in",
+    eyebrow: "For ASHA workers",
+    heroLines: ["Speak the visit.", "We fill the", "register."],
+    heroSub:
+      "A voice-first companion for community health workers. Speak in Hindi, Hinglish, English or Marathi – ASHA Saathi fills the visit register, remembers each household's last visit and carries unfinished follow-ups forward.",
+    ctaSecondary: "How it works",
+    loginNote: "Sign-in is coming soon – for now, Log in opens the app on this device.",
+    howTitle: "Three steps",
+    steps: [
+      { title: "Speak", body: "Tap the mic and describe the visit in your own words. You can always type instead." },
+      { title: "Check", body: "Fields fill in as you talk. Corrections like 'saatva nahi, aathva' are understood; anything unclear is asked, never guessed." },
+      { title: "Confirm", body: "Review, close last visit's follow-ups and save. The household timeline updates on this device." },
+    ],
+    featuresTitle: "Built for the field",
+    features: [
+      { title: "Live register", body: "Watch the register fill in while you speak." },
+      { title: "Household continuity", body: "See what changed since the last confirmed visit." },
+      { title: "Due list", body: "Today's and this week's homes, grouped by village." },
+      { title: "Newborn schedule", body: "HBNC visit dates planned from the delivery date you enter." },
+      { title: "Works without internet", body: "Registers, due list and backups work offline once installed. Live voice needs internet; typing always works." },
+      { title: "Backup & restore", body: "Save a backup file and restore it on any phone." },
+    ],
+    honestyTitle: "Honest by design",
+    honestyPoints: [
+      "Records stay in this browser on this device – no server, no account yet.",
+      "No diagnosis or medical advice – only what you recorded.",
+      "Values you didn't say stay empty; nothing is invented.",
+      "Register layouts are illustrative, not an official government register.",
+    ],
+    finalLines: ["Ready for today's", "rounds?"],
+  },
+  mr: {
+    navHow: "कसे काम करते",
+    navFeatures: "सुविधा",
+    navPrivacy: "गोपनीयता",
+    login: "लॉग इन",
+    eyebrow: "आशा कार्यकर्त्यांसाठी",
+    heroLines: ["भेट बोला.", "रजिस्टर आम्ही", "भरतो."],
+    heroSub:
+      "आवाजावर चालणारा साथी. हिंदी, हिंग्लिश, इंग्रजी किंवा मराठीत बोला – ASHA Saathi भेटीचे रजिस्टर भरते, प्रत्येक कुटुंबाची मागील भेट लक्षात ठेवते आणि अपूर्ण पाठपुरावे पुढे नेते.",
+    ctaSecondary: "कसे काम करते",
+    loginNote: "साइन-इन लवकरच येत आहे – सध्या लॉग इन याच फोनवर ॲप उघडते.",
+    howTitle: "तीन पायऱ्या",
+    steps: [
+      { title: "बोला", body: "माइक दाबा आणि भेट आपल्या शब्दांत सांगा. हवे तर टाइपही करू शकता." },
+      { title: "तपासा", body: "बोलताच रकाने भरत जातात. 'सातवा नाही, आठवा' अशी दुरुस्ती समजते; जे स्पष्ट नाही ते विचारले जाते, अंदाज लावला जात नाही." },
+      { title: "पक्के करा", body: "तपासा, मागील भेटीचे पाठपुरावे बंद करा आणि जतन करा. कुटुंबाची टाइमलाइन याच फोनवर अपडेट होते." },
+    ],
+    featuresTitle: "फील्डसाठी बनवलेले",
+    features: [
+      { title: "लाइव्ह रजिस्टर", body: "बोलताना रजिस्टर भरताना दिसते." },
+      { title: "कुटुंबाची सातत्यता", body: "मागील पक्क्या भेटीपासून काय बदलले ते लगेच दिसते." },
+      { title: "देय यादी", body: "आज आणि या आठवड्यातील घरे, गावानुसार." },
+      { title: "नवजात वेळापत्रक", body: "तुम्ही दिलेल्या प्रसूती तारखेवरून HBNC भेटींच्या तारखा." },
+      { title: "इंटरनेटशिवाय", body: "इन्स्टॉल केल्यावर रजिस्टर, देय यादी आणि बॅकअप ऑफलाइन चालतात. आवाजासाठी इंटरनेट लागते; टाइप करणे नेहमी चालते." },
+      { title: "बॅकअप आणि पुनर्संचय", body: "बॅकअप फाइल जतन करा आणि कोणत्याही फोनवर परत आणा." },
+    ],
+    honestyTitle: "प्रामाणिकपणे बनवलेले",
+    honestyPoints: [
+      "नोंदी याच फोनच्या ब्राउझरमध्ये राहतात – सर्व्हर नाही, सध्या खाते नाही.",
+      "कोणतेही निदान किंवा वैद्यकीय सल्ला नाही – फक्त तुम्ही नोंदवलेले.",
+      "न सांगितलेली माहिती रिकामी राहते; काहीही बनवले जात नाही.",
+      "रजिस्टरचे लेआउट फक्त उदाहरण आहेत, अधिकृत सरकारी रजिस्टर नाही.",
+    ],
+    finalLines: ["आजच्या फेरीसाठी", "तयार?"],
+  },
+};
+
 export interface Translations {
   disclaimerBold: string;
   disclaimerRest: string;
@@ -409,6 +537,7 @@ export interface Translations {
       overviewTitle: string;
     };
   };
+  landing: LandingCopy;
 }
 
 export const TRANSLATIONS: Record<AppLang, Translations> = {
@@ -790,6 +919,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
         overviewTitle: "Ek nazar mein",
       },
     },
+    landing: LANDING.hi,
   },
 
   en: {
@@ -1170,6 +1300,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
         overviewTitle: "At a glance",
       },
     },
+    landing: LANDING.en,
   },
 
   mr: {
@@ -1550,6 +1681,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
         overviewTitle: "एका नजरेत",
       },
     },
+    landing: LANDING.mr,
   },
 };
 

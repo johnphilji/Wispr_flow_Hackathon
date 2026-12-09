@@ -54,9 +54,9 @@ export function FieldCard({
         highlighted
           ? "ring-2 ring-primary bg-primary-tint/30"
           : meta.status === "needs_check"
-          ? "border-[#8A2E14]/40 bg-[#FBE0D8]/20"
+          ? "border-[#FF8A70]/40 bg-[#2E1512]/20"
           : meta.status === "assumed"
-          ? "border-[#7A4B00]/40 bg-[#FDF1E0]/35"
+          ? "border-[#F5B454]/40 bg-[#2A1C0E]/35"
           : "",
       ]
         .filter(Boolean)
@@ -79,7 +79,7 @@ export function FieldCard({
       </p>
 
       {meta.note && (
-        <p className="text-caption text-[#7A4B00] font-semibold">{meta.note}</p>
+        <p className="text-caption text-[#F5B454] font-semibold">{meta.note}</p>
       )}
 
       {meta.source_phrase && (

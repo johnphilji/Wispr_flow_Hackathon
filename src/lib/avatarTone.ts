@@ -3,12 +3,12 @@
  */
 
 const TONES: ReadonlyArray<{ bg: string; fg: string }> = [
-  { bg: "#E3EAF5", fg: "#1B3B6F" }, // indigo
-  { bg: "#FBEBD7", fg: "#8A4A00" }, // saffron
-  { bg: "#F3E3E8", fg: "#8C2F4B" }, // rose
-  { bg: "#E6E8EC", fg: "#3A4352" }, // slate
-  { bg: "#F4E6DC", fg: "#8A4123" }, // clay
-  { bg: "#E9E5F2", fg: "#4F3F7A" }, // violet-grey
+  { bg: "#16213A", fg: "#8AB4FF" }, // blue
+  { bg: "#2A160D", fg: "#FF9A6B" }, // orange
+  { bg: "#2A1420", fg: "#F49AC1" }, // rose
+  { bg: "#1F1F24", fg: "#C9C9D1" }, // graphite
+  { bg: "#2A1A12", fg: "#E8A47A" }, // clay
+  { bg: "#1F1B2E", fg: "#C4B5FD" }, // violet
 ];
 
 export function avatarTone(name: string): { bg: string; fg: string } {

@@ -13,8 +13,8 @@ interface ToastProps {
 
 const TONE_CLASSES = {
   success: "bg-primary-tint text-primary-ink border-primary/30",
-  warning: "bg-[#FDF1E0] text-[#7A4B00] border-[#7A4B00]/30",
-  error: "bg-[#FBE0D8] text-[#8A2E14] border-[#8A2E14]/30",
+  warning: "bg-[#2A1C0E] text-[#F5B454] border-[#F5B454]/30",
+  error: "bg-[#2E1512] text-[#FF8A70] border-[#FF8A70]/30",
 };
 
 const TONE_ICONS = {

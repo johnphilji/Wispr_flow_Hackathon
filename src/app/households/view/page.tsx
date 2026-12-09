@@ -87,13 +87,13 @@ function HouseholdDetailInner() {
           </div>
         ) : !profile ? (
           <div className="card p-8 sm:p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[#EEF3FA] text-[#1B3B6F] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-[#1C1C20] text-[#F4F4F5] flex items-center justify-center mx-auto">
               <Users size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#18212F]">
+            <h2 className="font-bold text-[18px] text-[#F4F4F5]">
               {t.households.notFoundTitle}
             </h2>
-            <p className="text-[14px] text-[#5B6576]">
+            <p className="text-[14px] text-[#A1A1AA]">
               {t.households.notFoundSubtitle}
             </p>
             <div className="pt-2">
@@ -116,6 +116,15 @@ function HouseholdDetailInner() {
                   {initials(profile.name)}
                 </div>
                 <div className="min-w-0">
+                  <p className="label-caps mb-1">
+                    {t.nav.households}
+                    {profile.village && (
+                      <>
+                        <span className="sep">/</span>
+                        {profile.village}
+                      </>
+                    )}
+                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="page-title truncate">
                       {profile.name}
@@ -124,7 +133,7 @@ function HouseholdDetailInner() {
                       <span className="badge badge-amber">{t.dashboard.demoBadge}</span>
                     )}
                   </div>
-                  <p className="text-[13px] sm:text-[14px] mt-1 text-[#5B6576] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <p className="text-[13px] sm:text-[14px] mt-1 text-[#A1A1AA] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span>{t.households.visitsCount(timeline.length)}</span>
                     {profile.village && (
                       <span className="inline-flex items-center gap-1">
@@ -176,11 +185,11 @@ function HouseholdDetailInner() {
                 <div className="card p-4 sm:p-5 space-y-4 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-bold text-[16px] text-[#18212F]">
+                      <h2 className="font-bold text-[16px] text-[#F4F4F5]">
                         {t.households.prevVisitTitle}
                       </h2>
                       {previousVisit && (
-                        <p className="text-[13px] text-[#5B6576]">
+                        <p className="text-[13px] text-[#A1A1AA]">
                           {formatDisplayDate(
                             previousVisit.values?.visit_date ?? previousVisit.visit_date
                           )}
@@ -193,29 +202,29 @@ function HouseholdDetailInner() {
                   </div>
 
                   {!previousVisit ? (
-                    <p className="text-[14px] py-3 text-[#5B6576]">
+                    <p className="text-[14px] py-3 text-[#A1A1AA]">
                       {t.households.noPrevVisit}
                     </p>
                   ) : (
                     <>
                       <div className="grid grid-cols-2 gap-2.5">
-                        <div className="rounded-xl p-3 bg-[#F8F9FB]">
-                          <p className="text-[12px] text-[#5B6576]">{t.fields.pregnancy_month}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-[#18212F]">
+                        <div className="rounded-xl p-3 bg-[#1A1A1D]">
+                          <p className="text-[12px] text-[#A1A1AA]">{t.fields.pregnancy_month}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#F4F4F5]">
                             {previousVisit.values?.pregnancy_month ?? "—"}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3 bg-[#F8F9FB]">
-                          <p className="text-[12px] text-[#5B6576]">{t.fields.weight_kg}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-[#18212F]">
+                        <div className="rounded-xl p-3 bg-[#1A1A1D]">
+                          <p className="text-[12px] text-[#A1A1AA]">{t.fields.weight_kg}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#F4F4F5]">
                             {previousVisit.values?.weight_kg !== undefined
                               ? `${previousVisit.values.weight_kg} kg`
                               : "—"}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3 bg-[#F8F9FB]">
-                          <p className="text-[12px] text-[#5B6576]">{t.fields.iron_given}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-[#18212F]">
+                        <div className="rounded-xl p-3 bg-[#1A1A1D]">
+                          <p className="text-[12px] text-[#A1A1AA]">{t.fields.iron_given}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#F4F4F5]">
                             {previousVisit.values?.iron_given === true
                               ? t.values.yes
                               : previousVisit.values?.iron_given === false
@@ -223,9 +232,9 @@ function HouseholdDetailInner() {
                               : "—"}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3 bg-[#F8F9FB]">
-                          <p className="text-[12px] text-[#5B6576]">{t.fields.hemoglobin}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-[#18212F]">
+                        <div className="rounded-xl p-3 bg-[#1A1A1D]">
+                          <p className="text-[12px] text-[#A1A1AA]">{t.fields.hemoglobin}</p>
+                          <p className="font-bold text-[16px] mt-0.5 text-[#F4F4F5]">
                             {previousVisit.values?.hemoglobin === "not_recorded"
                               ? t.values.notChecked
                               : previousVisit.values?.hemoglobin !== undefined
@@ -236,7 +245,7 @@ function HouseholdDetailInner() {
                       </div>
                       <Link
                         href={recordHref(previousVisit.id)}
-                        className="inline-block text-[13px] font-semibold text-[#1B3B6F]"
+                        className="inline-block text-[13px] font-semibold text-[#F4F4F5]"
                         style={{ textDecoration: "none" }}
                       >
                         {t.households.viewFullRecord}
@@ -261,7 +270,7 @@ function HouseholdDetailInner() {
               <div className="space-y-4">
                 {timeline.length === 0 ? (
                   <div className="card p-8 text-center">
-                    <p className="text-[14px] text-[#5B6576]">
+                    <p className="text-[14px] text-[#A1A1AA]">
                       {t.households.noPrevVisit}
                     </p>
                   </div>
@@ -273,18 +282,18 @@ function HouseholdDetailInner() {
                       return (
                         <div key={rec.id} className="relative">
                           <span
-                            className="absolute -left-[22px] top-5 w-3 h-3 rounded-full border-2 border-white bg-[#2E5BA3]"
+                            className="absolute -left-[22px] top-5 w-3 h-3 rounded-full border-2 border-[#131315] bg-[#8AB4FF]"
                           />
                           <Link href={recordHref(rec.id)} style={{ textDecoration: "none" }}>
                             <div className="card card-hover p-4 space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-bold text-[15px] text-[#18212F]">
+                                <span className="font-bold text-[15px] text-[#F4F4F5]">
                                   {formatDisplayDate(date)}
                                 </span>
                                 <InputModeTag mode={rec.input_mode} size="sm" />
                               </div>
                               {rec.raw_narration && (
-                                <p className="text-[14px] line-clamp-2 text-[#5B6576]">
+                                <p className="text-[14px] line-clamp-2 text-[#A1A1AA]">
                                   {rec.raw_narration}
                                 </p>
                               )}

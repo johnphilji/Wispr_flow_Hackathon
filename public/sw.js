@@ -9,13 +9,14 @@
  * Bump CACHE_VERSION when changing this file's caching behaviour.
  */
 
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v4";
 const CACHE_NAME = `asha-saathi-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const MAX_RUNTIME_ENTRIES = 250;
 
 const PRECACHE_PAGES = [
   "/",
+  "/dashboard",
   "/visit",
   "/households",
   "/households/view",

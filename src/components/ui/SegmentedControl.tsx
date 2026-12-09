@@ -42,7 +42,7 @@ export function SegmentedControl<T extends string>({
             className={[
               "flex-1 rounded-full px-4 py-2.5 min-h-[48px] text-secondary font-semibold press-feedback",
               active
-                ? "bg-surface-raised text-ink shadow-soft"
+                ? "bg-white text-[#0A0A0B]"
                 : "text-ink-soft hover:text-ink",
             ].join(" ")}
           >

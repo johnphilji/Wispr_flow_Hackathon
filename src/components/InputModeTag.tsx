@@ -16,9 +16,9 @@ interface InputModeTagProps {
 
 const modeStyles: Record<InputMode, string> = {
   microphone: "bg-teal-50 text-teal-800 border-teal-300",
-  microphone_edited: "bg-blue-50 text-blue-800 border-blue-300",
-  typed: "bg-gray-100 text-gray-700 border-gray-300",
-  simulated: "bg-amber-100 text-amber-800 border-amber-400",
+  microphone_edited: "bg-[#16213A] text-[#8AB4FF] border-[#2B3F66]",
+  typed: "bg-[#1A1A1D] text-[#D4D4D8] border-[#34343A]",
+  simulated: "bg-[#2A1F0B] text-[#F5B454] border-[#5A3D14]",
 };
 
 const modeIcons: Record<InputMode, string> = {

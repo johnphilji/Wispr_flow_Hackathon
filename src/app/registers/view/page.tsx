@@ -239,7 +239,7 @@ function RegisterDetailInner() {
                   size="md"
                   fullWidth
                   onClick={() => setDeleteSheetOpen(true)}
-                  className="text-danger hover:bg-[#FBE0D8]"
+                  className="text-danger hover:bg-[#2E1512]"
                 >
                   <Icon name="trash" size={18} />
                   <span>{t.registers.deleteBtn}</span>

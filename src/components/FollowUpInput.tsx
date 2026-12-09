@@ -50,7 +50,7 @@ export function FollowUpInput({
         aria-label="Follow-up answer"
         className={[
           "flex-1 rounded-xl border border-brand-border px-4 py-3 text-[18px] text-brand-text",
-          "placeholder:text-gray-400 bg-white",
+          "placeholder:text-[#A1A1AA] bg-[#131315]",
           "focus:outline-none focus:ring-2 focus:ring-teal-700 focus:border-teal-700",
           "min-h-[56px]",
           disabled ? "opacity-50 cursor-not-allowed" : "",
@@ -62,7 +62,7 @@ export function FollowUpInput({
         disabled={disabled || !value.trim()}
         aria-label="Submit answer"
         className={[
-          "rounded-xl px-5 font-bold text-white min-h-[56px] min-w-[56px]",
+          "rounded-xl px-5 font-bold text-[#0A0A0B] min-h-[56px] min-w-[56px]",
           "bg-brand-teal hover:bg-teal-800 active:scale-95 transition-colors",
           "disabled:opacity-40 disabled:cursor-not-allowed",
           "focus-visible:outline focus-visible:outline-4 focus-visible:outline-teal-700",

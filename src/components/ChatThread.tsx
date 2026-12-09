@@ -220,7 +220,7 @@ export function ChatThread({
             type="submit"
             disabled={!inputValue.trim()}
             aria-label="Send answer"
-            className="rounded-input bg-primary text-white font-bold min-w-[56px] min-h-[56px] flex items-center justify-center hover:bg-primary-press disabled:bg-bg-deep disabled:text-ink-faint press-feedback shrink-0"
+            className="rounded-input bg-primary text-[#0A0A0B] font-bold min-w-[56px] min-h-[56px] flex items-center justify-center hover:bg-primary-press disabled:bg-bg-deep disabled:text-ink-faint press-feedback shrink-0"
           >
             <Icon name="send" size={20} />
           </button>

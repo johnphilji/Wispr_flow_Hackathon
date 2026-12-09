@@ -52,7 +52,7 @@ export function AppHeader({
         <div className="w-12 flex items-center justify-end">
           {showHome && (
             <Link
-              href="/"
+              href="/dashboard"
               aria-label="Home"
               className="flex items-center justify-center rounded-full min-w-[44px] min-h-[44px] text-ink-soft hover:text-ink hover:bg-bg-deep press-feedback shrink-0 transition-colors"
             >

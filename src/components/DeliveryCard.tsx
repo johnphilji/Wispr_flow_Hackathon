@@ -52,14 +52,14 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
   return (
     <section className="card p-4 sm:p-5 space-y-3 min-w-0">
       <div className="flex items-center gap-2.5">
-        <div className="w-9 h-9 rounded-full bg-[#FBE5D6] text-[#C8643C] flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-full bg-[#2A1C0E] text-[#FF8A70] flex items-center justify-center shrink-0">
           <Baby size={18} aria-hidden="true" />
         </div>
-        <h2 className="font-bold text-[16px] text-[#18212F] min-w-0">{h.title}</h2>
+        <h2 className="font-bold text-[16px] text-[#F4F4F5] min-w-0">{h.title}</h2>
       </div>
 
       {profile.delivery_date && (
-        <p className="text-[14px] font-semibold text-[#18212F]">
+        <p className="text-[14px] font-semibold text-[#F4F4F5]">
           {h.recordedLine(
             formatDisplayDate(profile.delivery_date),
             placeLabel(profile.delivery_place ?? "institutional")
@@ -67,14 +67,14 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
         </p>
       )}
       {result && (
-        <p role="status" className="rounded-xl p-2.5 text-[14px] font-semibold bg-[#D1FAE5] text-[#065F46]">
+        <p role="status" className="rounded-xl p-2.5 text-[14px] font-semibold bg-[#0F2A1C] text-[#5EE0A0]">
           {result}
         </p>
       )}
 
       {!open ? (
         <>
-          {!profile.delivery_date && <p className="text-[14px] text-[#5B6576]">{h.intro}</p>}
+          {!profile.delivery_date && <p className="text-[14px] text-[#A1A1AA]">{h.intro}</p>}
           <button
             type="button"
             onClick={() => {
@@ -91,7 +91,7 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
       ) : (
         <div className="space-y-3">
           <label className="block space-y-1" htmlFor={`delivery-date-${profile.id}`}>
-            <span className="text-[13px] font-semibold text-[#18212F]">{h.deliveryDate}</span>
+            <span className="text-[13px] font-semibold text-[#F4F4F5]">{h.deliveryDate}</span>
             <input
               id={`delivery-date-${profile.id}`}
               type="date"
@@ -102,11 +102,11 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
             />
           </label>
           {date !== "" && !valid && (
-            <p className="text-[13px] font-semibold text-[#991B1B]">{h.futureDateError}</p>
+            <p className="text-[13px] font-semibold text-[#FF8A70]">{h.futureDateError}</p>
           )}
 
           <fieldset className="space-y-1.5">
-            <legend className="text-[13px] font-semibold text-[#18212F] mb-1">{h.place}</legend>
+            <legend className="text-[13px] font-semibold text-[#F4F4F5] mb-1">{h.place}</legend>
             <div className="flex flex-wrap gap-2">
               {(["institutional", "home"] as const).map((p) => (
                 <button
@@ -117,7 +117,7 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
                   className="px-4 py-2 rounded-full text-[14px] font-semibold min-h-[40px]"
                   style={
                     place === p
-                      ? { background: "var(--teal-800)", color: "#fff" }
+                      ? { background: "var(--teal-800)", color: "#0A0A0B" }
                       : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
                   }
                 >
@@ -128,8 +128,8 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
           </fieldset>
 
           {preview.length > 0 && (
-            <div className="rounded-xl bg-[#F8F9FB] p-3 space-y-2">
-              <p className="text-[13px] font-semibold text-[#18212F]">{h.previewTitle}</p>
+            <div className="rounded-xl bg-[#1A1A1D] p-3 space-y-2">
+              <p className="text-[13px] font-semibold text-[#F4F4F5]">{h.previewTitle}</p>
               <ul className="flex flex-wrap gap-1.5">
                 {preview.map((v) => (
                   <li
@@ -140,11 +140,11 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
                   </li>
                 ))}
               </ul>
-              {skippedCount > 0 && <p className="text-[12px] text-[#92400E]">{h.skippedNote(skippedCount)}</p>}
+              {skippedCount > 0 && <p className="text-[12px] text-[#F5B454]">{h.skippedNote(skippedCount)}</p>}
             </div>
           )}
 
-          <p className="text-[12px] text-[#5B6576]">{h.guidanceNote}</p>
+          <p className="text-[12px] text-[#A1A1AA]">{h.guidanceNote}</p>
 
           <div className="flex flex-col sm:flex-row gap-2">
             <button type="button" disabled={!valid} onClick={handleSchedule} className="btn-primary w-full sm:w-auto disabled:opacity-50">

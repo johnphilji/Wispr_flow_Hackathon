@@ -96,7 +96,7 @@ export default function RegistersPage() {
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors"
                 style={
                   filter === tab.id
-                    ? { background: "var(--teal-800)", color: "#fff" }
+                    ? { background: "var(--teal-800)", color: "#0A0A0B" }
                     : { background: "var(--bg-cream)", color: "var(--text-secondary)" }
                 }
               >
@@ -105,7 +105,7 @@ export default function RegistersPage() {
             ))}
           </div>
 
-          <p className="text-[13px] text-[#5B6576]">
+          <p className="text-[13px] text-[#A1A1AA]">
             {t.registerList.showing(filtered.length)}
           </p>
         </div>
@@ -118,15 +118,15 @@ export default function RegistersPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 sm:p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[#EEF3FA] text-[#1B3B6F] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-[#1C1C20] text-[#F4F4F5] flex items-center justify-center mx-auto">
               <BookOpen size={22} />
             </div>
-            <h2 className="font-bold text-[18px] text-[#18212F]">
+            <h2 className="font-bold text-[18px] text-[#F4F4F5]">
               {search || filter !== "all"
                 ? t.registerList.emptyMatchTitle
                 : t.registers.emptyTitle}
             </h2>
-            <p className="text-[14px] text-[#5B6576]">
+            <p className="text-[14px] text-[#A1A1AA]">
               {search || filter !== "all"
                 ? t.registerList.emptyMatchSub
                 : t.registers.emptySubtitle}
@@ -176,26 +176,26 @@ export default function RegistersPage() {
                       const iron = rec.values?.iron_given;
 
                       return (
-                        <tr key={rec.id} className="hover:bg-gray-50/70 transition-colors">
+                        <tr key={rec.id} className="hover:bg-[#1A1A1D]/70 transition-colors">
                           <td className="py-3.5 px-4">
                             <Link
                               href={recordHref(rec.id)}
-                              className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-[#18212F]"
+                              className="font-semibold text-[14px] hover:underline flex items-center gap-2.5 text-[#F4F4F5]"
                               style={{ textDecoration: "none" }}
                             >
-                              <span className="avatar avatar-sm font-bold shrink-0 bg-[#EEF3FA] text-[#1B3B6F]">
+                              <span className="avatar avatar-sm font-bold shrink-0 bg-[#1C1C20] text-[#F4F4F5]">
                                 {name.slice(0, 2).toUpperCase()}
                               </span>
                               <span>{name}</span>
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#5B6576]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
                             {formatDisplayDate(visitDate)}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#18212F]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#F4F4F5]">
                             {month ?? "—"}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#18212F]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#F4F4F5]">
                             {weight !== undefined ? `${weight} kg` : "—"}
                           </td>
                           <td className="py-3.5 px-4 text-[14px]">
@@ -207,7 +207,7 @@ export default function RegistersPage() {
                               "—"
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-[14px] text-[#5B6576]">
+                          <td className="py-3.5 px-4 text-[14px] text-[#A1A1AA]">
                             {nextVisit ? formatDisplayDate(nextVisit) : "—"}
                           </td>
                           <td className="py-3.5 px-4">
@@ -241,17 +241,17 @@ export default function RegistersPage() {
                   <li key={rec.id}>
                     <Link href={recordHref(rec.id)} style={{ textDecoration: "none" }}>
                       <div className="card card-hover p-4 flex items-start gap-3 min-w-0">
-                        <div className="avatar avatar-md font-bold shrink-0 bg-[#EEF3FA] text-[#1B3B6F]">
+                        <div className="avatar avatar-md font-bold shrink-0 bg-[#1C1C20] text-[#F4F4F5]">
                           {name.slice(0, 2).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-start justify-between gap-2 mb-1">
-                            <h2 className="font-bold text-[16px] text-[#18212F] truncate min-w-0">
+                            <h2 className="font-bold text-[16px] text-[#F4F4F5] truncate min-w-0">
                               {name}
                             </h2>
                             <InputModeTag mode={rec.input_mode} size="sm" />
                           </div>
-                          <p className="text-[13px] text-[#5B6576]">
+                          <p className="text-[13px] text-[#A1A1AA]">
                             {t.registers.visitLabel}: {formatDisplayDate(visitDate)}
                           </p>
                           <div className="flex flex-wrap gap-1.5 mt-2">

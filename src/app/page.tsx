@@ -1,372 +1,226 @@
 /**
- * Home (/) – ASHA Saathi Dashboard.
- * Page header with the voice action, key figures, today's agenda, follow-ups and recent visits.
- * Localized (HI / EN / MR); responsive from 320px phones to wide laptops.
+ * Landing page (/) – public front door for ASHA Saathi.
+ *
+ * "Log in" currently goes straight to the app at /dashboard: real sign-in is not built yet
+ * (see LOGIN_HREF). Everything here is static, local and offline-safe: inline SVG ribbon,
+ * bundled fonts, no images, no network calls. Copy lives in i18n.ts (LANDING, hi/en/mr).
  */
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarClock,
+  Check,
+  ClipboardList,
+  DatabaseBackup,
+  History,
   Mic,
-  ShieldAlert,
-  Users,
+  WifiOff,
 } from "lucide-react";
-import { AppShell, TopBar } from "@/components/AppShell";
-import { PrivacySheet } from "@/components/PrivacySheet";
-import { listRecords } from "@/lib/storage";
-import { listHouseholds } from "@/lib/households";
-import { listFollowUps } from "@/lib/followups";
-import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
-import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
-import { buildDueList, countByBucket, type DueItem } from "@/lib/dueList";
-import { bucketBadge, dueReason } from "@/lib/dueLabels";
-import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
-import { avatarTone, initials } from "@/lib/avatarTone";
-import type { FollowUpAction, VisitRecord, HouseholdProfile } from "@/lib/types";
-import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
-import { householdHref, recordHref } from "@/lib/routes";
+import { Ribbon } from "@/components/Ribbon";
+import { LANG_OPTIONS } from "@/lib/lang";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import { registerServiceWorker } from "@/lib/pwa";
 
-function getDueBadge(
-  dueDate: string | undefined,
-  t: Translations
-): { label: string; cls: string } {
-  if (!dueDate) return { label: t.dashboard.noDate, cls: "badge badge-grey" };
-  const today = todayISO();
-  if (dueDate < today) return { label: t.dashboard.overdue, cls: "badge badge-red" };
-  if (dueDate === today) return { label: t.dashboard.dueToday, cls: "badge badge-orange" };
-  if (dueDate === addDaysISO(today, 1)) return { label: t.dashboard.dueTomorrow, cls: "badge badge-amber" };
-  return {
-    label: `${t.dashboard.duePrefix} ${formatDisplayDate(dueDate)}`,
-    cls: "badge badge-teal",
-  };
-}
+/** Where "Log in" leads. Swap for the sign-in route once authentication exists. */
+const LOGIN_HREF = "/dashboard";
 
-function visitDateOf(r: VisitRecord): string {
-  return r.values?.visit_date ?? r.visit_date ?? r.created_at.slice(0, 10);
-}
+const FEATURE_ICONS = [Mic, History, ClipboardList, CalendarClock, WifiOff, DatabaseBackup];
 
-function getThisWeekCount(records: VisitRecord[]): number {
-  const cutoff = addDaysISO(todayISO(), -7);
-  return records.filter((r) => visitDateOf(r) >= cutoff).length;
-}
-
-function NameAvatar({ name, size = 36 }: { name: string; size?: number }) {
-  const tone = avatarTone(name);
+function Wordmark() {
   return (
-    <div
-      aria-hidden="true"
-      className="rounded-full flex items-center justify-center font-semibold shrink-0"
-      style={{ width: size, height: size, background: tone.bg, color: tone.fg, fontSize: size * 0.36 }}
-    >
-      {initials(name)}
+    <span className="flex items-center gap-2.5 min-w-0">
+      <span
+        aria-hidden="true"
+        className="w-8 h-8 rounded-full bg-[#FF6A2B] text-[#140700] flex items-center justify-center shrink-0"
+      >
+        <Mic size={16} strokeWidth={2.4} />
+      </span>
+      <span className="font-display font-bold uppercase text-[18px] sm:text-[20px] leading-none tracking-[-0.035em] text-white truncate">
+        ASHA Saathi
+      </span>
+    </span>
+  );
+}
+
+function LangSwitch() {
+  const [lang, setLang] = useAppLang();
+  return (
+    <div role="group" aria-label="Language" className="flex items-center rounded-full border border-[#2A2A2F] p-0.5">
+      {LANG_OPTIONS.map((opt) => (
+        <button
+          key={opt.code}
+          type="button"
+          onClick={() => setLang(opt.code)}
+          aria-pressed={lang === opt.code}
+          title={opt.label}
+          className={`!min-h-[32px] px-2.5 rounded-full text-[11.5px] font-semibold tracking-[0.08em] uppercase transition-colors ${
+            lang === opt.code ? "bg-white text-[#0A0A0B]" : "text-[#A1A1AA] hover:text-white"
+          }`}
+        >
+          {opt.code}
+        </button>
+      ))}
     </div>
   );
 }
 
-function SectionHead({ title, href, more }: { title: string; href: string; more: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-[#E3E7ED]">
-      <h2 className="section-title truncate">{title}</h2>
-      <Link href={href} className="link-more">
-        {more}
-        <ChevronRight size={15} aria-hidden="true" />
-      </Link>
-    </div>
-  );
-}
-
-export default function HomePage() {
-  const router = useRouter();
+export default function LandingPage() {
   const [lang] = useAppLang();
   const t = getTranslations(lang);
-  const ui = t.ops.ui;
-  const [records, setRecords] = useState<VisitRecord[]>([]);
-  const [households, setHouseholds] = useState<HouseholdProfile[]>([]);
-  const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
-  const [search, setSearch] = useState("");
-  const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
-  const [hour, setHour] = useState<number | null>(null);
-  const [today, setToday] = useState("");
+  const L = t.landing;
 
-  function refreshData() {
-    seedDemoDataIfNeeded();
-    setRecords(listRecords());
-    setHouseholds(listHouseholds());
-    setFollowUps(listFollowUps());
-    setLastBackupAt(getLastBackupAt());
-  }
-
-  useEffect(() => {
-    refreshData();
-    setHour(new Date().getHours());
-    setToday(todayISO());
-  }, []);
-
-  const householdMap = new Map(households.map((h) => [h.id, h]));
-  const q = search.trim().toLowerCase();
-
-  const pendingFollowUps = followUps
-    .filter((f) => f.status === "pending")
-    .filter((f) => {
-      if (!q) return true;
-      const hName = (householdMap.get(f.household_id)?.name ?? "").toLowerCase();
-      return hName.includes(q) || f.title.toLowerCase().includes(q);
-    })
-    .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"))
-    .slice(0, 5);
-
-  const recentVisits = records
-    .filter((r) => {
-      if (!q) return true;
-      const name = (r.values?.woman_name ?? r.beneficiary_name ?? "").toLowerCase();
-      return name.includes(q);
-    })
-    .slice(0, 5);
-
-  const dueItems: DueItem[] = today ? buildDueList({ households, records, followUps, todayIso: today }) : [];
-  const dueCounts = countByBucket(dueItems);
-  const agenda = dueItems.filter((it) => it.bucket === "overdue" || it.bucket === "today").slice(0, 5);
-  const dueNow = dueCounts.today + dueCounts.overdue;
-  const doneToday = today ? records.filter((r) => visitDateOf(r) === today).length : 0;
-
-  const weekCount = getThisWeekCount(records);
-  const pendingCount = followUps.filter((f) => f.status === "pending").length;
-  const newbornCount = followUps.filter((f) => f.status === "pending" && f.kind === "hbnc").length;
-  const backupStatus = getBackupStatus(records, lastBackupAt);
-
-  const greeting =
-    hour === null ? "" : hour < 12 ? ui.greetMorning : hour < 17 ? ui.greetAfternoon : ui.greetEvening;
-
-  const stats = [
-    { href: "/households", value: households.length, label: t.dashboard.statHouseholds, icon: <Users size={17} /> },
-    { href: "/registers", value: weekCount, label: t.dashboard.statVisitsWeek, icon: <Calendar size={17} /> },
-    { href: "/followups", value: pendingCount, label: t.dashboard.statFollowups, icon: <CheckCircle2 size={17} /> },
-  ];
+  // Start caching the app for offline use even before the worker logs in.
+  useEffect(() => registerServiceWorker(), []);
 
   return (
-    <AppShell>
-      <TopBar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: t.nav.searchPlaceholder,
-        }}
-      />
+    <div className="landing min-h-dvh bg-[#000] text-white">
+      {/* ── Hero ─────────────────────────────────────────── */}
+      <section className="landing-hero relative isolate overflow-hidden">
+        <Ribbon className="landing-ribbon" />
 
-      <main className="page-content space-y-6">
-        {/* Page header */}
-        <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          <div className="min-w-0">
-            <p className="page-meta min-h-[20px]">
-              {today ? formatDisplayDate(today) : " "}
-              {newbornCount > 0 && <span> · HBNC {newbornCount}</span>}
-            </p>
-            <h1 className="page-title mt-0.5 min-h-[34px]">{greeting || " "}</h1>
-            <p className="text-[15px] text-[#5B6576] mt-1 min-h-[22px]">
-              {!today ? " " : dueNow > 0 ? ui.heroDue(dueNow) : ui.heroAllClear}
-            </p>
+        <header className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-5 sm:pt-7 flex items-start justify-between gap-3">
+          <Link href="/" aria-label="ASHA Saathi" className="min-w-0 pt-1" style={{ textDecoration: "none" }}>
+            <Wordmark />
+          </Link>
+
+          <div className="flex items-start gap-3 sm:gap-6 shrink-0">
+            <nav aria-label="Page sections" className="hidden md:flex flex-col items-end gap-1.5 pt-1">
+              <a href="#how" className="landing-nav-link">{L.navHow}</a>
+              <a href="#features" className="landing-nav-link">{L.navFeatures}</a>
+              <a href="#privacy" className="landing-nav-link">{L.navPrivacy}</a>
+            </nav>
+            <div className="flex flex-col items-end gap-2">
+              <Link href={LOGIN_HREF} className="btn-primary !min-h-[40px] !py-2 !px-4 text-[14px]" style={{ textDecoration: "none" }}>
+                {L.login}
+              </Link>
+              <LangSwitch />
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => router.push("/visit")}
-            className="btn-accent w-full sm:w-auto shrink-0"
-          >
-            <Mic size={18} strokeWidth={2.2} aria-hidden="true" />
-            {ui.heroSpeak}
-          </button>
         </header>
 
-        {backupStatus.remind && (
-          <div className="card p-4 flex flex-col min-[480px]:flex-row min-[480px]:items-center gap-3 !border-[#F1D4A8] !bg-[#FFFAF2]">
-            <div className="flex items-start gap-3 flex-1 min-w-0">
-              <ShieldAlert size={20} className="text-[#B8621B] shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="min-w-0">
-                <div className="font-semibold text-[15px] text-[#101828]">{t.ops.backup.reminderTitle}</div>
-                <div className="text-[13.5px] text-[#4A5566]">
-                  {t.ops.backup.reminderBody(backupStatus.unbackedCount)}
-                </div>
-              </div>
+        <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 pt-14 sm:pt-20 lg:pt-24 pb-16 sm:pb-24">
+          <p className="label-caps !text-white/60">
+            {L.eyebrow}
+            <span className="sep">/</span>HI · Hinglish · EN · MR
+          </p>
+
+          <h1 className="display landing-title mt-5 sm:mt-6">
+            <span className="block">{L.heroLines[0]}</span>
+            <span className="block md:pl-[24%]">{L.heroLines[1]}</span>
+            <span className="block md:pl-[24%]">{L.heroLines[2]}</span>
+          </h1>
+
+          <div className="mt-8 sm:mt-12 md:pl-[24%] max-w-[calc(24%+480px)]">
+            <p className="text-[15.5px] sm:text-[17px] leading-relaxed text-white/75 max-w-[480px]">{L.heroSub}</p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link href={LOGIN_HREF} className="btn-accent" style={{ textDecoration: "none" }}>
+                {L.login}
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+              <a href="#how" className="btn-secondary !border-white/25 hover:!bg-white/10" style={{ textDecoration: "none" }}>
+                {L.ctaSecondary}
+              </a>
             </div>
-            <Link
-              href="/data"
-              className="btn-secondary text-[14px] w-full min-[480px]:w-auto shrink-0"
-              style={{ textDecoration: "none" }}
-            >
-              {t.ops.backup.reminderBtn}
-            </Link>
+            <p className="mt-4 text-[12.5px] text-white/50 max-w-[480px]">{L.loginNote}</p>
           </div>
-        )}
-
-        {/* Key figures */}
-        <section aria-label={ui.overviewTitle} className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link href="/due" style={{ textDecoration: "none" }} className="stat-tile card-hover min-w-0 flex flex-col">
-            <span className="stat-label truncate">{ui.progressCaption}</span>
-            <span className="stat-value mt-2">
-              {doneToday}
-              <span className="text-[16px] font-semibold text-[#8A94A3]"> / {doneToday + dueNow}</span>
-            </span>
-            <span className="mt-3 h-1.5 rounded-full bg-[#ECEEF2] overflow-hidden" aria-hidden="true">
-              <span
-                className="block h-full rounded-full bg-[#1B3B6F] transition-[width] duration-500"
-                style={{
-                  width: `${doneToday + dueNow > 0 ? Math.round((doneToday / (doneToday + dueNow)) * 100) : 0}%`,
-                }}
-              />
-            </span>
-          </Link>
-          {stats.map((s) => (
-            <Link
-              key={s.href + s.label}
-              href={s.href}
-              style={{ textDecoration: "none" }}
-              className="stat-tile card-hover min-w-0 flex flex-col"
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="stat-label truncate">{s.label}</span>
-                <span className="text-[#8A94A3] shrink-0">{s.icon}</span>
-              </span>
-              <span className="stat-value mt-2">{s.value}</span>
-            </Link>
-          ))}
-        </section>
-
-        {/* Agenda + follow-ups */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <section className="card lg:col-span-7 min-w-0 overflow-hidden">
-            <SectionHead title={ui.agendaTitle} href="/due" more={t.dashboard.viewAll} />
-            <div className="p-2">
-              {!today ? (
-                <div className="space-y-2 p-2">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="skeleton h-12 w-full" />
-                  ))}
-                </div>
-              ) : agenda.length === 0 ? (
-                <div className="flex flex-col items-center justify-center text-center py-10 gap-2">
-                  <CheckCircle2 size={22} className="text-[#8A94A3]" aria-hidden="true" />
-                  <p className="text-[14px] text-[#5B6576]">{ui.agendaEmpty}</p>
-                </div>
-              ) : (
-                <ol>
-                  {agenda.map((it) => {
-                    const b = bucketBadge(it.bucket, t);
-                    return (
-                      <li key={it.key}>
-                        <Link href={householdHref(it.household_id)} className="list-row">
-                          <NameAvatar name={it.household_name} />
-                          <div className="flex-1 min-w-0">
-                            <div className="font-semibold text-[14.5px] text-[#101828] truncate">{it.household_name}</div>
-                            <div className="text-[13px] text-[#5B6576] truncate">
-                              {dueReason(it, t)}
-                              {it.village ? ` · ${it.village}` : ""}
-                            </div>
-                          </div>
-                          <span className={`${b.cls} shrink-0`}>{b.label}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </div>
-          </section>
-
-          <section className="card lg:col-span-5 min-w-0 overflow-hidden">
-            <SectionHead title={t.dashboard.todayFollowups} href="/followups" more={t.dashboard.viewAll} />
-            <div className="p-2">
-              {pendingFollowUps.length === 0 ? (
-                <p className="text-[14px] text-[#5B6576] text-center py-10">
-                  {q ? t.dashboard.noMatchingFollowups : t.dashboard.noFollowups}
-                </p>
-              ) : (
-                pendingFollowUps.map((fu) => {
-                  const name = householdMap.get(fu.household_id)?.name ?? "—";
-                  const { label, cls } = getDueBadge(fu.due_date, t);
-                  return (
-                    <Link key={fu.id} href={householdHref(fu.household_id)} className="list-row">
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-[14.5px] text-[#101828] truncate">{name}</div>
-                        <div className="text-[13px] text-[#5B6576] truncate">{fu.title}</div>
-                      </div>
-                      <span className={`${cls} shrink-0`}>{label}</span>
-                    </Link>
-                  );
-                })
-              )}
-            </div>
-          </section>
         </div>
+      </section>
 
-        {/* Recent visits */}
-        <section className="card min-w-0 overflow-hidden">
-          <SectionHead title={t.dashboard.recentVisits} href="/registers" more={t.dashboard.viewAll} />
-          <div className="p-2">
-            {recentVisits.length === 0 ? (
-              <div className="text-center py-10 space-y-1.5">
-                <p className="text-[14px] text-[#5B6576]">
-                  {q ? t.dashboard.noMatchingVisits : t.dashboard.noVisits}
-                </p>
-                {!q && (
-                  <Link href="/visit" className="link-more">
-                    {t.dashboard.startFirstVisit}
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-2">
-                {recentVisits.map((rec) => {
-                  const name = rec.values?.woman_name ?? rec.beneficiary_name ?? "—";
-                  return (
-                    <Link key={rec.id} href={recordHref(rec.id)} className="list-row">
-                      <NameAvatar name={name} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-[14.5px] text-[#101828] truncate">{name}</div>
-                        <div className="text-[13px] text-[#5B6576] tabular">{formatDisplayDate(visitDateOf(rec))}</div>
-                      </div>
-                      {rec.input_mode === "simulated" && (
-                        <span className="badge badge-grey shrink-0">{t.dashboard.demoBadge}</span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+      {/* ── How it works ─────────────────────────────────── */}
+      <section id="how" className="landing-section scroll-mt-4">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12">
+          <h2 className="display landing-h2">{L.howTitle}</h2>
+          <ol className="mt-10 sm:mt-14 grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-10">
+            {L.steps.map((step, i) => (
+              <li key={step.title} className="min-w-0 border-t border-[#2A2A2F] pt-5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-display text-[56px] sm:text-[72px] leading-none font-semibold tracking-[-0.05em] text-white">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="label-caps !text-[#FF9A6B]">{step.title}</span>
+                </div>
+                <p className="mt-5 text-[15.5px] leading-relaxed text-[#A1A1AA] max-w-[38ch]">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ── Features ─────────────────────────────────────── */}
+      <section id="features" className="landing-section scroll-mt-4">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12">
+          <h2 className="display landing-h2 md:text-right">{L.featuresTitle}</h2>
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[#1D1D20] border border-[#1D1D20] rounded-[22px] overflow-hidden">
+            {L.features.map((f, i) => {
+              const Icon = FEATURE_ICONS[i % FEATURE_ICONS.length];
+              return (
+                <div key={f.title} className="bg-[#0A0A0B] p-6 sm:p-7 min-w-0 flex flex-col gap-10">
+                  <div className="flex items-center justify-between">
+                    <span className="w-10 h-10 rounded-full border border-[#2A2A2F] flex items-center justify-center text-[#FF6A2B]">
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    <span className="text-[12px] font-semibold tabular text-[#75757F]">{String(i + 1).padStart(2, "0")}</span>
+                  </div>
+                  <div>
+                    <h3 className="font-display text-[22px] font-semibold uppercase tracking-[-0.03em] leading-tight text-white">
+                      {f.title}
+                    </h3>
+                    <p className="mt-2 text-[14.5px] leading-relaxed text-[#A1A1AA]">{f.body}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Footer */}
-        <footer className="pt-3 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-[#E3E7ED]">
-          <p className="text-[12.5px] text-[#5B6576] max-w-xl">{t.dashboard.footerNote}</p>
-          <div className="flex flex-wrap gap-x-1 -ml-3 sm:ml-0">
-            <button
-              type="button"
-              onClick={() => setPrivacyOpen(true)}
-              className="inline-flex items-center min-h-[44px] px-3 text-[13px] font-semibold text-[#1B3B6F] hover:underline underline-offset-2"
-            >
-              {t.dashboard.privacyDeleteBtn}
-            </button>
-            <Link
-              href="/data"
-              className="inline-flex items-center min-h-[44px] px-3 text-[13px] font-semibold text-[#1B3B6F] hover:underline underline-offset-2"
-            >
-              {t.ops.backup.title}
+      {/* ── Honesty / privacy ────────────────────────────── */}
+      <section id="privacy" className="landing-section scroll-mt-4">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10">
+          <h2 className="display landing-h2 lg:col-span-5">{L.honestyTitle}</h2>
+          <ul className="lg:col-span-7 divide-y divide-[#1D1D20] border-y border-[#1D1D20]">
+            {L.honestyPoints.map((point) => (
+              <li key={point} className="flex items-start gap-4 py-5">
+                <span className="mt-0.5 w-6 h-6 rounded-full bg-[#2A160D] text-[#FF6A2B] flex items-center justify-center shrink-0">
+                  <Check size={14} strokeWidth={2.6} aria-hidden="true" />
+                </span>
+                <span className="text-[16px] leading-relaxed text-[#D4D4D8] min-w-0">{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ── Final call to action ─────────────────────────── */}
+      <section className="relative isolate overflow-hidden border-t border-[#1D1D20]">
+        <Ribbon className="landing-ribbon landing-ribbon-final" />
+        <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 py-20 sm:py-28">
+          <h2 className="display landing-title">
+            <span className="block">{L.finalLines[0]}</span>
+            <span className="block md:pl-[24%]">{L.finalLines[1]}</span>
+          </h2>
+          <div className="mt-10 md:pl-[24%]">
+            <Link href={LOGIN_HREF} className="btn-accent !min-h-[52px] !px-7 text-[16px]" style={{ textDecoration: "none" }}>
+              {L.login}
+              <ArrowUpRight size={18} aria-hidden="true" />
             </Link>
           </div>
-        </footer>
-      </main>
+        </div>
+      </section>
 
-      <PrivacySheet
-        open={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
-        onDataDeleted={refreshData}
-      />
-    </AppShell>
+      <footer className="border-t border-[#1D1D20]">
+        <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8 lg:px-12 py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <Wordmark />
+          <p className="text-[12.5px] text-[#75757F] max-w-xl">
+            <strong className="font-semibold text-[#A1A1AA]">{t.disclaimerBold}</strong> {t.disclaimerRest}
+          </p>
+        </div>
+      </footer>
+    </div>
   );
 }
