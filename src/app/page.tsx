@@ -32,12 +32,16 @@ export default function RootLaunchPage() {
   }, []);
 
   useEffect(() => {
-    if (!splashDone || !sync.authKnown) return;
-    if (sync.user) {
-      router.replace("/dashboard");
-    } else {
-      router.replace("/login");
+    if (!splashDone) return;
+    if (sync.authKnown) {
+      router.replace(sync.user ? "/dashboard" : "/login");
+      return;
     }
+    // Never get stuck if authKnown is slow (e.g. offline/init delay)
+    const fallback = window.setTimeout(() => {
+      router.replace(sync.user ? "/dashboard" : "/login");
+    }, 600);
+    return () => window.clearTimeout(fallback);
   }, [splashDone, sync.authKnown, sync.user, router]);
 
   return <SplashScreen onComplete={() => setSplashDone(true)} />;

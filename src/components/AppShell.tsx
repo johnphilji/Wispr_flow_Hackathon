@@ -255,6 +255,8 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
   const [lang, setLang] = useAppLang();
   const t = getTranslations(lang);
   const [langOpen, setLangOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const sync = useSync();
 
   return (
     <header className="top-bar">
@@ -363,13 +365,47 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
             <Bell size={18} />
           </Link>
 
-          <div className="hidden sm:flex items-center gap-2">
-            <div className="avatar avatar-sm bg-bg-deep text-ink-soft">
-              U
-            </div>
-            <span className="hidden lg:inline text-[13px] font-medium text-ink">
-              {t.nav.userLabel}
-            </span>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setProfileOpen((o) => !o)}
+              aria-label="User profile menu"
+              className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-bg-deep transition-colors min-h-[36px]"
+            >
+              <div className="avatar avatar-sm bg-bg-deep text-ink-soft">
+                {(sync.user?.[0] ?? "U").toUpperCase()}
+              </div>
+              <span className="hidden lg:inline text-[13px] font-medium text-ink">
+                {sync.user ?? t.nav.userLabel}
+              </span>
+            </button>
+            {profileOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setProfileOpen(false)} />
+                <div className="absolute right-0 top-full mt-1.5 bg-surface-raised rounded-2xl shadow-warm border border-line p-2 min-w-[210px] z-50 space-y-1">
+                  <div className="px-3 py-1.5 border-b border-line">
+                    <p className="text-[12px] font-semibold text-ink truncate">
+                      {sync.user ?? t.nav.userLabel}
+                    </p>
+                    <p className="text-[11px] text-ink-soft">
+                      {sync.user ? "Signed in" : "Local workspace"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setProfileOpen(false);
+                      if (sync.user) await signOut();
+                      router.replace("/login");
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl text-[14px] font-semibold text-[var(--red-dk)] hover:bg-[var(--red-soft)] transition-colors flex items-center gap-2 min-h-[40px]"
+                  >
+                    <LogOut size={15} />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

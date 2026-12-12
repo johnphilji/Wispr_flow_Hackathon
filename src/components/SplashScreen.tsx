@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 
 interface SplashScreenProps {
   onComplete: () => void;
@@ -8,6 +8,9 @@ interface SplashScreenProps {
 }
 
 export function SplashScreen({ onComplete, durationMs = 2200 }: SplashScreenProps) {
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
   useEffect(() => {
     const reduced =
       typeof window !== "undefined" &&
@@ -21,13 +24,13 @@ export function SplashScreen({ onComplete, durationMs = 2200 }: SplashScreenProp
         } catch {
           // ignore
         }
-        onComplete();
+        onCompleteRef.current();
       },
       reduced ? 300 : durationMs
     );
 
     return () => window.clearTimeout(timer);
-  }, [durationMs, onComplete]);
+  }, [durationMs]);
 
   return (
     <div
