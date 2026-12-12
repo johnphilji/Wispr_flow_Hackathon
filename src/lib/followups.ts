@@ -5,10 +5,11 @@
 
 import type { FieldKey, FollowUpAction, FollowUpStatus } from "./types";
 import { createRecordId } from "./storage";
+import { LEGACY_KEYS, readAll, writeAll } from "./db/localStore";
 import { addDaysISO, todayISO } from "./dates";
 import { convertDevanagariDigits, parseHindiNumber } from "./hindiNumbers";
 
-export const FOLLOWUPS_STORAGE_KEY = "asha.followups.v1";
+export const FOLLOWUPS_STORAGE_KEY = LEGACY_KEYS.followup;
 
 export function isValidFollowUp(item: unknown): item is FollowUpAction {
   if (!item || typeof item !== "object") return false;
@@ -23,28 +24,8 @@ export function isValidFollowUp(item: unknown): item is FollowUpAction {
   );
 }
 
-function readFollowUpsRaw(): FollowUpAction[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(FOLLOWUPS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidFollowUp);
-  } catch {
-    return [];
-  }
-}
-
-function writeFollowUpsRaw(items: FollowUpAction[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    localStorage.setItem(FOLLOWUPS_STORAGE_KEY, JSON.stringify(items));
-    return true;
-  } catch {
-    return false;
-  }
-}
+const readFollowUpsRaw = (): FollowUpAction[] => readAll("followup", isValidFollowUp);
+const writeFollowUpsRaw = (items: FollowUpAction[]): void => writeAll("followup", items);
 
 export function listFollowUps(householdId?: string): FollowUpAction[] {
   const all = readFollowUpsRaw();

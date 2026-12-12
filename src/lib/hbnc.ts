@@ -10,6 +10,7 @@
  * Workers should confirm the schedule with their ANM / block guidance.
  */
 
+import { transact } from "./db/localStore";
 import type { DeliveryPlace, FollowUpAction } from "./types";
 import { addDaysISO } from "./dates";
 import { createFollowUp } from "./followups";
@@ -47,40 +48,44 @@ export function buildHbncSchedule(deliveryDate: string, place: DeliveryPlace): H
  * logged late should not flood the due list with long-overdue items). Re-running is safe:
  * createFollowUp de-duplicates identical pending follow-ups.
  */
-export function scheduleHbncVisits(input: {
+export async function scheduleHbncVisits(input: {
   householdId: string;
   deliveryDate: string;
   place: DeliveryPlace;
   todayIso: string;
   titleFor: (day: number) => string;
   skipPastDays?: number;
-}): { created: FollowUpAction[]; skipped: HbncVisit[] } {
+}): Promise<{ created: FollowUpAction[]; skipped: HbncVisit[] }> {
   const { householdId, deliveryDate, place, todayIso, titleFor } = input;
   if (!isValidDeliveryDate(deliveryDate, todayIso)) {
     throw new RangeError("Delivery date must be a valid date that is not in the future");
   }
   const skipBefore = addDaysISO(todayIso, -(input.skipPastDays ?? 7));
 
-  updateHousehold(householdId, { delivery_date: deliveryDate, delivery_place: place });
-
   const created: FollowUpAction[] = [];
   const skipped: HbncVisit[] = [];
-  for (const visit of buildHbncSchedule(deliveryDate, place)) {
-    if (visit.due_date < skipBefore) {
-      skipped.push(visit);
-      continue;
+  const save = () => {
+    updateHousehold(householdId, { delivery_date: deliveryDate, delivery_place: place });
+
+    for (const visit of buildHbncSchedule(deliveryDate, place)) {
+      if (visit.due_date < skipBefore) {
+        skipped.push(visit);
+        continue;
+      }
+      created.push(
+        createFollowUp({
+          household_id: householdId,
+          title: titleFor(visit.day),
+          due_date: visit.due_date,
+          due_date_raw: `day ${visit.day}`,
+          date_ambiguous: false,
+          kind: "hbnc",
+          hbnc_day: visit.day,
+        })
+      );
     }
-    created.push(
-      createFollowUp({
-        household_id: householdId,
-        title: titleFor(visit.day),
-        due_date: visit.due_date,
-        due_date_raw: `day ${visit.day}`,
-        date_ambiguous: false,
-        kind: "hbnc",
-        hbnc_day: visit.day,
-      })
-    );
-  }
+  };
+  // Delivery date and all its visits are saved together or not at all.
+  await transact(save);
   return { created, skipped };
 }

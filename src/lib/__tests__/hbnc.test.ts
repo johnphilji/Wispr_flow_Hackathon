@@ -37,9 +37,9 @@ describe("scheduleHbncVisits", () => {
     installMockStorage();
   });
 
-  test("records the delivery and creates tagged follow-ups, skipping long-past visits", () => {
+  test("records the delivery and creates tagged follow-ups, skipping long-past visits", async () => {
     const h = findOrCreateHousehold("Pooja", { village: "Rampur" });
-    const { created, skipped } = scheduleHbncVisits({
+    const { created, skipped } = await scheduleHbncVisits({
       householdId: h.id,
       deliveryDate: "2026-11-20",
       place: "institutional",
@@ -53,7 +53,7 @@ describe("scheduleHbncVisits", () => {
     expect(getHousehold(h.id)).toMatchObject({ delivery_date: "2026-11-20", delivery_place: "institutional" });
   });
 
-  test("is idempotent – re-running does not duplicate pending visits", () => {
+  test("is idempotent – re-running does not duplicate pending visits", async () => {
     const h = findOrCreateHousehold("Kamla");
     const args = {
       householdId: h.id,
@@ -62,14 +62,14 @@ describe("scheduleHbncVisits", () => {
       todayIso: "2026-12-08",
       titleFor: (d: number) => `HBNC day ${d}`,
     };
-    scheduleHbncVisits(args);
-    scheduleHbncVisits(args);
+    await scheduleHbncVisits(args);
+    await scheduleHbncVisits(args);
     expect(listFollowUps(h.id)).toHaveLength(7);
   });
 
-  test("refuses a future delivery date", () => {
+  test("refuses a future delivery date", async () => {
     const h = findOrCreateHousehold("Sunita");
-    expect(() =>
+    await expect(
       scheduleHbncVisits({
         householdId: h.id,
         deliveryDate: "2026-12-09",
@@ -77,7 +77,7 @@ describe("scheduleHbncVisits", () => {
         todayIso: "2026-12-08",
         titleFor: (d) => `d${d}`,
       })
-    ).toThrow(RangeError);
+    ).rejects.toThrow(RangeError);
     expect(listFollowUps(h.id)).toHaveLength(0);
   });
 });

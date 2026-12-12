@@ -1,0 +1,9 @@
+# Local development: `npx supabase start` (needs Docker). Accounts are created by an administrator.
+project_id = "asha-saathi"
+
+[db]
+major_version = 15
+
+[auth]
+site_url = "http://localhost:3000"
+enable_signup = false

@@ -6,10 +6,9 @@
 
 import React, { useState } from "react";
 import { BottomSheet, Button } from "@/components/ui";
-import { RECORDS_STORAGE_KEY } from "@/lib/storage";
-import { HOUSEHOLDS_STORAGE_KEY } from "@/lib/households";
-import { FOLLOWUPS_STORAGE_KEY } from "@/lib/followups";
+import { useSync, wipeDevice } from "@/lib/sync/manager";
 import { DEMO_SEEDED_KEY } from "@/lib/demo-seed";
+import { clearVisitSession } from "@/lib/visitSession";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 
 interface PrivacySheetProps {
@@ -21,18 +20,21 @@ interface PrivacySheetProps {
 export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps) {
   const [lang] = useAppLang();
   const t = getTranslations(lang);
+  const sync = useSync();
+  const unsent = sync.pending + sync.failed + sync.conflicts.length;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletedBanner, setDeletedBanner] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
 
-  function handleDeleteAll() {
+  async function handleDeleteAll() {
+    setDeleteFailed(false);
     try {
-      localStorage.removeItem(RECORDS_STORAGE_KEY);
-      localStorage.removeItem(HOUSEHOLDS_STORAGE_KEY);
-      localStorage.removeItem(FOLLOWUPS_STORAGE_KEY);
-      sessionStorage.removeItem("asha.draft");
+      await wipeDevice();
+      clearVisitSession();
       localStorage.setItem(DEMO_SEEDED_KEY, "1");
     } catch {
-      // Ignore storage errors
+      setDeleteFailed(true);
+      return;
     }
     setConfirmDelete(false);
     setDeletedBanner(true);
@@ -84,6 +86,17 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
               <p className="text-[14px] font-semibold">
                 {t.privacy.confirmPrompt}
               </p>
+              {sync.configured && (
+                <p className="text-[14px]">
+                  {unsent > 0 ? `${t.off.wipe.unsynced(unsent)} ` : ""}
+                  {t.off.wipe.cloudKept}
+                </p>
+              )}
+              {deleteFailed && (
+                <p role="alert" className="text-[14px] font-semibold">
+                  {t.off.wipe.failed}
+                </p>
+              )}
               <div className="flex flex-col sm:flex-row gap-2">
                 <Button variant="danger" fullWidth onClick={handleDeleteAll}>
                   {t.privacy.confirmYesBtn}

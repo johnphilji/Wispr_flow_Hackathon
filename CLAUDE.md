@@ -10,12 +10,12 @@ Guidance for Claude Code when working in `c:\Github\Wispr_flow_Hackathon`.
 1. **Reduce double-entry & form fatigue**: Community health workers speak naturally in **Hindi, Hinglish, English, or Marathi** instead of tapping tiny form fields during outdoor home visits.
 2. **Preserve household continuity**: Paper registers are ordered chronologically by visit date rather than by family. ASHA Saathi remembers each household's previous confirmed visit, highlights what changed, and carries forward unresolved follow-up actions across visits.
 
-### Zero-Backend / Zero-Key Constraint
+### Local-First / Zero-Key Constraint
 - Built with **Next.js 14 (App Router)**, **React 18**, **TypeScript**, and **Tailwind CSS**.
-- **No external backend, no database, no LLM, and no API keys / `.env` required**.
-- Live voice recognition uses Chrome/Edge's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`), with editable transcript fallback.
+- **No backend, LLM or keys required.** Optional Supabase sync (`.env.example`, publishable key only); with nothing configured everything must still work.
+- Voice: the browser's Web Speech API, or a downloaded Vosk model offline; typing always works.
 - Extraction and reconciliation run deterministically in the browser.
-- Confirmed records, household profiles, and follow-up actions persist in browser `localStorage`.
+- Records persist in IndexedDB (`src/lib/db`), read through an in-memory mirror. Never write record keys to `localStorage` directly.
 
 ---
 
@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 16 files, 157 tests)
+npm test                        # Vitest suite (currently 30 files, 439 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -60,7 +60,7 @@ npm run build                   # Production Next.js build
 - **`src/lib/households.ts`**: Persistent household profiles (`asha.households.v1`), timeline queries, `getPreviousConfirmedVisit()`.
 - **`src/lib/followups.ts`**: Follow-up tracking (`asha.followups.v1`), duplicate prevention on pending follow-ups, `parseFollowUpFromSpeech()` (flags ambiguous phrases like `"baad mein"` / `"agle mahine"` as `date_ambiguous: true`).
 - **`src/lib/compare.ts`**: Factual visit-to-visit comparison (`changed`, `unchanged`, `newly_recorded`) with zero medical diagnosis.
-- **`src/lib/storage.ts`**: Validated `localStorage` CRUD (`asha.records.v1`), persisting `history` and `corrections`.
+- **`src/lib/storage.ts`**: Validated record CRUD on the local store, persisting `history` and `corrections`.
 - **`src/lib/dueList.ts`**: Pure `buildDueList()` worklist from pending follow-ups, uncovered next-visit dates and households with no visit in 30+ days; `bucketFor`, `countByBucket`, `groupByVillage`.
 - **`src/lib/backup.ts`**: Versioned backup (`asha-saathi-backup`, schema v1), `parseBackup` validates untrusted files item-by-item, `restoreBackup` merge/replace with full rollback on write failure, `getBackupStatus` reminder logic, `runMigrations` (`asha.schema_version`).
 - **`src/lib/hbnc.ts`**: HBNC newborn home-visit schedule (institutional 3/7/14/21/28/42; home adds day 1) → tagged follow-ups (`kind: "hbnc"`, `hbnc_day`). Delivery date is always entered explicitly, never inferred from speech.
@@ -71,6 +71,24 @@ npm run build                   # Production Next.js build
 - **`src/lib/speech.ts`** & **`src/data/asr-timelines.ts`**: Web Speech API wrapper emitting `AsrEvent`s with final deduplication, plus synthetic replay timelines (`DEMO_TIMELINE`, `FLICKER_TIMELINE`, `DEVANAGARI_TIMELINE`).
 - **`src/lib/i18n.ts`**: Complete translations (`hi` Hinglish, `en` English, `mr` Marathi) via `useAppLang()` and `getTranslations(lang)`.
 - **`src/lib/dates.ts`**: Local-calendar ISO helpers and `dd MMM yyyy` display formatting (`formatDisplayDate`).
+
+### Voice, clarification and continuity (finale features; copy lives in `src/lib/finaleCopy.ts` as `t.finale.*`)
+- **`src/lib/speech.ts`** `createVoiceSession()` + **`useVoiceSession.ts`**: the only way to open the microphone. `continuous` (Step 1) reconnects after Android's early endings and network blips; `single` takes one answer and closes. Every end flushes pending interim words as a final, so recognised text is never dropped. Errors are `VoiceErrorCode`s with copy in `t.finale.voice.err`.
+- **`VoiceStatusPanel`** (status, language, errors, retry / type instead, voice check) and **`VoiceAnswerBar`** (mic + text box for one answer; used by Step 2, Step 3 corrections and `/due`). Browser connectivity and speech-service availability are separate rows on purpose.
+- **`spokenIntent.ts`**, **`spokenDate.ts`**, **`dialogue.ts`**: yes / no / not recorded and dates. A spoken next-visit date is read back and stays `assumed` until "Haan". Vague dates never become a date.
+- **`visitSession.ts`**: unfinished visit in `sessionStorage` (`asha.draft`), restored with a "Start fresh" option. It is never a record until Step 3 is confirmed.
+- **`rebuildFromText()`** (`live/reconcile.ts`) re-reads an edited transcript while keeping hand-set fields; **`mergeAnsweredFields()`** (`live/bridge.ts`) keeps Step 2 answers when going back to Step 1; **`evaluateDraftClosures()`** closes follow-ups from Step 2 answers too.
+- **`continuity.ts`** + **`ContinuityCard`**: previous / this visit / next, on `/households/view` and `/registers/view`. Use `getVisitBefore()` for old records.
+- **`stressScenarios.ts`**: shared by `/stress-test` and Vitest. Add new tricky phrases here so both get them.
+- **`nameMatch.ts`** (Devanagari and Roman names) + **`worklistVoice.ts`**: spoken due-list commands. Several or only similar matches are offered, never picked.
+- **`storage.ts`** `writeAllOrNothing()`: used by restore and `resetDemoData()` for rollback.
+
+### Offline-first layer (see `docs/ARCHITECTURE.md`, `docs/VOICE.md`)
+- **`db/localStore.ts`**: `readAll` is synchronous; wrap multi-record changes in `await transact(() => …)` (atomic, durable, rolls back). Pages render behind `LocalDataProvider` and use `useLocalData(refresh)`.
+- **`sync/`**: `engine.ts` (outbox, conflicts), `manager.ts` (UI state, login), `integrations.ts` (empty on purpose). Server rules are in `supabase/migrations`; `src/test/pgRemote.ts` runs them in tests. Demo households and simulated visits never sync. Never call a cloud upload a government submission.
+- **`guide/`** + **`VoiceGuide.tsx`**: app-wide voice. `respond()` is pure; screens offer actions with `useGuideActions()`. Offline page changes are full reloads, so conversation state must survive one (`asha.guide.resume`).
+- **`voice/providers.ts`**: picks the recogniser. "Only on this phone" must never fall back to the online service. `voice/models.ts` downloads only on a tap and checks SHA-256. `npm run speech:models` fills the git-ignored `public/models`.
+- `speak()` closes the microphone first; a starting session cancels speech. Keep it that way.
 
 ### 3. UI & App Router Pages (`src/app/`, `src/components/`)
 - **`src/components/AppShell.tsx`**: Responsive shell with `Sidebar` (`>= 768px`), `BottomNav` (`< 768px`, hidden on `/visit` to preserve mobile thumb/keyboard space), and `TopBar` with global `HI / EN / MR` switcher and flex search bar.
@@ -83,6 +101,7 @@ npm run build                   # Production Next.js build
   - `/followups`: Pending/All/Completed management (`md+` table, `< md` stacked cards).
   - `/registers` & `/registers/view?id=`: Search/filter register (`md+` table, `< md` cards) and dual-view printable/editable record detail (`RegisterView`, `DigitalRecordView`, `VisitComparisonCard`).
   - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speechSynthesis`, print-only monthly table).
+  - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; linked from `/data`).
   - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.
   - Household profile overview includes `DeliveryCard` (HBNC scheduling).
 
@@ -101,7 +120,7 @@ npm run build                   # Production Next.js build
    - Maintain zero horizontal overflow down to `320px` mobile width (`min-w-0` on grid/flex children).
    - **Never use `overflow-x: hidden` on `html`, `body`, `.app-layout` or `.main-with-sidebar`** – it turns them into scroll containers and silently breaks every `position: sticky` (top bar, mobile voice dock). Use `overflow-x: clip`.
    - Tailwind scans `src/lib/**` too, because some component classes (e.g. `BUCKET_ACCENT` in `src/lib/dueLabels.ts`) are referenced from lib code; classes only named there would otherwise be purged.
-   - Design language (v5, "Lumen night"): dark only (`color-scheme: dark`). Canvas `#0A0A0B` / black, graphite cards `#131315` (1px `#242428` border, 18px radius), white type, secondary `#A1A1AA`. One orange accent `--accent` `#FF6A2B` (dark text `#140700` on it for contrast) for the main action and voice: `.btn-accent`, mic FAB, idle `Orb`, active-nav bar/icon, links (`#FF9A6B`). `.btn-primary` is a white pill with black text; `.btn-secondary` is an outlined pill. Display type is bundled Inter Tight (`--font-display`, `font-display` utility) in tight uppercase: `.page-title`, `.display`, `.section-title`, `.text-h1`, stat numbers; `<em>` inside titles = muted grey, not italic. Body stays Plus Jakarta Sans. Small uppercase slash labels via `.label-caps` + `<span className="sep">/</span>`. The legacy `teal-*` scale / `--teal-*` vars now run dark→bright (`teal-800` ≈ white), so anything filled with `bg-primary` / `teal-800` needs dark text. The iridescent `Ribbon` (inline SVG, `src/components/Ribbon.tsx`) appears only on the landing hero/final CTA and the dashboard `.hero`; its drift stops under reduced motion. Print restores light colours via `@media print` variable overrides.
+   - Design language (v5, "Lumen night"): dark by default with a light theme (`[data-theme="light"]`, `src/lib/theme.ts`), so always use the CSS variables / semantic classes, never hex. Dark canvas `#0A0A0B` / black, graphite cards `#131315` (1px `#242428` border, 18px radius), white type, secondary `#A1A1AA`. One orange accent `--accent` `#FF6A2B` (dark text `#140700` on it for contrast) for the main action and voice: `.btn-accent`, mic FAB, idle `Orb`, active-nav bar/icon, links (`#FF9A6B`). `.btn-primary` is a white pill with black text; `.btn-secondary` is an outlined pill. Display type is bundled Inter Tight (`--font-display`, `font-display` utility) in tight uppercase: `.page-title`, `.display`, `.section-title`, `.text-h1`, stat numbers; `<em>` inside titles = muted grey, not italic. Body stays Plus Jakarta Sans. Small uppercase slash labels via `.label-caps` + `<span className="sep">/</span>`. The legacy `teal-*` scale / `--teal-*` vars now run dark→bright (`teal-800` ≈ white), so anything filled with `bg-primary` / `teal-800` needs dark text. The iridescent `Ribbon` (inline SVG, `src/components/Ribbon.tsx`) appears only on the landing hero/final CTA and the dashboard `.hero`; its drift stops under reduced motion. Print restores light colours via `@media print` variable overrides.
    - Avoid: gradients outside the Ribbon and its legibility scrims, glows, glassmorphism/backdrop blur, pulsing decorative rings, `font-extrabold`, external images or CDN fonts (everything must work offline), green as a brand colour, light-theme hex colours (`#FFFFFF` cards, `#17191F` text) in new code.
    - Bundle fonts locally (`@fontsource-variable/plus-jakarta-sans`, `@fontsource-variable/inter-tight`, `@fontsource/noto-sans-devanagari`) — never fetch fonts from CDNs at runtime or build time.
 3. **Testing**:

@@ -8,6 +8,28 @@
 import { useEffect, useState } from "react";
 import { getLang, setLang, type AppLang } from "./lang";
 import type { FieldKey, Status } from "./types";
+import { FINALE_COPY, type FinaleCopy } from "./finaleCopy";
+import { GUIDE_COPY, type GuideCopy } from "./guide/guideCopy";
+import { OFFLINE_COPY, type OfflineCopy } from "./offlineCopy";
+import enINLocale from "./locales/en-IN.json";
+import hiINLocale from "./locales/hi-IN.json";
+import mrINLocale from "./locales/mr-IN.json";
+import knINLocale from "./locales/kn-IN.json";
+import hinglishLocale from "./locales/hinglish.json";
+
+export type LocaleStrings = typeof enINLocale;
+
+const LOCALE_MAP: Record<AppLang, LocaleStrings> = {
+  hi: hiINLocale,
+  en: enINLocale,
+  mr: mrINLocale,
+  kn: knINLocale,
+  hinglish: hinglishLocale,
+};
+
+export function getLocaleStrings(lang: AppLang): LocaleStrings {
+  return LOCALE_MAP[lang] ?? hinglishLocale;
+}
 
 export const LANG_CHANGE_EVENT = "asha-lang-change";
 
@@ -178,6 +200,76 @@ export const LANDING: Record<AppLang, LandingCopy> = {
       "रजिस्टरचे लेआउट फक्त उदाहरण आहेत, अधिकृत सरकारी रजिस्टर नाही.",
     ],
     finalLines: ["आजच्या फेरीसाठी", "तयार?"],
+  },
+  kn: {
+    navHow: "ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ",
+    navFeatures: "ವೈಶಿಷ್ಟ್ಯಗಳು",
+    navPrivacy: "ಗೌಪ್ಯತೆ",
+    login: "ಪ್ರವೇಶಿಸಿ",
+    eyebrow: "ಆಶಾ ಕಾರ್ಯಕರ್ತೆಯರಿಗಾಗಿ · HI · HG · EN · MR · KN",
+    heroLines: ["ಭೇಟಿ ಮಾತನಾಡಿ.", "ರಿಜಿಸ್ಟರ್ ನಾವು", "ತುಂಬುತ್ತೇವೆ."],
+    heroSub:
+      "ಸಮುದಾಯ ಆರೋಗ್ಯ ಕಾರ್ಯಕರ್ತೆಯರಿಗೆ ಧ್ವನಿ-ಮೊದಲ ಸಂಗಾತಿ. ಕನ್ನಡ, ಹಿಂದಿ, ಇಂಗ್ಲಿಷ್, ಮರಾಠಿ ಅಥವಾ ಹಿಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತನಾಡಿ — ಆಶಾ ಸಾಥಿ ಭೇಟಿ ದಾಖಲಿಸುತ್ತದೆ, ಹಿಂದಿನ ಭೇಟಿಯನ್ನು ನೆನಪಿಟ್ಟುಕೊಳ್ಳುತ್ತದೆ ಮತ್ತು ಬಾಕಿ ಫಾಲೋ-ಅಪ್ ಮುಂದುವರಿಸುತ್ತದೆ.",
+    ctaSecondary: "ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ",
+    loginNote: "ಈ ಸಾಧನದಲ್ಲಿ ತಕ್ಷಣ ತೆರೆಯುತ್ತದೆ — ಯಾವುದೇ API ಕೀ ಅಗತ್ಯವಿಲ್ಲ.",
+    howTitle: "ಮೂರು ಹಂತಗಳು",
+    steps: [
+      { title: "ಮಾತನಾಡಿ", body: "ಮೈಕ್ ಒತ್ತಿ ನಿಮ್ಮ ಮಾತಿನಲ್ಲಿ ಭೇಟಿಯ ವಿವರ ಹೇಳಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ." },
+      { title: "ಪರಿಶೀಲಿಸಿ", body: "ಮಾತನಾಡುವಾಗಲೇ ವಿವರಗಳು ತುಂಬುತ್ತವೆ. ತಿದ್ದುಪಡಿಗಳನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತದೆ." },
+      { title: "ಖಚಿತಪಡಿಸಿ", body: "ಹಿಂದಿನ ಫಾಲೋ-ಅಪ್ ಪೂರ್ಣಗೊಳಿಸಿ ಉಳಿಸಿ. ಫೋನ್‌ನಲ್ಲಿಯೇ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತದೆ." },
+    ],
+    featuresTitle: "ಕ್ಷೇತ್ರ ಕಾರ್ಯಕ್ಕಾಗಿ ನಿರ್ಮಿತ",
+    features: [
+      { title: "ಲೈವ್ ರಿಜಿಸ್ಟರ್", body: "ನೀವು ಮಾತನಾಡುವಾಗಲೇ ಕ್ಷೇತ್ರಗಳು ಭರ್ತಿಯಾಗುತ್ತವೆ." },
+      { title: "ಕುಟುಂಬದ ನಿರಂತರತೆ", body: "ಹಿಂದಿನ ಭೇಟಿಯಿಂದ ಏನು ಬದಲಾಗಿದೆ ಎಂದು ತಕ್ಷಣ ನೋಡಿ." },
+      { title: "ಬಾಕಿ ಪಟ್ಟಿ", body: "ಇಂದಿನ ಮತ್ತು ಈ ವಾರದ ಕುಟುಂಬ ಭೇಟಿಗಳು." },
+      { title: "ನವಜಾತ ವೇಳಾಪಟ್ಟಿ", body: "ಹೆರಿಗೆ ದಿನಾಂಕದಿಂದ HBNC/HBYC ಮನೆ ಭೇಟಿಗಳು." },
+      { title: "ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ", body: "ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದಿದ್ದರೂ ರಿಜಿಸ್ಟರ್ ಮತ್ತು ಬಾಕಿ ಪಟ್ಟಿ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತವೆ." },
+      { title: "ಬ್ಯಾಕಪ್ ಮತ್ತು ಸಿಂಕ್", body: "ಸುರಕ್ಷಿತವಾಗಿ ಫೈಲ್ ಉಳಿಸಿ ಅಥವಾ ಐಚ್ಛಿಕ ಕ್ಲೌಡ್‌ಗೆ ಸಿಂಕ್ ಮಾಡಿ." },
+    ],
+    honestyTitle: "ಪ್ರಾಮಾಣಿಕವಾಗಿ ನಿರ್ಮಿತ",
+    honestyPoints: [
+      "ದಾಖಲೆಗಳು ಈ ಫೋನ್‌ನಲ್ಲಿಯೇ ಉಳಿಯುತ್ತವೆ.",
+      "ಯಾವುದೇ ವೈದ್ಯಕೀಯ ರೋಗನಿರ್ಣಯ ಅಥವಾ ಸಲಹೆ ನೀಡುವುದಿಲ್ಲ.",
+      "ಹೇಳದ ಮಾಹಿತಿಯನ್ನು ಊಹಿಸಿ ತುಂಬುವುದಿಲ್ಲ.",
+      "ಇದು ಅಧಿಕೃತ ಸರ್ಕಾರಿ ಪೋರ್ಟಲ್‌ಗೆ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ.",
+    ],
+    finalLines: ["ಇಂದಿನ ಭೇಟಿಗೆ", "ಸಿದ್ಧರಿದ್ದೀರಾ?"],
+  },
+  hinglish: {
+    navHow: "Kaise kaam karta hai",
+    navFeatures: "Suvidhayein",
+    navPrivacy: "Privacy",
+    login: "Log in",
+    eyebrow: "ASHA karyakartaon ke liye · HI · HG · EN · MR · KN",
+    heroLines: ["Visit boliye.", "Register hum", "bharenge."],
+    heroSub:
+      "Awaaz se chalne wala saathi. Hindi, Hinglish, English, Marathi ya Kannada mein boliye – ASHA Saathi visit register bharta hai, har parivaar ki pichhli visit yaad rakhta hai aur adhoore follow-up aage le jaata hai.",
+    ctaSecondary: "Kaise kaam karta hai",
+    loginNote: "Sign-in jald aa raha hai – abhi Log in isi phone par app kholta hai.",
+    howTitle: "Teen kadam",
+    steps: [
+      { title: "Boliye", body: "Mic dabayein aur visit apne shabdon mein batayein. Chahein to type bhi kar sakti hain." },
+      { title: "Jaanchiye", body: "Bolte hi khaane bharte jaate hain. 'Saatva nahi, aathva' jaisa sudhaar samajh aata hai." },
+      { title: "Pakka kariye", body: "Dekhiye, pichhli visit ke follow-up band kariye aur save kariye." },
+    ],
+    featuresTitle: "Field ke liye bana",
+    features: [
+      { title: "Live register", body: "Bolte waqt register bharta hua dikhta hai." },
+      { title: "Parivaar ki nirantarta", body: "Pichhli pakki visit se kya badla, turant dikhta hai." },
+      { title: "Due list", body: "Aaj aur is hafte jaane wale ghar." },
+      { title: "Navjaat schedule", body: "Prasav ki tareekh se HBNC/HBYC daure." },
+      { title: "Bina internet", body: "Install hone ke baad register aur due list bina internet ke bhi chalte hain." },
+      { title: "Backup aur restore", body: "Backup file save karein aur kisi bhi phone par wapas laayein." },
+    ],
+    honestyTitle: "Imandari se bana",
+    honestyPoints: [
+      "Records isi phone mein rehte hain – koi zabardasti server ya API key nahi.",
+      "Koi medical diagnosis ya salah nahi – sirf jo aapne darj kiya.",
+      "Jo baat nahi batayi gayi, woh khaali rehti hai.",
+      "Register ke layouts sirf namuna hain, sarkari portal se jude nahi.",
+    ],
+    finalLines: ["Aaj ke daure ke liye", "taiyaar?"],
   },
 };
 
@@ -538,9 +630,12 @@ export interface Translations {
     };
   };
   landing: LandingCopy;
+  finale: FinaleCopy;
+  off: OfflineCopy;
+  guide: GuideCopy;
 }
 
-export const TRANSLATIONS: Record<AppLang, Translations> = {
+const TRANSLATIONS_BASE = {
   hi: {
     disclaimerBold: "Prototype – demo data only.",
     disclaimerRest: "Yeh sarkari register nahi hai.",
@@ -563,7 +658,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       langNote: "Bhaasha aur uchhaaran ke hisaab se pehchaan badalti hai.",
       privacyTitle: "Privacy aur seemayein",
       privacyPoints: [
-        "Records sirf is phone/browser ke localStorage me save hote hain.",
+        "Records is phone ke browser me save hote hain. Cloud me tabhi jaate hain jab aap sign in karein.",
         "Chrome me voice recognition online service se chalta hai aur internet chahiye.",
         "Bhaasha aur aawaz ke hisaab se pehchaan alag ho sakti hai.",
         "Yeh sabhi layouts sirf demo ke liye hain, kisi sarkari system se jude nahi hain.",
@@ -920,6 +1015,9 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       },
     },
     landing: LANDING.hi,
+    finale: FINALE_COPY.hi,
+    off: OFFLINE_COPY.hi,
+    guide: GUIDE_COPY.hi,
   },
 
   en: {
@@ -944,7 +1042,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       langNote: "Recognition quality varies by language and accent.",
       privacyTitle: "Privacy and limitations",
       privacyPoints: [
-        "Records are saved only on this device in browser localStorage.",
+        "Records are saved in this phone's browser. They go to the cloud only if you sign in.",
         "In Chrome, speech recognition is processed by the browser's online speech service and needs internet.",
         "Recognition quality varies by language, accent, and background noise.",
         "All register and digital layouts are illustrative and not connected to any government system.",
@@ -1301,6 +1399,9 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       },
     },
     landing: LANDING.en,
+    finale: FINALE_COPY.en,
+    off: OFFLINE_COPY.en,
+    guide: GUIDE_COPY.en,
   },
 
   mr: {
@@ -1325,7 +1426,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       langNote: "भाषा आणि उच्चारानुसार ओळख बदलू शकते.",
       privacyTitle: "गोपनीयता आणि मर्यादा",
       privacyPoints: [
-        "नोंदी फक्त या डिव्हाइसवर ब्राउझरच्या localStorage मध्ये जतन केल्या जातात.",
+        "नोंदी या फोनच्या ब्राउझरमध्ये जतन होतात. तुम्ही साइन इन केले तरच त्या क्लाउडमध्ये जातात.",
         "Chrome मध्ये आवाज ओळखण्यासाठी इंटरनेट आवश्यक आहे.",
         "भाषा आणि आवाजाच्या स्पष्टतेनुसार अचूकता बदलू शकते.",
         "सर्व मांडण्या फक्त उदाहरणासाठी आहेत आणि कोणत्याही सरकारी प्रणालीशी जोडलेल्या नाहीत.",
@@ -1682,10 +1783,74 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       },
     },
     landing: LANDING.mr,
+    finale: FINALE_COPY.mr,
+    off: OFFLINE_COPY.mr,
+    guide: GUIDE_COPY.mr,
+  },
+} satisfies Record<"hi" | "en" | "mr", Translations>;
+
+export const TRANSLATIONS: Record<AppLang, Translations> = {
+  ...TRANSLATIONS_BASE,
+  kn: {
+    ...TRANSLATIONS_BASE.en,
+    disclaimerBold: "ಮಾದರಿ — ಪ್ರದರ್ಶನಕ್ಕಾಗಿ ಮಾತ್ರ.",
+    disclaimerRest: "ಅಧಿಕೃತ ಸರ್ಕಾರಿ ನೋಂದಣಿಯಲ್ಲ.",
+    home: {
+      ...TRANSLATIONS_BASE.en.home,
+      greeting: "ನಮಸ್ಕಾರ",
+      heroLine: "ನಿಮ್ಮ ಮನೆ ಭೇಟಿಯ ವಿವರವನ್ನು ಮಾತನಾಡಿ — ನಾವು ರಿಜಿಸ್ಟರ್ ತುಂಬುತ್ತೇವೆ",
+      startVisit: "ಮನೆ ಭೇಟಿ ಪ್ರಾರಂಭಿಸಿ",
+      savedRegisters: "ಉಳಿಸಿದ ರಿಜಿಸ್ಟರ್‌ಗಳು",
+      recordSingular: "ದಾಖಲೆ",
+      recordPlural: "ದಾಖಲೆಗಳು",
+      howItWorks: "ಇದು ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ",
+      step1Title: "ಮಾತನಾಡಿ",
+      step1Desc: "ಮೈಕ್ ಒತ್ತಿ ಭೇಟಿಯ ವಿವರ ಹೇಳಿ",
+      step2Title: "ಪರಿಶೀಲಿಸಿ",
+      step2Desc: "ತಪ್ಪಿದ ಅಥವಾ ಅಸ್ಪಷ್ಟ ವಿವರಗಳಿಗೆ ಉತ್ತರಿಸಿ",
+      step3Title: "ಖಚಿತಪಡಿಸಿ",
+      step3Desc: "ಪರಿಶೀಲಿಸಿ ಉಳಿಸಿ",
+      privacyLink: "ಗೌಪ್ಯತೆ ಮತ್ತು ಮಿತಿಗಳು",
+      chooseLangTitle: "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ",
+    },
+    dashboard: {
+      ...TRANSLATIONS_BASE.en.dashboard,
+      welcome: "ನಮಸ್ಕಾರ, ಆಶಾ ಕಾರ್ಯಕರ್ತೆ",
+      subtitle: "ಕುಟುಂಬ ನಿರಂತರತೆ ಮತ್ತು ಇಂದಿನ ಕೆಲಸ",
+      startTitle: "ಭೇಟಿ ಪ್ರಾರಂಭಿಸಿ",
+      statHouseholds: "ಕುಟುಂಬಗಳು",
+      statVisitsWeek: "ಈ ವಾರದ ಭೇಟಿಗಳು",
+      statFollowups: "ಬಾಕಿ ಫಾಲೋ-ಅಪ್",
+      todayFollowups: "ಇಂದಿನ ಫಾಲೋ-ಅಪ್",
+      recentVisits: "ಇತ್ತೀಚಿನ ಭೇಟಿಗಳು",
+      viewAll: "ಎಲ್ಲಾ ನೋಡಿ",
+      dueToday: "ಇಂದು ಬಾಕಿ",
+      dueTomorrow: "ನಾಳೆ ಬಾಕಿ",
+      overdue: "ಮೀರಿದ ದಿನಾಂಕ",
+    },
+    nav: {
+      ...TRANSLATIONS_BASE.en.nav,
+      home: "ಮುಖಪುಟ",
+      households: "ಕುಟುಂಬಗಳು",
+      visits: "ಧ್ವನಿ",
+      followups: "ಫಾಲೋ-ಅಪ್",
+      register: "ರಿಜಿಸ್ಟರ್",
+    },
+    landing: LANDING.kn,
+    finale: FINALE_COPY.kn,
+    off: OFFLINE_COPY.kn,
+    guide: GUIDE_COPY.kn,
+  },
+  hinglish: {
+    ...TRANSLATIONS_BASE.hi,
+    landing: LANDING.hinglish,
+    finale: FINALE_COPY.hinglish,
+    off: OFFLINE_COPY.hinglish,
+    guide: GUIDE_COPY.hinglish,
   },
 };
 
 export function getTranslations(lang: AppLang): Translations {
-  return TRANSLATIONS[lang] ?? TRANSLATIONS.hi;
+  return TRANSLATIONS[lang] ?? TRANSLATIONS.hinglish;
 }
 

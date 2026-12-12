@@ -1,3 +1,4 @@
+import { stableId } from "../ids";
 /**
  * Backup & restore: round-trip, validation of untrusted files, merge rules, rollback.
  */
@@ -52,7 +53,7 @@ describe("backup", () => {
     installMockStorage();
   });
 
-  test("round-trips all data through serialize/parse/restore on a fresh device", () => {
+  test("round-trips all data through serialize/parse/restore on a fresh device", async () => {
     const { h, rec, fu } = seedOneOfEach();
     const text = serializeBackup(createBackup(new Date("2026-12-08T10:00:00")));
 
@@ -63,7 +64,7 @@ describe("backup", () => {
     expect(parsed.skipped).toBe(0);
     expect(parsed.backup.counts).toEqual({ records: 1, households: 1, followups: 1 });
 
-    const summary = restoreBackup(parsed.backup, "merge");
+    const summary = await restoreBackup(parsed.backup, "merge");
     expect(summary.records).toEqual({ added: 1, updated: 0, total: 1 });
     expect(listRecords()[0].id).toBe(rec.id);
     expect(listHouseholds().map((x) => x.id)).toEqual([h.id]);
@@ -94,7 +95,7 @@ describe("backup", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.skipped).toBe(2);
-    expect(parsed.backup.data.records.map((r) => r.id)).toEqual(["ok"]);
+    expect(parsed.backup.data.records.map((r) => r.id)).toEqual([stableId("ok")]);
   });
 
   test("merge keeps the newer copy of a record and local-only data", () => {
@@ -113,16 +114,16 @@ describe("backup", () => {
     expect(merged.map((x) => x.id).sort()).toEqual(["a", "b", "c"]);
   });
 
-  test("replace mode drops local data that is not in the file", () => {
+  test("replace mode drops local data that is not in the file", async () => {
     seedOneOfEach();
     const empty = createBackup();
     empty.data = { records: [], households: [], followups: [] };
-    restoreBackup(empty, "replace");
+    await restoreBackup(empty, "replace");
     expect(listRecords()).toEqual([]);
     expect(listFollowUps()).toEqual([]);
   });
 
-  test("rolls back every store if any write fails", () => {
+  test("rolls back every store if any write fails", async () => {
     seedOneOfEach();
     const before = {
       r: localStorage.getItem(RECORDS_STORAGE_KEY),
@@ -138,7 +139,7 @@ describe("backup", () => {
     const store = installMockStorage({ failWritesFor: [FOLLOWUPS_STORAGE_KEY] });
     snapshot.forEach((v, k) => store.set(k, v));
 
-    expect(() => restoreBackup(backup, "replace")).toThrow(StorageWriteError);
+    await expect(restoreBackup(backup, "replace")).rejects.toThrow(StorageWriteError);
     expect(localStorage.getItem(RECORDS_STORAGE_KEY)).toBe(before.r);
     expect(localStorage.getItem(HOUSEHOLDS_STORAGE_KEY)).toBe(before.h);
   });

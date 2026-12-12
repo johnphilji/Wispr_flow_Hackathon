@@ -6,7 +6,7 @@
 
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import type { FollowUpAction, FollowUpStatus } from "@/lib/types";
 import {
   createFollowUp,
@@ -14,12 +14,9 @@ import {
   updateFollowUpStatus,
 } from "@/lib/followups";
 import { formatDisplayDate } from "@/lib/dates";
-import { useAppLang } from "@/lib/i18n";
-import {
-  createRecognizer,
-  isSpeechSupported,
-  type RecognizerController,
-} from "@/lib/speech";
+import { getTranslations, useAppLang } from "@/lib/i18n";
+import { useVoiceSession } from "@/lib/useVoiceSession";
+import { VoiceStatusPanel } from "./VoiceStatusPanel";
 import { Button, Card, Chip, Icon } from "./ui";
 
 interface FollowUpPanelProps {
@@ -36,58 +33,31 @@ export function FollowUpPanel({
   onRefresh,
 }: FollowUpPanelProps) {
   const [lang] = useAppLang();
+  const tr = getTranslations(lang);
   const [text, setText] = useState("");
   const [dateInput, setDateInput] = useState("");
   const [clarification, setClarification] = useState<string | null>(null);
-  const [isListening, setIsListening] = useState(false);
-  const [speechAvailable, setSpeechAvailable] = useState(false);
+  const textInputRef = useRef<HTMLInputElement>(null);
 
-  const recognizerRef = useRef<RecognizerController | null>(null);
-
-  useEffect(() => {
-    setSpeechAvailable(isSpeechSupported());
-    return () => {
-      recognizerRef.current?.abort();
-    };
-  }, []);
+  const voice = useVoiceSession({
+    lang,
+    mode: "single",
+    onEvent: (ev) => {
+      setText(ev.text);
+      if (ev.kind !== "final") return;
+      const parsed = parseFollowUpFromSpeech(ev.text);
+      if (parsed.due_date) {
+        setDateInput(parsed.due_date);
+        setClarification(null);
+      } else if (parsed.date_ambiguous) {
+        setClarification(parsed.clarification_question ?? null);
+      }
+    },
+  });
 
   function handleStatusChange(id: string, status: FollowUpStatus) {
     updateFollowUpStatus(id, status);
     onRefresh();
-  }
-
-  function handleToggleMic() {
-    if (isListening) {
-      recognizerRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-    recognizerRef.current?.abort();
-    const controller = createRecognizer({
-      lang,
-      onInterim: (t) => {
-        if (t) setText(t);
-      },
-      onFinal: (finalChunk) => {
-        if (finalChunk) {
-          setText(finalChunk);
-          recognizerRef.current?.stop();
-          setIsListening(false);
-          const parsed = parseFollowUpFromSpeech(finalChunk);
-          if (parsed.due_date) {
-            setDateInput(parsed.due_date);
-            setClarification(null);
-          } else if (parsed.date_ambiguous) {
-            setClarification(parsed.clarification_question ?? null);
-          }
-        }
-      },
-      onError: () => setIsListening(false),
-      onEnd: () => setIsListening(false),
-    });
-    recognizerRef.current = controller;
-    setIsListening(true);
-    controller.start();
   }
 
   function handleAddFollowUp(e: React.FormEvent) {
@@ -222,27 +192,36 @@ export function FollowUpPanel({
             : "Agla follow-up jodein (bolein ya likhein)"}
         </p>
 
+        <VoiceStatusPanel
+          voice={voice}
+          lang={lang}
+          onRetry={voice.start}
+          onTypeInstead={() => textInputRef.current?.focus()}
+        />
+
         <div className="flex items-center gap-2">
-          {speechAvailable && (
+          {voice.supported && (
             <button
               type="button"
-              onClick={handleToggleMic}
-              aria-label={isListening ? "Stop mic" : "Speak follow-up"}
-              aria-pressed={isListening}
+              onClick={voice.active ? voice.stop : voice.start}
+              aria-label={voice.active ? tr.finale.chat.stopMic : tr.finale.chat.speakAnswer}
+              aria-pressed={voice.active}
               className={[
                 "rounded-full min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0 press-feedback",
-                isListening
+                voice.active
                   ? "bg-rec text-white"
                   : "bg-primary-tint text-primary-ink border border-primary/30",
               ].join(" ")}
             >
-              <Icon name={isListening ? "stop" : "mic"} size={22} />
+              <Icon name={voice.active ? "stop" : "mic"} size={22} />
             </button>
           )}
           <input
+            ref={textInputRef}
             type="text"
             value={text}
             onChange={(e) => {
+              if (voice.active) voice.abort();
               setText(e.target.value);
               setClarification(null);
             }}

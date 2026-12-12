@@ -1,12 +1,13 @@
 /**
  * households.ts – Persistent local household profiles & chronological visit timelines.
- * Backward compatible with existing VisitRecords in "asha.records.v1".
+ * Backward compatible with visits saved before households existed.
  */
 
 import type { HouseholdProfile, VisitRecord } from "./types";
 import { createRecordId, listRecords, updateRecord } from "./storage";
+import { LEGACY_KEYS, readAll, writeAll } from "./db/localStore";
 
-export const HOUSEHOLDS_STORAGE_KEY = "asha.households.v1";
+export const HOUSEHOLDS_STORAGE_KEY = LEGACY_KEYS.household;
 
 export function normalizeHouseholdName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -24,28 +25,8 @@ export function isValidHousehold(item: unknown): item is HouseholdProfile {
   );
 }
 
-function readHouseholdsRaw(): HouseholdProfile[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(HOUSEHOLDS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidHousehold);
-  } catch {
-    return [];
-  }
-}
-
-function writeHouseholdsRaw(items: HouseholdProfile[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    localStorage.setItem(HOUSEHOLDS_STORAGE_KEY, JSON.stringify(items));
-    return true;
-  } catch {
-    return false;
-  }
-}
+const readHouseholdsRaw = (): HouseholdProfile[] => readAll("household", isValidHousehold);
+const writeHouseholdsRaw = (items: HouseholdProfile[]): void => writeAll("household", items);
 
 /**
  * List all household profiles (sorted newest updated first).
@@ -116,7 +97,11 @@ export function findOrCreateHousehold(
   const trimmed = name.trim();
   const norm = normalizeHouseholdName(trimmed);
   const all = listHouseholds();
-  const existing = all.find((h) => h.normalized_name === norm);
+  // A real visit never joins a built-in demo household: demo data stays on this device.
+  const existing = all.find(
+    (h) =>
+      h.normalized_name === norm && !(options?.isDemo === false && h.id.startsWith("demo-"))
+  );
   const now = new Date().toISOString();
 
   if (existing) {
@@ -134,20 +119,45 @@ export function findOrCreateHousehold(
     return updated;
   }
 
+  return createHousehold(trimmed, options?.village, options?.isDemo);
+}
+
+/** Always a new household, also when another one has the same name. */
+export function createHousehold(
+  name: string,
+  village?: string,
+  isDemo = false,
+  details?: {
+    household_code?: string;
+    address?: string;
+    head_name?: string;
+    vulnerability_notes?: string;
+    consent_given?: boolean;
+    discreet_mode?: boolean;
+  }
+): HouseholdProfile {
+  const now = new Date().toISOString();
   const created: HouseholdProfile = {
     id: createRecordId(),
-    name: trimmed,
-    normalized_name: norm,
-    village: options?.village,
-    is_demo: options?.isDemo ?? false,
+    name: name.trim(),
+    normalized_name: normalizeHouseholdName(name),
+    village,
+    household_code: details?.household_code?.trim() || undefined,
+    address: details?.address?.trim() || undefined,
+    head_name: details?.head_name?.trim() || undefined,
+    vulnerability_notes: details?.vulnerability_notes?.trim() || undefined,
+    consent_given: details?.consent_given,
+    consent_updated_at: details?.consent_given !== undefined ? now : undefined,
+    discreet_mode: details?.discreet_mode,
+    is_demo: isDemo,
     created_at: now,
     updated_at: now,
   };
-  writeHouseholdsRaw([created, ...all]);
+  writeHouseholdsRaw([created, ...listHouseholds()]);
   return created;
 }
 
-/** Patch a household profile. Returns the updated profile, or null if not found / not saved. */
+/** Patch a household profile. Returns the updated profile, or null if not found. */
 export function updateHousehold(
   id: string,
   patch: Partial<Omit<HouseholdProfile, "id" | "created_at">>
@@ -163,7 +173,8 @@ export function updateHousehold(
   };
   if (patch.name !== undefined) updated.normalized_name = normalizeHouseholdName(patch.name);
   all[idx] = updated;
-  return writeHouseholdsRaw(all) ? updated : null;
+  writeHouseholdsRaw(all);
+  return updated;
 }
 
 /** Return chronological visit timeline for a household (newest first). */
@@ -175,7 +186,8 @@ export function getHouseholdTimeline(householdId: string): VisitRecord[] {
   return records
     .filter((r) => {
       if (r.household_id === householdId) return true;
-      if (profile) {
+      // Two homes can share a name, so a name only links visits that have no household at all.
+      if (profile && !r.household_id) {
         const rName = normalizeHouseholdName(
           r.values?.woman_name ?? r.beneficiary_name ?? ""
         );

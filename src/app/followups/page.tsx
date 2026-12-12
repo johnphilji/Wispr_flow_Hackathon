@@ -4,14 +4,15 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Check, CheckCircle2 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
-import { FOLLOWUPS_STORAGE_KEY, listFollowUps, updateFollowUpStatus } from "@/lib/followups";
+import { listFollowUps, updateFollowUpStatus } from "@/lib/followups";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { listHouseholds } from "@/lib/households";
 import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
+import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import type { FollowUpAction, HouseholdProfile } from "@/lib/types";
 import { householdHref } from "@/lib/routes";
@@ -47,14 +48,7 @@ export default function FollowUpsPage() {
     setLoaded(true);
   }
 
-  useEffect(() => {
-    refresh();
-    function onStorage(e: StorageEvent) {
-      if (e.key === FOLLOWUPS_STORAGE_KEY || e.key === null) refresh();
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  useLocalData(refresh);
 
   function handleMarkDone(id: string) {
     updateFollowUpStatus(id, "completed");

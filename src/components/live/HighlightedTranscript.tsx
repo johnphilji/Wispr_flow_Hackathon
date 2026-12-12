@@ -6,7 +6,7 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { LiveField, LiveState } from "@/lib/live/types";
 import type { InputMode } from "@/lib/types";
 import { Card, Icon } from "@/components/ui";
@@ -16,7 +16,8 @@ interface HighlightedTranscriptProps {
   state: LiveState;
   inputMode: InputMode | null;
   onManualTextChange: (text: string) => void;
-  textareaRef?: React.RefObject<HTMLTextAreaElement>;
+  /** Increase to open the text box and focus it ("type instead"). */
+  editRequest?: number;
 }
 
 const FIELD_SPAN_STYLE: Record<LiveField, string> = {
@@ -97,11 +98,20 @@ export function HighlightedTranscript({
   state,
   inputMode,
   onManualTextChange,
-  textareaRef,
+  editRequest = 0,
 }: HighlightedTranscriptProps) {
   const [lang] = useAppLang();
   const t = getTranslations(lang);
   const [editing, setEditing] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (editRequest > 0) setEditing(true);
+  }, [editRequest]);
+  useEffect(() => {
+    if (editing) textareaRef.current?.focus();
+  }, [editing, editRequest]);
+
   const fullText = [state.finalText, state.interimText]
     .filter(Boolean)
     .join(" ");

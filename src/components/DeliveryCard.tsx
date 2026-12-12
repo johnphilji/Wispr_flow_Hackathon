@@ -35,17 +35,21 @@ export function DeliveryCard({ profile, onScheduled }: DeliveryCardProps) {
 
   const placeLabel = (p: DeliveryPlace) => (p === "home" ? h.placeHome : h.placeInstitutional);
 
-  function handleSchedule() {
+  async function handleSchedule() {
     if (!valid) return;
-    const { created } = scheduleHbncVisits({
-      householdId: profile.id,
-      deliveryDate: date,
-      place,
-      todayIso: today,
-      titleFor: h.followUpTitle,
-    });
-    setResult(h.createdLine(created.length));
-    setOpen(false);
+    try {
+      const { created } = await scheduleHbncVisits({
+        householdId: profile.id,
+        deliveryDate: date,
+        place,
+        todayIso: today,
+        titleFor: h.followUpTitle,
+      });
+      setResult(h.createdLine(created.length));
+      setOpen(false);
+    } catch {
+      setResult(t.off.store.writeFailed);
+    }
     onScheduled();
   }
 

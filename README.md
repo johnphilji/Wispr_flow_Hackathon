@@ -28,9 +28,11 @@ Round 2 proved that voice can fill a visit record. For the finale we focused on 
 
 | Field pain point | What ASHA Saathi now does |
 | --- | --- |
-| No signal in the village | **Installable offline PWA** – service worker precaches every screen; household profiles, records, due list and typed visits all work with zero network. A banner says plainly when you're offline and that only live voice needs internet. |
+| No signal in the village | **Offline-first PWA** – every screen opens, and households, visits and follow-ups can be created, with no network. Records live in IndexedDB. **Hindi voice also works offline** after one optional 51 MB download ([details and measurements](docs/VOICE.md)). |
 | "Whose house today?" | **Smart Due List** (`/due`) – auto-built from follow-ups, scheduled next visits, newborn visits and households not visited for 30+ days; grouped by village for route planning; **read aloud** (low-literacy friendly); **printable** as a monthly due list for the paper register. |
 | Phone lost / browser cleared = register gone | **Backup & Restore** (`/data`) – one-tap backup file, shared straight to WhatsApp/Drive on Android; validated restore on a new phone (merge or replace, all-or-nothing with rollback); dashboard reminder when visits are unbacked; persistent-storage request; schema versioning. |
+| Hands full, small buttons | **Voice Guide on every screen** – "Sunita ka ghar kholo", "pichhli visit batao", "visit shuru karo", "save karo". It asks when a name is unclear and never saves without "Haan". |
+| Two phones, or a lost one | **Optional cloud sync** (Supabase) – changes wait on the phone, upload once, and conflicting edits are shown instead of overwritten ([setup](docs/CLOUD-SETUP.md)). |
 | Newborn visits tracked from memory | **HBNC schedule** – record delivery date + place on the household profile and the home-visit schedule (days 3, 7, 14, 21, 28, 42; plus day 1 for home births) becomes follow-ups that flow into the due list. Dates only, no clinical advice. |
 | "Saved" but actually lost when storage is full | `saveRecord` now **fails loudly** (`StorageWriteError`); the visit screen keeps the draft and tells the worker instead of silently dropping the visit. |
 
@@ -61,7 +63,7 @@ Before speaking, `/visit` displays open follow-ups and `not_recorded` items from
 
 ## Quickstart
 
-**No API keys or `.env` file needed.** All extraction runs deterministically in the browser and persists locally in `localStorage`.
+**No API keys or `.env` file needed.** All extraction runs deterministically in the browser and records are kept on the device (IndexedDB). Cloud sync and offline voice are optional extras.
 
 ### Run with Docker
 ```bash
@@ -74,6 +76,15 @@ Open **http://localhost:3000** in **Google Chrome** or **Microsoft Edge**.
 npm install
 npm run dev   # http://localhost:3000
 ```
+
+### Offline build (service worker and offline voice)
+```bash
+npm run speech:models   # optional, once: downloads and checks about 82 MB of open speech models
+npm run build
+npm start
+```
+
+More: [architecture, limits and schemas](docs/ARCHITECTURE.md) · [voice commands and offline speech](docs/VOICE.md) · [cloud setup](docs/CLOUD-SETUP.md) · [manual offline test](docs/OFFLINE-TEST-GUIDE.md)
 
 ---
 
@@ -92,21 +103,21 @@ npm run dev   # http://localhost:3000
 
 | Aspect | Real | Simulated / Synthetic |
 | --- | --- | --- |
-| **Voice Input** | Live Chrome/Edge Web Speech API recognition | Pre-recorded ASR event timelines (`src/data/asr-timelines.ts`) |
+| **Voice Input** | Live Chrome/Edge speech recognition, or the downloaded offline model | Pre-recorded ASR event timelines (`src/data/asr-timelines.ts`) |
 | **Extraction & Dates** | Deterministic `reconcile()`, `findMentions()`, `groundTemporal()` | — |
-| **Data & Continuity** | `localStorage` persistence, household timelines, follow-up closure, edit locks | First-launch starter households & visits (`src/lib/demo-seed.ts`) |
+| **Data & Continuity** | IndexedDB persistence, household timelines, follow-up closure, edit locks | First-launch starter households & visits (`src/lib/demo-seed.ts`), never uploaded |
 | **Honesty Tagging** | Live mic tagged `"microphone"` / `"microphone_edited"`; typed tagged `"typed"` | Demo & replayed items always tagged `is_demo: true` / `input_mode: "simulated"` |
 
 ---
 
 ## Honest Limitations
 
-- **Online speech service dependency**: Live voice recognition in Chrome/Edge sends audio to the browser vendor's online speech service and requires an internet connection.
-- **Unmeasured Hindi & Marathi ASR accuracy**: Speech recognition quality across regional accents, code-switching, and noisy outdoor environments has not been formally benchmarked.
+- **Online voice leaves the phone**: Chrome/Edge usually send audio to the browser vendor. Offline voice (Hindi, weaker English) keeps it on the phone; there is no offline Marathi model.
+- **Speech accuracy is only partly known**: the offline Hindi model made 18.6% word errors on 12 clean public recordings. Health vocabulary, dialects, noise, Hinglish and low-cost phones are not measured.
 - **Rule-based extraction scope**: Deterministic patterns cover common phrasing for name, visit date, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, and next visit date; unusual phrasing may require answering a follow-up prompt or editing a field.
-- **Unencrypted local browser storage**: Records, households, and follow-ups are stored unencrypted in browser `localStorage` (`asha.records.v1`, `asha.households.v1`, `asha.followups.v1`). Clearing browser data or using **Privacy, Limitations & Delete All Data → Delete all data** erases them permanently unless a backup file was kept (`/data`). Backup files are plain JSON – store them somewhere private.
-- **Offline scope**: Once the app has been opened online, every screen works offline and typed visits save normally. Live voice recognition still needs internet (browser speech service). The service worker is only active in production builds (`npm run build && npm start`), not `npm run dev`.
-- **No multi-device sync**: Backup/restore moves data between phones manually; there is no server sync by design.
+- **Unencrypted local browser storage**: Records are stored unencrypted in IndexedDB. Clearing browser data or using **Delete all data** erases them unless they were synced or a backup file was kept (`/data`). Backup files are plain JSON – store them somewhere private.
+- **Offline scope**: The app must be opened online once. The service worker only runs in production builds, not `npm run dev`.
+- **Cloud sync is new**: tested against real PostgreSQL in the test suite, not yet on a live Supabase project. Not for real patient data until the review in `docs/CLOUD-SETUP.md` is done.
 - **Illustrative layouts & no government integration**: Register and digital record views are prototype layouts and are not connected to any government portal or health information system.
 - **No clinical advice & no field validation yet**: The app performs no medical diagnosis or clinical recommendations (only basic typo checks), and has not yet been validated in live field trials with ASHA workers.
 
@@ -172,7 +183,7 @@ scripts/
   generate-icons.mjs            # Dependency-free PNG icon generator
 Dockerfile                      # Multi-stage node:20-alpine build (non-root, port 3000)
 docker-compose.yml              # Single "web" service on 3000:3000 (no .env required)
-.env.example                    # Documents zero required environment variables
+.env.example                    # Optional cloud settings; none are required
 ```
 
 ---
@@ -182,7 +193,7 @@ docker-compose.yml              # Single "web" service on 3000:3000 (no .env req
 ```bash
 npx tsc --noEmit               # TypeScript typecheck
 npm run lint                   # ESLint
-npm test                       # Vitest unit & component tests (16 files, 157 tests)
+npm test                       # Vitest unit & component tests (30 files, 439 tests)
 npx tsx scripts/verify-demo.ts # Deterministic Live Register CLI replay
 npm run build                  # Production Next.js build
 ```

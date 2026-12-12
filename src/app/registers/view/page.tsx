@@ -12,7 +12,7 @@ import { AppShell, TopBar } from "@/components/AppShell";
 import { RegisterView } from "@/components/RegisterView";
 import { DigitalRecordView } from "@/components/DigitalRecordView";
 import { FieldEditor } from "@/components/FieldEditors";
-import { VisitComparisonCard } from "@/components/VisitComparisonCard";
+import { ContinuityCard } from "@/components/ContinuityCard";
 import {
   BottomSheet,
   Button,
@@ -21,9 +21,14 @@ import {
   Icon,
   SegmentedControl,
 } from "@/components/ui";
+import { RecordSyncBadge } from "@/components/SyncStatus";
+import { useLocalData } from "@/lib/localData";
+import { transact } from "@/lib/db/localStore";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import { deleteRecord, getRecord, updateRecord } from "@/lib/storage";
-import { getPreviousConfirmedVisit } from "@/lib/households";
+import { getHouseholdTimeline } from "@/lib/households";
+import { buildContinuity, getVisitBefore } from "@/lib/continuity";
+import { listFollowUps } from "@/lib/followups";
 import { householdHref } from "@/lib/routes";
 import type { FieldKey, Status, VisitRecord } from "@/lib/types";
 
@@ -49,6 +54,7 @@ function RegisterDetailInner() {
   const [activeTab, setActiveTab] = useState<ViewTab>("register");
   const [editingKey, setEditingKey] = useState<FieldKey | null>(null);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -56,6 +62,9 @@ function RegisterDetailInner() {
     }
     setLoaded(true);
   }, [id]);
+  useLocalData(() => {
+    if (id) setRecord(getRecord(id));
+  });
 
   function handleEditField(
     key: FieldKey,
@@ -110,8 +119,12 @@ function RegisterDetailInner() {
 
   function handleDelete() {
     if (!record) return;
-    deleteRecord(record.id);
-    router.push("/registers");
+    void transact(() => deleteRecord(record.id))
+      .then(() => router.push("/registers"))
+      .catch(() => {
+        setDeleteSheetOpen(false);
+        setDeleteFailed(true);
+      });
   }
 
   return (
@@ -121,6 +134,11 @@ function RegisterDetailInner() {
       </div>
 
       <main className="page-content space-y-6 animate-fade-in">
+        {deleteFailed && (
+          <p role="alert" className="card p-4 text-[14px] font-semibold text-[var(--red-dk)]">
+            {t.off.store.writeFailed}
+          </p>
+        )}
         {!loaded ? (
           <Card className="py-10 text-center text-body text-ink-soft">
             {t.registers.loading}
@@ -154,6 +172,9 @@ function RegisterDetailInner() {
               <div className="inline-flex items-center rounded-full bg-primary-tint text-primary-ink px-3.5 py-1.5 text-caption font-semibold">
                 {t.registers.bothGenerated(record.id.slice(0, 8))}
               </div>
+              <div>
+                <RecordSyncBadge recordId={record.id} />
+              </div>
 
               {record.household_id && (
                 <div>
@@ -169,12 +190,12 @@ function RegisterDetailInner() {
 
             {record.household_id && (
               <div className="no-print">
-                <VisitComparisonCard
-                  previousVisit={getPreviousConfirmedVisit(
-                    record.household_id,
-                    record.id
+                <ContinuityCard
+                  continuity={buildContinuity(
+                    record,
+                    getVisitBefore(getHouseholdTimeline(record.household_id), record),
+                    listFollowUps(record.household_id)
                   )}
-                  current={record}
                 />
               </div>
             )}

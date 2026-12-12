@@ -38,7 +38,7 @@ export function Stepper({ currentStep }: StepperProps) {
                   isCurrent
                     ? "bg-primary"
                     : isDone
-                    ? "bg-primary-ink/50"
+                    ? "bg-primary opacity-50"
                     : "bg-bg-deep",
                 ].join(" ")}
               />

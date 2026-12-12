@@ -4,7 +4,7 @@
  * to live settled fields in LiveState. Closing is tentative until confirmed.
  */
 
-import type { FieldKey, FollowUpAction, VisitRecord } from "../types";
+import type { FieldKey, FollowUpAction, VisitDraft, VisitRecord } from "../types";
 import type { LiveField, LiveState } from "./types";
 
 export interface OpenLoopItem {
@@ -130,3 +130,28 @@ export function evaluateLoopClosures(
   return { items: updated, remainingText };
 }
 
+
+/**
+ * Same question for Steps 2 and 3, where an answer may have come from the follow-up dialogue
+ * instead of the narration. Only a real recorded value closes an item, never "not recorded".
+ */
+export function evaluateDraftClosures(items: OpenLoopItem[], draft: VisitDraft): OpenLoopItem[] {
+  return items.map((item) => {
+    const ref = item.fieldRef ?? (item.source === "followup" ? inferFieldRef(item.title) : undefined);
+    const meta = ref ? draft.meta[ref] : undefined;
+    const value = ref ? draft.values[ref] : undefined;
+    const recorded =
+      !!meta &&
+      meta.status !== "missing" &&
+      meta.status !== "not_recorded" &&
+      meta.status !== "needs_check" &&
+      value !== undefined &&
+      value !== "not_recorded";
+    return {
+      ...item,
+      tentativeClosed: recorded,
+      matchedValue: recorded ? value : undefined,
+      matchedPhrase: recorded ? meta?.source_phrase ?? null : undefined,
+    };
+  });
+}

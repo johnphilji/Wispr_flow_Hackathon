@@ -5,7 +5,12 @@ import "@fontsource/noto-sans-devanagari/400.css";
 import "@fontsource/noto-sans-devanagari/500.css";
 import "@fontsource/noto-sans-devanagari/600.css";
 import "@fontsource/noto-sans-devanagari/700.css";
+import "@fontsource/noto-sans-kannada/400.css";
+import "@fontsource/noto-sans-kannada/500.css";
+import "@fontsource/noto-sans-kannada/600.css";
+import "@fontsource/noto-sans-kannada/700.css";
 import "./globals.css";
+import { LocalDataProvider } from "@/components/LocalDataProvider";
 
 export const metadata: Metadata = {
   title: "ASHA Saathi – Voice-First Household Continuity",
@@ -43,7 +48,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-dvh bg-bg text-ink font-sans antialiased">
-        {children}
+        <LocalDataProvider>{children}</LocalDataProvider>
       </body>
     </html>
   );

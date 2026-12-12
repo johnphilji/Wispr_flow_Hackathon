@@ -1,0 +1,312 @@
+/**
+ * guide.ts – The Voice Guide's conversation, as a pure function: what was said + what was pending
+ * + what the app knows -> what to answer and what to do. No React, no microphone, no writes.
+ *
+ * Safety: creating a household, saving a visit and discarding a draft happen only as the direct
+ * answer "yes" to a question that named the action. Deleting and restoring never happen here.
+ */
+
+import type { DueItem } from "../dueList";
+import { findHouseholdsByName, nameFits } from "../nameMatch";
+import { householdHref } from "../routes";
+import { detectIntent } from "../spokenIntent";
+import type { HouseholdProfile } from "../types";
+import { cleanSpokenName, exactControl, nameIn, parseGuideCommand, type GuideCommand } from "./commands";
+import type { GuideCopy } from "./guideCopy";
+
+type Goal = "open" | "previous" | "visit";
+
+export type Pending =
+  /** Several households fit, or one only sounds similar. */
+  | { kind: "choose"; goal: Goal; households: HouseholdProfile[] }
+  | { kind: "ask_household"; goal: Goal }
+  | { kind: "offer_previous"; household: HouseholdProfile }
+  | { kind: "confirm_visit"; household: HouseholdProfile }
+  | { kind: "new_name" }
+  | { kind: "new_exists"; household: HouseholdProfile }
+  | { kind: "new_village"; name: string }
+  | { kind: "confirm_new"; name: string; village: string }
+  | { kind: "confirm_date" }
+  | { kind: "confirm_save" }
+  | { kind: "confirm_discard" }
+  | { kind: "confirm_leave" }
+  | { kind: "change" };
+
+export type Effect =
+  | { kind: "navigate"; href: string }
+  /** Open the visit for this household and hand the microphone to dictation. */
+  | { kind: "dictate"; householdId: string }
+  | { kind: "create_household"; name: string; village: string }
+  | { kind: "save" | "next" | "discard" | "confirm_date" | "repeat_page" | "pause" | "manual" }
+  | { kind: "correct"; text: string };
+
+export interface GuideReply {
+  say: string;
+  pending: Pending | null;
+  effect?: Effect;
+  /** Buttons: every choice can also be tapped. */
+  options?: string[];
+}
+
+export interface GuideContext {
+  copy: GuideCopy;
+  households: HouseholdProfile[];
+  items: DueItem[];
+  /** The household on screen, or the last one talked about. */
+  focus: HouseholdProfile | null;
+  lastSaid: string;
+  /** Spoken summary of the last confirmed visit and open follow-ups; null if there is none. */
+  describePrevious: (h: HouseholdProfile) => string | null;
+  itemLine: (item: DueItem) => string;
+  /** An unfinished visit kept in this tab. */
+  draft: { householdId: string | null; name: string | null } | null;
+  onVisitPage: boolean;
+  canSave: boolean;
+  /** Why saving is not possible yet; `canConfirm` if a "yes" settles it (an assumed date). */
+  saveBlocked: { text: string; canConfirm: boolean } | null;
+  canNext: boolean;
+  canCorrect: boolean;
+  canRepeat: boolean;
+}
+
+const label = (h: HouseholdProfile) => (h.village ? `${h.name} (${h.village})` : h.name);
+
+/** The guide must never take its own voice for an answer. */
+export function isEcho(heard: string, lastSaid: string): boolean {
+  const norm = (s: string) => s.normalize("NFC").toLowerCase().split(/[\s,।.!?:;()"'’–—-]+/).filter(Boolean).join(" ");
+  const h = norm(heard);
+  return h.split(" ").length >= 4 && norm(lastSaid).includes(h);
+}
+
+export function respond(utterance: string, pending: Pending | null, ctx: GuideContext): GuideReply {
+  const c = ctx.copy;
+  const control = exactControl(utterance);
+
+  // These always work, whatever question is open.
+  if (control?.kind === "repeat") {
+    if (!ctx.lastSaid && ctx.canRepeat) return { say: "", pending, effect: { kind: "repeat_page" } };
+    return { say: ctx.lastSaid || c.help, pending, options: optionsFor(pending, c) };
+  }
+  if (control?.kind === "pause") return { say: "", pending, effect: { kind: "pause" } };
+  if (control?.kind === "manual") return { say: "", pending, effect: { kind: "manual" } };
+  if (control?.kind === "cancel" && pending) return { say: c.cancelled, pending: null };
+
+  if (pending) {
+    const answer = answerPending(utterance, control, pending, ctx);
+    if (answer) return answer;
+  }
+  // "Visit shuru karo" right after talking about Sunita means Sunita's visit.
+  const talkedAbout = pending && "household" in pending ? pending.household.id : null;
+  const focus = ctx.households.find((h) => h.id === talkedAbout) ?? ctx.focus;
+  return run(parseGuideCommand(utterance), { ...ctx, focus });
+}
+
+function ask(say: string, pending: Pending, c: GuideCopy): GuideReply {
+  return { say, pending, options: optionsFor(pending, c) };
+}
+
+function optionsFor(pending: Pending | null, c: GuideCopy): string[] | undefined {
+  if (!pending) return undefined;
+  if (pending.kind === "choose" && pending.households.length > 1) return pending.households.map(label);
+  if (pending.kind === "ask_household" || pending.kind === "new_name" || pending.kind === "new_village") return undefined;
+  return pending.kind === "change" ? undefined : [c.yes, c.no];
+}
+
+/** null = not an answer to this question; read it as a new command instead. */
+function answerPending(
+  text: string,
+  control: GuideCommand | null,
+  p: Pending,
+  ctx: GuideContext
+): GuideReply | null {
+  const c = ctx.copy;
+  const intent = detectIntent(text);
+
+  if (p.kind === "new_name") {
+    if (control || parseGuideCommand(text).kind !== "unknown") return null;
+    const name = cleanSpokenName(text);
+    if (!name || intent) return ask(c.newName, p, c);
+    const { households, exact } = findHouseholdsByName(name, ctx.households);
+    const same = exact && households.find((h) => nameFits(h.name, name));
+    if (same) return ask(c.newExists(label(same)), { kind: "new_exists", household: { ...same, name } }, c);
+    return ask(c.newVillage(name), { kind: "new_village", name }, c);
+  }
+  if (p.kind === "new_village") {
+    if (control) return null;
+    const skipped = intent !== null; // "chhod do", "nahi", "pata nahi"
+    const village = skipped ? "" : cleanSpokenName(text);
+    return ask(c.newConfirm(p.name, village), { kind: "confirm_new", name: p.name, village }, c);
+  }
+  if (p.kind === "change") {
+    if (control) return null;
+    return { say: "", pending: null, effect: { kind: "correct", text } };
+  }
+  if (p.kind === "choose" || p.kind === "ask_household") {
+    if (p.kind === "choose" && p.households.length === 1) {
+      if (intent === "yes") return reach(p.households[0], p.goal, ctx);
+      if (intent === "no") return ask(c.whichHousehold, { kind: "ask_household", goal: p.goal }, c);
+    }
+    const command = parseGuideCommand(text);
+    const name = "name" in command && command.name ? command.name : nameIn(text) || text;
+    if (command.kind !== "unknown" && !("name" in command && command.name)) return null;
+    if (p.kind === "choose") {
+      const picked = p.households.filter(
+        (h) => label(h) === text.trim() || nameFits(name, `${h.name} ${h.village ?? ""}`)
+      );
+      if (picked.length === 1) return reach(picked[0], p.goal, ctx);
+      if (picked.length > 1) return ask(c.which(picked.map(label)), { ...p, households: picked }, c);
+    }
+    const goal = command.kind === "start_visit" ? "visit" : command.kind === "previous_visit" ? "previous" : p.goal;
+    return find(name, goal, ctx);
+  }
+
+  // Yes / no questions
+  if (intent === "yes") {
+    switch (p.kind) {
+      case "offer_previous":
+        return describe(p.household, ctx);
+      case "confirm_visit":
+        return { say: c.beginSpeaking, pending: null, effect: { kind: "dictate", householdId: p.household.id } };
+      case "new_exists": {
+        const existing = ctx.households.find((h) => h.id === p.household.id);
+        return existing ? reach(existing, "open", ctx) : { say: c.notFound(p.household.name), pending: null };
+      }
+      case "confirm_new":
+        return { say: "", pending: null, effect: { kind: "create_household", name: p.name, village: p.village } };
+      case "confirm_date":
+        return { say: "", pending: null, effect: { kind: "confirm_date" } };
+      case "confirm_save":
+        return { say: c.saving, pending: null, effect: { kind: "save" } };
+      case "confirm_discard":
+        return { say: c.discarded, pending: null, effect: { kind: "discard" } };
+      case "confirm_leave":
+        return { say: c.opening(c.pages.dashboard), pending: null, effect: { kind: "navigate", href: "/dashboard" } };
+    }
+  }
+  if (intent === "no") {
+    if (p.kind === "new_exists") return ask(c.newVillage(p.household.name), { kind: "new_village", name: p.household.name }, c);
+    if (p.kind === "offer_previous") return startVisit(p.household, ctx, true);
+    if ((p.kind === "confirm_save" || p.kind === "confirm_date") && ctx.canCorrect) return ask(c.changeAsk, { kind: "change" }, c);
+    return { say: c.cancelled, pending: null };
+  }
+  // Neither: a clear new command replaces the question, anything else is asked again. Never acts.
+  if (parseGuideCommand(text).kind !== "unknown") return null;
+  return { say: c.yesNoAgain, pending: p, options: optionsFor(p, c) };
+}
+
+function run(command: GuideCommand, ctx: GuideContext): GuideReply {
+  const c = ctx.copy;
+  switch (command.kind) {
+    case "new_household":
+      return ask(c.newName, { kind: "new_name" }, c);
+    case "open_household":
+      return find(command.name, "open", ctx);
+    case "previous_visit":
+      if (command.name) return find(command.name, "previous", ctx);
+      return ctx.focus ? describe(ctx.focus, ctx) : ask(c.whichHousehold, { kind: "ask_household", goal: "previous" }, c);
+    case "start_visit":
+      if (command.name) return find(command.name, "visit", ctx);
+      return ctx.focus ? startVisit(ctx.focus, ctx) : ask(c.whichHousehold, { kind: "ask_household", goal: "visit" }, c);
+    case "list":
+      return list(command.scope, command.open, ctx);
+    case "page":
+      return {
+        say: c.opening(c.pages[command.page]),
+        pending: null,
+        effect: {
+          kind: "navigate",
+          href: command.query ? `/${command.page}?${command.query}` : `/${command.page}`,
+        },
+      };
+    case "save":
+      if (ctx.canSave) return ask(c.saveAsk, { kind: "confirm_save" }, c);
+      if (ctx.saveBlocked) {
+        return ctx.saveBlocked.canConfirm
+          ? ask(ctx.saveBlocked.text, { kind: "confirm_date" }, c)
+          : { say: ctx.saveBlocked.text, pending: null };
+      }
+      if (ctx.canNext) return { say: c.reviewFirst, pending: null, effect: { kind: "next" } };
+      return { say: c.saveNothing, pending: null };
+    case "next":
+      if (ctx.canNext) return { say: "", pending: null, effect: { kind: "next" } };
+      return ctx.canSave || ctx.saveBlocked ? run({ kind: "save" }, ctx) : { say: c.help, pending: null };
+    case "cancel":
+      return ctx.onVisitPage && ctx.draft
+        ? ask(c.discardAsk, { kind: "confirm_discard" }, c)
+        : { say: c.cancelled, pending: null };
+    case "end_visit":
+      if (!ctx.onVisitPage) return { say: c.noVisitOpen, pending: null };
+      return ctx.draft
+        ? ask(c.endVisit, { kind: "confirm_leave" }, c)
+        : { say: c.opening(c.pages.dashboard), pending: null, effect: { kind: "navigate", href: "/dashboard" } };
+    case "change":
+      return ctx.canCorrect ? ask(c.changeAsk, { kind: "change" }, c) : { say: c.changeNowhere, pending: null };
+    case "refused":
+      return { say: command.why === "government" ? c.noGovernment : c.noDestructive, pending: null };
+    case "help":
+      return { say: c.help, pending: null };
+    default:
+      return { say: c.notUnderstood, pending: null };
+  }
+}
+
+function find(name: string, goal: Goal, ctx: GuideContext): GuideReply {
+  const c = ctx.copy;
+  const { households, exact } = findHouseholdsByName(name, ctx.households);
+  if (households.length === 0) return { say: c.notFound(name), pending: null };
+  if (households.length === 1 && exact) return reach(households[0], goal, ctx);
+  const some = households.slice(0, 5);
+  const question = some.length === 1 ? c.didYouMean(label(some[0])) : c.which(some.map(label));
+  return ask(question, { kind: "choose", goal, households: some }, c);
+}
+
+function reach(h: HouseholdProfile, goal: Goal, ctx: GuideContext): GuideReply {
+  if (goal === "visit") return startVisit(h, ctx);
+  if (goal === "previous") return describe(h, ctx);
+  const effect: Effect = { kind: "navigate", href: householdHref(h.id) };
+  return ctx.describePrevious(h)
+    ? { ...ask(ctx.copy.found(h.name), { kind: "offer_previous", household: h }, ctx.copy), effect }
+    : { ...ask(ctx.copy.foundNoVisit(h.name), { kind: "confirm_visit", household: h }, ctx.copy), effect };
+}
+
+function describe(h: HouseholdProfile, ctx: GuideContext): GuideReply {
+  const c = ctx.copy;
+  const said = ctx.describePrevious(h) ?? c.noPrevious(h.name);
+  return ask(`${said} ${c.startAsk}`, { kind: "confirm_visit", household: h }, c);
+}
+
+function startVisit(h: HouseholdProfile, ctx: GuideContext, askFirst = false): GuideReply {
+  const c = ctx.copy;
+  const other = ctx.draft && ctx.draft.householdId !== h.id ? ctx.draft : null;
+  if (other) {
+    const question = other.name ? c.otherDraft(other.name) : c.otherDraftUnnamed;
+    return ask(question, { kind: "confirm_visit", household: h }, c);
+  }
+  if (askFirst) return ask(c.startAsk, { kind: "confirm_visit", household: h }, c);
+  return { say: c.beginSpeaking, pending: null, effect: { kind: "dictate", householdId: h.id } };
+}
+
+function list(scope: "today" | "overdue" | "week", open: boolean, ctx: GuideContext): GuideReply {
+  const c = ctx.copy;
+  const inBucket = (...b: string[]) => ctx.items.filter((i) => b.includes(i.bucket));
+  const items = scope === "today" ? inBucket("today") : scope === "overdue" ? inBucket("overdue") : inBucket("today", "week");
+  const head =
+    scope === "today"
+      ? c.today(items.length, inBucket("overdue").length)
+      : scope === "overdue"
+      ? c.overdue(items.length)
+      : c.week(items.length);
+  return {
+    say: [head, ...items.slice(0, 5).map(ctx.itemLine)].join(" "),
+    pending: null,
+    effect: open ? { kind: "navigate", href: "/due" } : undefined,
+  };
+}
+
+/** After the household really exists on the device. */
+export function afterCreated(h: HouseholdProfile, c: GuideCopy): GuideReply {
+  return {
+    ...ask(c.newCreated(h.name), { kind: "confirm_visit", household: h }, c),
+    effect: { kind: "navigate", href: householdHref(h.id) },
+  };
+}

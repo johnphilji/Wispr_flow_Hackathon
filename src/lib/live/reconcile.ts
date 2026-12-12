@@ -17,7 +17,8 @@ import type {
   LiveState,
   Mention,
 } from "./types";
-import { findMentions } from "../extract";
+import { findMentions, NEXT_VISIT_WORDS } from "../extract";
+import { parseHindiNumber, parseHindiOrdinal } from "../hindiNumbers";
 import { groundTemporal, type TemporalDirection } from "./grounder";
 
 export const ALL_LIVE_FIELDS: LiveField[] = [
@@ -61,7 +62,19 @@ const CUE_PHRASES = [
   "गलत",
   "रुको",
   "सॉरी",
+  "नाही",
+  "म्हणजे",
+  "चुकलं",
+  "चुकले",
+  "चूक",
 ];
+
+/** Marathi puts the negation last ("गोळी दिली नाही"), so the word before it decides. */
+const NEGATED_BEFORE = new Set([
+  "दिली", "दिले", "दिल्या", "दिलं", "झाली", "झाले", "झालं", "केली", "केले", "केलं",
+  "घेतली", "घेतले", "घेतलं", "मोजले", "मोजलं", "तपासले", "तपासलं", "माहीत", "माहिती", "नोंद",
+  "पता", "मालूम", "pata", "maloom",
+]);
 
 const VERB_MARKERS = new Set([
   "diya",
@@ -81,7 +94,50 @@ const VERB_MARKERS = new Set([
   "हुआ",
   "हुई",
   "किया",
+  // "nahi pata" / "nahi liya" state a missing value, they do not correct one
+  "pata",
+  "maloom",
+  "liya",
+  "naapa",
+  "पता",
+  "मालूम",
+  "लिया",
 ]);
+
+const NEXT_VISIT_KEYWORD = new RegExp(NEXT_VISIT_WORDS.source, "gi");
+const LAST_VISIT_KEYWORD =
+  /(?:last|pichhli|pichli)\s+(?:visit|baar)|पिछली\s+(?:विजिट|विज़िट|बार|मुलाकात)|(?:मागील|मागची)\s+भेट/gi;
+
+/** Direction named by the closest "agli visit" / "pichhli visit" within ~6 words, if any. */
+function directionFromKeyword(
+  text: string,
+  tokens: TokenSpan[],
+  start: number,
+  end: number
+): TemporalDirection | null {
+  let best: { dir: TemporalDirection; dist: number } | null = null;
+  const startTok = tokenIndexAtOrAfter(tokens, start);
+  const endTok = tokenIndexAtOrAfter(tokens, end);
+  for (const [re, dir] of [
+    [NEXT_VISIT_KEYWORD, "future"],
+    [LAST_VISIT_KEYWORD, "past"],
+  ] as const) {
+    for (const m of Array.from(text.matchAll(re))) {
+      const kStart = m.index ?? 0;
+      const kEnd = kStart + m[0].length;
+      const before = kEnd <= start;
+      const tokenGap = before
+        ? startTok - tokenIndexAtOrAfter(tokens, kEnd)
+        : tokenIndexAtOrAfter(tokens, kStart) - endTok;
+      if (tokenGap > 6) continue;
+      const between = before ? text.slice(kEnd, start) : text.slice(end, kStart);
+      // A keyword in the same clause beats a nearer one in another clause.
+      const dist = between.length + (/[.,।]/.test(between) ? 1000 : 0);
+      if (!best || dist < best.dist) best = { dir, dist };
+    }
+  }
+  return best?.dir ?? null;
+}
 
 type TokenSpan = { text: string; lower: string; start: number; end: number; idx: number };
 
@@ -169,9 +225,20 @@ function findCorrectionCues(text: string, tokens: TokenSpan[]): CueHit[] {
         // Negation guard: if followed within 2 tokens by a giving/verb marker, it's negation
         const next1 = tokens[endTokenIdx]?.lower;
         const next2 = tokens[endTokenIdx + 1]?.lower;
+        // "nahi 56 hai" replaces a value: the word after the cue is already the new one
+        const nextIsValue =
+          next1 !== undefined &&
+          (parseHindiNumber(next1) !== null ||
+            parseHindiOrdinal(next1) !== null ||
+            /^(?:kal|parso|कल|परसों|उद्या|परवा)$/.test(next1));
+        const prev = tokens[startTokenIdx - 1]?.lower;
+        const negatesPrevious =
+          prev !== undefined && NEGATED_BEFORE.has(prev) && /^(?:nahin?|नहीं|नाही)$/.test(cue);
         const isNegation =
-          (next1 !== undefined && VERB_MARKERS.has(next1)) ||
-          (next2 !== undefined && VERB_MARKERS.has(next2));
+          negatesPrevious ||
+          (!nextIsValue &&
+          ((next1 !== undefined && VERB_MARKERS.has(next1)) ||
+            (next2 !== undefined && VERB_MARKERS.has(next2))));
 
         if (!isNegation) {
           hits.push({
@@ -196,6 +263,11 @@ function findCorrectionCues(text: string, tokens: TokenSpan[]): CueHit[] {
     clean.push(h);
   }
   return clean;
+}
+
+/** True when the worker fixed this field by hand after the words at `offset` were spoken. */
+function isSettledByHand(fs: FieldState, offset: number): boolean {
+  return fs.locked && offset < (fs.lockedAt ?? 0);
 }
 
 type ResolvedMention = {
@@ -276,13 +348,8 @@ export function reconcile(
       );
       const ctxStr = ctxTokens.map((tk) => tk.text).join(" ");
 
-      // Explicit field keyword nearby?
-      let forcedDir: TemporalDirection | null = null;
-      if (/\b(?:next\s+visit|agli\s+visit|agali\s+visit)\b/i.test(ctxStr)) {
-        forcedDir = "future";
-      } else if (/\b(?:last\s+visit|pichhli\s+visit|pichli\s+visit)\b/i.test(ctxStr)) {
-        forcedDir = "past";
-      }
+      // "agli visit" / "pichhli visit" nearby decides the direction
+      const forcedDir = directionFromKeyword(T, tokens, m.start, m.end);
 
       const gr = groundTemporal(String(m.value), refDate, forcedDir, ctxStr);
       if (gr.kind === "resolved") {
@@ -310,7 +377,10 @@ export function reconcile(
               c.end <= m.start && tokenStart - c.endTokenIdx <= 3
           );
         if (!precedingCue) {
-          ambiguities.push(gr.ambiguity);
+          const answered = gr.ambiguity.options.some((o) =>
+            isSettledByHand(state.fields[o.field], m.start)
+          );
+          if (!answered) ambiguities.push(gr.ambiguity);
         } else {
           // Will be bound in Step 2 via cue!
           resolved.push({
@@ -341,10 +411,17 @@ export function reconcile(
 
   // Step 2: Apply A2 correction cue binding
   const supersededIndices = new Set<number>();
-  const newCorrections: Correction[] = [...state.corrections];
+  // Corrections heard only in interim text are provisional: drop them and re-derive from this event.
+  const committedLength = state.finalText.length;
+  const committed = state.corrections.filter((c) => c.cueSpan[0] < committedLength);
+  const newCorrections: Correction[] = [...committed];
   const seenCueKeys = new Set<string>(
-    state.corrections.map((c) => `${c.field}|${String(c.from)}|${String(c.to)}|${c.cueSpan[0]}`)
+    committed.map((c) => `${c.field}|${String(c.to)}|${c.cueSpan[0]}`)
   );
+
+  // What the correction replaced: the worker's own edit if they had already changed it by hand.
+  const replacedValue = (m: ResolvedMention): unknown =>
+    isSettledByHand(state.fields[m.field], m.start) ? state.fields[m.field].value : m.value;
 
   const boundValues = new Map<LiveField, ResolvedMention>();
   const conflictFields = new Map<LiveField, ResolvedMention[]>();
@@ -380,6 +457,7 @@ export function reconcile(
           );
           if (second) {
             ambiguities.push({
+              reason: "which_field",
               question: `"${curr.phrase}" kis ke liye hai: ${first.field} (${first.value}) ya ${second.field} (${second.value})?`,
               options: [
                 { label: `${first.field}: ${curr.value}`, field: first.field, value: curr.value },
@@ -397,12 +475,12 @@ export function reconcile(
           const prevIdx = resolved.indexOf(target);
           if (prevIdx !== -1) supersededIndices.add(prevIdx);
 
-          const key = `${target.field}|${String(target.value)}|${String(curr.value)}|${cue.start}`;
+          const key = `${target.field}|${String(curr.value)}|${cue.start}`;
           if (!seenCueKeys.has(key)) {
             seenCueKeys.add(key);
             newCorrections.push({
               field: target.field,
-              from: target.value,
+              from: replacedValue(target),
               to: curr.value,
               cue: cue.cue,
               cueSpan: [cue.start, cue.end],
@@ -432,12 +510,12 @@ export function reconcile(
             const prevIdx = resolved.indexOf(target);
             if (prevIdx !== -1) supersededIndices.add(prevIdx);
 
-            const key = `${target.field}|${String(target.value)}|${gr.date}|${cue.start}`;
+            const key = `${target.field}|${gr.date}|${cue.start}`;
             if (!seenCueKeys.has(key)) {
               seenCueKeys.add(key);
               newCorrections.push({
                 field: target.field,
-                from: target.value,
+                from: replacedValue(target),
                 to: gr.date,
                 cue: cue.cue,
                 cueSpan: [cue.start, cue.end],
@@ -453,12 +531,12 @@ export function reconcile(
           if (!prev.fromBare && prev.field === curr.field) {
             supersededIndices.add(j);
             if (prev.value !== curr.value) {
-              const key = `${curr.field}|${String(prev.value)}|${String(curr.value)}|${cue.start}`;
+              const key = `${curr.field}|${String(curr.value)}|${cue.start}`;
               if (!seenCueKeys.has(key)) {
                 seenCueKeys.add(key);
                 newCorrections.push({
                   field: curr.field,
-                  from: prev.value,
+                  from: replacedValue(prev),
                   to: curr.value,
                   cue: cue.cue,
                   cueSpan: [cue.start, cue.end],
@@ -478,9 +556,14 @@ export function reconcile(
     if (supersededIndices.has(i)) continue;
     const m = resolved[i];
     if (m.fromBare) continue;
+    // Already settled by the worker's own edit or answer
+    if (isSettledByHand(state.fields[m.field], m.start)) continue;
 
     const existing = boundValues.get(m.field);
     if (!existing) {
+      boundValues.set(m.field, m);
+    } else if (existing.value === "not_recorded" && m.value !== "not_recorded") {
+      // "wajan nahi pata … wajan 54 kilo": a real value replaces "not known"
       boundValues.set(m.field, m);
     } else if (existing.value !== m.value) {
       // Two mentions of same field with NO cue -> needs_check + Ambiguity
@@ -490,10 +573,19 @@ export function reconcile(
     }
   }
 
+  // Later speech that disagrees with a hand-set value asks; it never overwrites silently.
+  for (const [field, m] of Array.from(boundValues.entries())) {
+    const fs = state.fields[field];
+    if (!fs.locked || conflictFields.has(field) || fs.value === m.value || fs.value === null) continue;
+    if (newCorrections.some((c) => c.field === field && c.cueSpan[0] >= (fs.lockedAt ?? 0))) continue;
+    conflictFields.set(field, [{ ...m, value: fs.value }, m]);
+  }
+
   for (const [field, list] of Array.from(conflictFields.entries())) {
     const first = list[0];
     const last = list[list.length - 1];
     ambiguities.push({
+      reason: "conflict",
       question: `${field} ke liye do baatein aayin: ${String(first.value)} ya ${String(last.value)}?`,
       options: [
         { label: `${String(first.value)}`, field, value: first.value },
@@ -515,7 +607,8 @@ export function reconcile(
     const hasConflict = conflictFields.has(field);
 
     // Locked field protection: never overwrite by speech unless a cue specifically corrected it
-    if (prev.locked) {
+    // (a field they cleared may be filled again by words spoken after that)
+    if (prev.locked && !(prev.value === null && candidate)) {
       const cueTargetedLocked = newCorrections.some(
         (c) => c.field === field && c.seq === seq
       );
@@ -525,8 +618,14 @@ export function reconcile(
     }
 
     if (!candidate) {
-      if (field === "visit_date" && prev.value !== null) {
-        continue;
+      // A value heard only in interim text disappears if the final words no longer contain it.
+      const interimOnly =
+        !prev.locked && prev.value !== null && prev.span !== null && prev.span[0] >= committedLength;
+      if (interimOnly) {
+        nextFields[field] =
+          field === "visit_date"
+            ? { ...emptyFieldState(), value: refDate, status: "derived" }
+            : emptyFieldState();
       }
       continue;
     }
@@ -610,6 +709,7 @@ export function reconcile(
       locked: prev.locked,
       firstSeq,
       firstT,
+      ...(prev.lockedAt !== undefined ? { lockedAt: prev.lockedAt } : {}),
     };
   }
 
@@ -643,6 +743,7 @@ export function lockField(
         value,
         status: value === null ? "missing" : "settled",
         locked: true,
+        lockedAt: [state.finalText, state.interimText].filter(Boolean).join(" ").length,
         firstSeq: prev.firstSeq || seq,
         firstT: prev.firstT || t,
       },
@@ -660,6 +761,23 @@ export function lockField(
       },
     ],
   };
+}
+
+/**
+ * Rebuild the live state after the worker edits the transcript by hand.
+ * Fields they set themselves stay exactly as they left them.
+ */
+export function rebuildFromText(prev: LiveState, text: string, refDate: string): LiveState {
+  const fresh = createInitialLiveState(refDate);
+  const trimmed = text.trim();
+  const lockedHistory = prev.history.filter((h) => h.kind === "lock");
+  const seeded: LiveState = { ...fresh, seq: prev.seq, history: lockedHistory };
+  for (const field of ALL_LIVE_FIELDS) {
+    const fs = prev.fields[field];
+    if (fs.locked) seeded.fields[field] = { ...fs, span: null, lockedAt: trimmed.length };
+  }
+  if (!trimmed) return seeded;
+  return reconcile(seeded, { kind: "final", text, t: 0 }, refDate);
 }
 
 /** Resolve an ambiguity by picking one of the user's chosen options. */

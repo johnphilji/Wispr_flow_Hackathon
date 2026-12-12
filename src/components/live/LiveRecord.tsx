@@ -10,10 +10,10 @@
 "use client";
 
 import React, { useState } from "react";
-import type { LiveField, LiveState } from "@/lib/live/types";
+import type { Ambiguity, LiveField, LiveState } from "@/lib/live/types";
 import type { FieldKey } from "@/lib/types";
 import { formatDisplayDate } from "@/lib/dates";
-import { getTranslations, useAppLang } from "@/lib/i18n";
+import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import { BottomSheet, Card, Chip, Icon } from "@/components/ui";
 import { FieldEditor } from "@/components/FieldEditors";
 
@@ -28,32 +28,30 @@ interface LiveRecordProps {
 
 const DISPLAY_FIELDS: Array<{
   field: LiveField;
-  hindi: string;
-  english: string;
 }> = [
-  { field: "woman_name", hindi: "Mahila ka Naam", english: "Woman's Name" },
-  { field: "pregnancy_month", hindi: "Garbh ka Mahina", english: "Pregnancy Month" },
-  { field: "weight_kg", hindi: "Wajan", english: "Weight (kg)" },
-  { field: "iron_given", hindi: "Iron ki Goli", english: "Iron Tablets" },
-  { field: "hemoglobin", hindi: "Hemoglobin (Hb)", english: "Hemoglobin" },
-  { field: "blood_pressure", hindi: "Blood Pressure", english: "BP" },
-  { field: "last_visit_date", hindi: "Pichhli Visit", english: "Last Visit" },
-  { field: "next_visit", hindi: "Agli Visit", english: "Next Visit" },
-  { field: "visit_date", hindi: "Aaj ki Taareekh", english: "Visit Date" },
+  { field: "woman_name" },
+  { field: "pregnancy_month" },
+  { field: "weight_kg" },
+  { field: "iron_given" },
+  { field: "hemoglobin" },
+  { field: "blood_pressure" },
+  { field: "last_visit_date" },
+  { field: "next_visit" },
+  { field: "visit_date" },
 ];
 
 function formatLiveVal(
   field: LiveField,
-  val: string | number | boolean | null
+  val: string | number | boolean | null,
+  t: Translations
 ): string {
   if (val === null || val === undefined || val === "") return "—";
+  if (val === "not_recorded") return t.statuses.not_recorded;
   if (field === "iron_given" && typeof val === "boolean") {
-    return val ? "Haan" : "Nahi";
+    return val ? t.values.yes : t.values.no;
   }
   if (field === "weight_kg") return `${val} kg`;
-  if (field === "hemoglobin") {
-    return val === "not_recorded" ? "Not recorded" : `${val} g/dL`;
-  }
+  if (field === "hemoglobin") return `${val} g/dL`;
   if (
     (field === "visit_date" ||
       field === "next_visit" ||
@@ -93,12 +91,39 @@ export function LiveRecord({
       return st === "settled" || st === "corrected";
     })
     .map(
-      ({ field, hindi }) =>
-        `${hindi}: ${formatLiveVal(field, state.fields[field].value)}`
+      ({ field }) =>
+        `${getFieldLabel(field)}: ${formatLiveVal(field, state.fields[field].value, t)}`
     )
     .join(", ");
 
   const firstAmbiguity = state.ambiguities[0];
+
+  /** Dates and yes/no are worded; plain numbers stay bare ("7 → 8"). */
+  function formatCorrection(field: LiveField, value: unknown): string {
+    return typeof value === "number"
+      ? String(value)
+      : formatLiveVal(field, value as string | boolean | null, t);
+  }
+
+  /** The engine words its questions in Hinglish; show them in the chosen language instead. */
+  function questionText(a: Ambiguity): string {
+    if (a.reason === "past_or_future") return t.finale.visit.pastOrFuture;
+    if (a.reason === "conflict") {
+      return `${getFieldLabel(a.options[0].field)}: ${t.finale.visit.fieldConflict}`;
+    }
+    if (a.reason === "which_field") {
+      return `${String(a.options[0].value)}: ${t.finale.visit.fieldConflict}`;
+    }
+    return a.question;
+  }
+  function optionText(a: Ambiguity, i: number): string {
+    const o = a.options[i];
+    const value = formatLiveVal(o.field, o.value as string | number | boolean | null, t);
+    if (a.reason === "past_or_future") {
+      return `${i === 0 ? t.finale.visit.pastDay : t.finale.visit.comingDay} (${value})`;
+    }
+    return a.reason === "which_field" ? `${getFieldLabel(o.field)}: ${value}` : value;
+  }
 
   return (
     <div className="space-y-4">
@@ -111,15 +136,15 @@ export function LiveRecord({
       {firstAmbiguity && (
         <Card className="bg-[var(--amber-soft)] border-[var(--amber-dk)]/40 space-y-3">
           <p className="text-body font-bold text-[var(--amber-dk)]">
-            {firstAmbiguity.question}
+            {questionText(firstAmbiguity)}
           </p>
           <div className="flex flex-wrap gap-2">
-            {firstAmbiguity.options.map((opt) => (
+            {firstAmbiguity.options.map((opt, i) => (
               <Chip
                 key={`${opt.field}-${String(opt.value)}`}
                 onClick={() => onResolveAmbiguity(opt.field, opt.value)}
               >
-                {opt.label}
+                {optionText(firstAmbiguity, i)}
               </Chip>
             ))}
           </div>
@@ -134,10 +159,10 @@ export function LiveRecord({
               key={`${c.field}-${c.cueSpan[0]}-${idx}`}
               className="inline-flex items-center gap-1.5 rounded-full bg-primary-tint text-primary-ink px-3 py-1.5 text-caption font-semibold border border-primary/25"
             >
-              <span>{c.field}:</span>
-              <del className="opacity-70">{String(c.from)}</del>
+              <span>{getFieldLabel(c.field)}:</span>
+              <del className="opacity-70">{formatCorrection(c.field, c.from)}</del>
               <span aria-hidden="true">→</span>
-              <strong>{String(c.to)}</strong>
+              <strong>{formatCorrection(c.field, c.to)}</strong>
             </span>
           ))}
         </div>
@@ -150,7 +175,7 @@ export function LiveRecord({
         </Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {visibleFields.map(({ field, english }) => {
+          {visibleFields.map(({ field }) => {
             const fs = state.fields[field];
             const isTentative = fs.status === "tentative";
             const isNeedsCheck = fs.status === "needs_check";
@@ -194,20 +219,20 @@ export function LiveRecord({
                     </span>
                   ) : fs.locked ? (
                     <span className="rounded-full bg-primary-tint text-primary-ink px-2.5 py-0.5 text-caption font-semibold shrink-0">
-                      {lang === "en" ? "Locked" : lang === "mr" ? "लॉक" : "Locked"}
+                      {t.finale.visit.setByHand}
                     </span>
                   ) : null}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-h2 font-bold text-ink break-words min-w-0">
-                    {formatLiveVal(field, fs.value)}
+                    {formatLiveVal(field, fs.value, t)}
                   </p>
 
                   {field !== "last_visit_date" && (
                     <button
                       type="button"
-                      aria-label={`Edit ${english}`}
+                      aria-label={`${t.visitExtra.editFieldLabel}: ${label}`}
                       onClick={() => setEditingField(field)}
                       className="inline-flex items-center gap-1 rounded-full bg-bg-deep border border-line px-3 py-1.5 min-h-[44px] text-caption font-semibold text-primary-ink hover:border-primary shrink-0"
                     >
@@ -242,8 +267,11 @@ export function LiveRecord({
                 ? undefined
                 : state.fields[editingField].value
             }
-            onSave={(val) => {
-              onLockField(editingField, val === undefined ? null : val);
+            onSave={(val, status) => {
+              onLockField(
+                editingField,
+                status === "not_recorded" ? "not_recorded" : val === undefined ? null : val
+              );
               setEditingField(null);
             }}
             onCancel={() => setEditingField(null)}

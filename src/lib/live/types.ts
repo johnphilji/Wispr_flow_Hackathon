@@ -42,6 +42,8 @@ export type FieldState = {
   locked: boolean;
   firstSeq: number;
   firstT: number;
+  /** Length of the final transcript when the worker locked this field by hand. */
+  lockedAt?: number;
 };
 
 export type Correction = {
@@ -64,6 +66,8 @@ export type FieldEvent = {
 };
 
 export type Ambiguity = {
+  /** Why the app is asking; lets the UI word the question in the chosen language. */
+  reason?: "conflict" | "which_field" | "past_or_future";
   question: string;
   options: { label: string; field: LiveField; value: unknown }[];
 };

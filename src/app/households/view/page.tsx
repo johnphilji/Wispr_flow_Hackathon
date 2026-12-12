@@ -8,24 +8,40 @@
 import React, { Suspense, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { MapPin, Mic, Plus, Users } from "lucide-react";
+import { MapPin, Mic, Plus, UserPlus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
+import { BottomSheet } from "@/components/ui";
 import { FollowUpPanel } from "@/components/FollowUpPanel";
 import { DeliveryCard } from "@/components/DeliveryCard";
+import { ContinuityCard } from "@/components/ContinuityCard";
 import { InputModeTag } from "@/components/InputModeTag";
 import {
   getHousehold,
   getHouseholdTimeline,
-  getPreviousConfirmedVisit,
 } from "@/lib/households";
 import { listFollowUps } from "@/lib/followups";
+import { createMember, listMembers } from "@/lib/members";
+import { listActivities } from "@/lib/activities";
+import { listReferrals } from "@/lib/referrals";
+import { getProgrammeDef, PROGRAMMES } from "@/lib/programmes";
+import { buildContinuity, getVisitBefore } from "@/lib/continuity";
 import { formatDisplayDate } from "@/lib/dates";
+import { useGuideActions } from "@/lib/guide/bus";
+import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import { recordHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
-import type { FollowUpAction, HouseholdProfile, VisitRecord } from "@/lib/types";
+import type {
+  ActivityModule,
+  FollowUpAction,
+  HouseholdProfile,
+  MemberProfile,
+  ReferralRecord,
+  UniversalActivity,
+  VisitRecord,
+} from "@/lib/types";
 
-type ProfileTab = "overview" | "history" | "followups";
+type ProfileTab = "overview" | "members" | "history" | "followups";
 
 export default function HouseholdDetailPage() {
   return (
@@ -44,22 +60,55 @@ function HouseholdDetailInner() {
   const [profile, setProfile] = useState<HouseholdProfile | null>(null);
   const [timeline, setTimeline] = useState<VisitRecord[]>([]);
   const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
+  const [members, setMembers] = useState<MemberProfile[]>([]);
+  const [activities, setActivities] = useState<UniversalActivity[]>([]);
+  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
+  const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [mName, setMName] = useState("");
+  const [mAge, setMAge] = useState("");
+  const [mSex, setMSex] = useState<"F" | "M" | "Other">("F");
+  const [mRelation, setMRelation] = useState("");
+  const [mTag, setMTag] = useState<ActivityModule>("maternal");
+  const [mVuln, setMVuln] = useState("");
 
   const refresh = useCallback(() => {
     if (!id) return;
     setProfile(getHousehold(id));
     setTimeline(getHouseholdTimeline(id));
     setFollowUps(listFollowUps(id));
+    setMembers(listMembers(id));
+    setActivities(listActivities({ householdId: id }));
+    setReferrals(listReferrals({ householdId: id }));
     setLoaded(true);
   }, [id]);
 
-  useEffect(() => {
+  function handleCreateMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (!id || !mName.trim()) return;
+    createMember({
+      household_id: id,
+      name: mName,
+      age: mAge ? Number(mAge) : undefined,
+      sex: mSex,
+      relation: mRelation,
+      programme_tags: [mTag],
+      vulnerability_notes: mVuln,
+    });
+    setMName("");
+    setMAge("");
+    setMRelation("");
+    setMVuln("");
+    setAddMemberOpen(false);
     refresh();
-  }, [refresh]);
+  }
 
-  const previousVisit = id ? getPreviousConfirmedVisit(id) : null;
+  useEffect(refresh, [refresh]);
+  useLocalData(refresh);
+  useGuideActions({ householdId: id });
+
+  const latestVisit = timeline.find((r) => r.confirmed !== false);
   const pendingCount = followUps.filter((f) => f.status === "pending").length;
 
   return (
@@ -162,7 +211,8 @@ function HouseholdDetailInner() {
               {(
                 [
                   { id: "overview", label: t.households.tabOverview },
-                  { id: "history", label: t.households.tabHistory(timeline.length) },
+                  { id: "members", label: `${lang === "en" ? "Members" : "Sadasya"} (${members.length})` },
+                  { id: "history", label: t.households.tabHistory(timeline.length + activities.length) },
                   { id: "followups", label: t.households.tabFollowups(pendingCount) },
                 ] as const
               ).map((tab) => (
@@ -181,80 +231,32 @@ function HouseholdDetailInner() {
 
             {/* Tab 1: Overview */}
             {activeTab === "overview" && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-                <div className="card p-4 sm:p-5 space-y-4 min-w-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-bold text-[16px] text-ink">
-                        {t.households.prevVisitTitle}
-                      </h2>
-                      {previousVisit && (
-                        <p className="text-[13px] text-ink-soft">
-                          {formatDisplayDate(
-                            previousVisit.values?.visit_date ?? previousVisit.visit_date
-                          )}
-                        </p>
-                      )}
-                    </div>
-                    {previousVisit && (
-                      <InputModeTag mode={previousVisit.input_mode} size="sm" />
+              <div className="space-y-5">
+                {(profile.household_code || profile.head_name || profile.address || profile.vulnerability_notes) && (
+                  <div className="card p-4 text-[13.5px] text-ink-soft flex flex-wrap gap-x-4 gap-y-1.5">
+                    {profile.household_code && <span><strong className="text-ink">ID:</strong> {profile.household_code}</span>}
+                    {profile.head_name && <span><strong className="text-ink">Head:</strong> {profile.head_name}</span>}
+                    {profile.address && <span><strong className="text-ink">Address:</strong> {profile.address}</span>}
+                    {profile.vulnerability_notes && (
+                      <span className="text-[var(--amber-dk)]">Note: {profile.vulnerability_notes}</span>
                     )}
                   </div>
+                )}
 
-                  {!previousVisit ? (
-                    <p className="text-[14px] py-3 text-ink-soft">
-                      {t.households.noPrevVisit}
-                    </p>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="rounded-xl p-3 bg-bg-deep">
-                          <p className="text-[12px] text-ink-soft">{t.fields.pregnancy_month}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-ink">
-                            {previousVisit.values?.pregnancy_month ?? "—"}
-                          </p>
-                        </div>
-                        <div className="rounded-xl p-3 bg-bg-deep">
-                          <p className="text-[12px] text-ink-soft">{t.fields.weight_kg}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-ink">
-                            {previousVisit.values?.weight_kg !== undefined
-                              ? `${previousVisit.values.weight_kg} kg`
-                              : "—"}
-                          </p>
-                        </div>
-                        <div className="rounded-xl p-3 bg-bg-deep">
-                          <p className="text-[12px] text-ink-soft">{t.fields.iron_given}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-ink">
-                            {previousVisit.values?.iron_given === true
-                              ? t.values.yes
-                              : previousVisit.values?.iron_given === false
-                              ? t.values.no
-                              : "—"}
-                          </p>
-                        </div>
-                        <div className="rounded-xl p-3 bg-bg-deep">
-                          <p className="text-[12px] text-ink-soft">{t.fields.hemoglobin}</p>
-                          <p className="font-bold text-[16px] mt-0.5 text-ink">
-                            {previousVisit.values?.hemoglobin === "not_recorded"
-                              ? t.values.notChecked
-                              : previousVisit.values?.hemoglobin !== undefined
-                              ? `${previousVisit.values.hemoglobin} g/dL`
-                              : "—"}
-                          </p>
-                        </div>
-                      </div>
-                      <Link
-                        href={recordHref(previousVisit.id)}
-                        className="inline-block text-[13px] font-semibold text-ink hover:underline"
-                        style={{ textDecoration: "none" }}
-                      >
-                        {t.households.viewFullRecord}
-                      </Link>
-                    </>
-                  )}
-                </div>
+                {latestVisit ? (
+                  <ContinuityCard
+                    continuity={buildContinuity(
+                      latestVisit,
+                      getVisitBefore(timeline, latestVisit),
+                      followUps
+                    )}
+                    showRecordLink
+                  />
+                ) : (
+                  <p className="card p-5 text-[14px] text-ink-soft">{t.finale.cont.noVisit}</p>
+                )}
 
-                <div className="min-w-0 space-y-5">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                   <FollowUpPanel
                     householdId={profile.id}
                     actions={followUps}
@@ -262,6 +264,75 @@ function HouseholdDetailInner() {
                   />
                   <DeliveryCard profile={profile} onScheduled={refresh} />
                 </div>
+
+                {referrals.length > 0 && (
+                  <div className="card p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-bold text-[15px] text-ink">Referrals ({referrals.length})</h2>
+                      <Link href="/referrals" className="link-more">Manage</Link>
+                    </div>
+                    {referrals.slice(0, 3).map((r) => (
+                      <div key={r.id} className="text-[13px] text-ink-soft flex justify-between gap-2 border-t border-line pt-2">
+                        <span>{r.person_name} — {r.facility}</span>
+                        <span className="badge badge-grey">{r.status.replace(/_/g, " ")}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 2: Family Members */}
+            {activeTab === "members" && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-bold text-[16px] text-ink">Family Folder Members ({members.length})</h2>
+                  <button type="button" onClick={() => setAddMemberOpen(true)} className="btn-accent min-h-[44px] text-[13.5px]">
+                    <UserPlus size={16} />
+                    <span>Add Member</span>
+                  </button>
+                </div>
+
+                {members.length === 0 ? (
+                  <div className="card p-6 text-center text-[14px] text-ink-soft">
+                    No family members added yet. Add members to log NCD/CBAC, Immunisation, TB, or Elderly activities per person.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {members.map((m) => (
+                      <div key={m.id} className="card p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="font-bold text-[15.5px] text-ink">{m.name}</h3>
+                            <p className="text-[13px] text-ink-soft">
+                              {[m.relation, m.age !== undefined ? `${m.age} yrs` : "", m.sex].filter(Boolean).join(" · ")}
+                            </p>
+                          </div>
+                          {m.is_demo && <span className="badge badge-grey">Demo</span>}
+                        </div>
+                        {m.programme_tags && m.programme_tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {m.programme_tags.map((tag) => (
+                              <span key={tag} className="badge badge-teal">{getProgrammeDef(tag).label[lang]}</span>
+                            ))}
+                          </div>
+                        )}
+                        {m.vulnerability_notes && (
+                          <p className="text-[12.5px] text-[var(--amber-dk)]">{m.vulnerability_notes}</p>
+                        )}
+                        <div className="pt-1">
+                          <Link
+                            href={`/programmes?householdId=${encodeURIComponent(profile.id)}&record=1`}
+                            className="btn-secondary min-h-[40px] text-[13px]"
+                            style={{ textDecoration: "none" }}
+                          >
+                            Log Programme Activity
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -335,6 +406,46 @@ function HouseholdDetailInner() {
           </div>
         )}
       </main>
+
+      <BottomSheet open={addMemberOpen} onClose={() => setAddMemberOpen(false)} title="Add Family Member">
+        <form onSubmit={handleCreateMember} className="space-y-3.5">
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Full Name</span>
+            <input className="input-field" value={mName} onChange={(e) => setMName(e.target.value)} required placeholder="e.g. Ramesh Sharma" />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-[13px] font-semibold text-ink">Age (years)</span>
+              <input type="number" min={0} max={120} className="input-field" value={mAge} onChange={(e) => setMAge(e.target.value)} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[13px] font-semibold text-ink">Sex</span>
+              <select className="input-field" value={mSex} onChange={(e) => setMSex(e.target.value as "F" | "M" | "Other")}>
+                <option value="F">Female</option>
+                <option value="M">Male</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Relation in household</span>
+            <input className="input-field" value={mRelation} onChange={(e) => setMRelation(e.target.value)} placeholder="e.g. Son / Mother-in-law / Head" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Primary Focus Programme</span>
+            <select className="input-field" value={mTag} onChange={(e) => setMTag(e.target.value as ActivityModule)}>
+              {PROGRAMMES.map((p) => (
+                <option key={p.module} value={p.module}>{p.label[lang]}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Vulnerability / Access note (optional)</span>
+            <input className="input-field" value={mVuln} onChange={(e) => setMVuln(e.target.value)} placeholder="e.g. Mobility assistance needed" />
+          </label>
+          <button type="submit" className="btn-accent w-full min-h-[52px]">Save Member</button>
+        </form>
+      </BottomSheet>
     </AppShell>
   );
 }

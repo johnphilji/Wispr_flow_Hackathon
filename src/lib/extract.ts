@@ -11,8 +11,10 @@ import type { AppLang } from "./lang";
 import type { FieldKey, FieldMeta, VisitDraft, VisitValues } from "./types";
 import type { Mention } from "./live/types";
 import { todayISO, addDaysISO } from "./dates";
+import { groundTemporal } from "./live/grounder";
 import {
   convertDevanagariDigits,
+  DECIMAL_WORDS,
   HINDI_NUMBER_WORDS,
   HINDI_ORDINALS,
   parseHindiNumber,
@@ -79,6 +81,80 @@ const ORDINAL_WORDS_PATTERN = Object.keys(HINDI_ORDINALS)
   .map(escapeRegex)
   .join("|");
 
+const FRAC_PREFIX = "(?:sawa|सवा|saadhe|sadhe|साढ़े|साढे|paune|पौने)";
+const FRAC_STANDALONE = "(?:dhai|ढाई|dedh|डेढ़|डेढ)";
+const PLAIN_NUMBER = `(?:\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`;
+/** Any spoken or written number, including fractions and "10 point 5". No capture groups. */
+const NUM_EXPR = `(?:${PLAIN_NUMBER}\\s+(?:${DECIMAL_WORDS})\\s+${PLAIN_NUMBER}|${FRAC_PREFIX}\\s+${PLAIN_NUMBER}|${FRAC_STANDALONE}|${PLAIN_NUMBER})`;
+
+/** Not followed by another Roman/Devanagari letter (a Devanagari-safe word end). */
+const WORD_END = "(?![a-z\\u0900-\\u0963])";
+
+const MONTH_EXPR =
+  `(${ORDINAL_WORDS_PATTERN}|${NUMBER_WORDS_PATTERN}|\\d+(?:st|nd|rd|th)?)` +
+  `\\s+(?:mahina|mahine|months?|महीना|महीने|महिना|महिने)${WORD_END}` +
+  // "do mahine baad" is a date, not a month of pregnancy
+  `(?!\\s+(?:baad|bad|pehle|pahle|ago|later|बाद|पहले|नंतर|पूर्वी))`;
+
+const WEIGHT_WORDS = "wajan|vajan|vazan|weight|wt|वजन|वज़न";
+const HB_WORDS = "hb|hemoglobin|haemoglobin|हीमोग्लोबिन|हिमोग्लोबिन|एचबी";
+const IRON_WORDS = "iron|आयरन|folic|ifa|goli|गोली|tablets?|लोहाच्या|गोळ्या|गोळी";
+/** Small words that may sit between a field name and its number ("wajan aaj 54"). */
+const FIELD_FILLER = "(?:\\s*(?:hai|है|is|was|aahe|आहे|का|ab|abhi|aaj|अब|आज|:|-)(?=[\\s:\\d-]))*";
+
+const WEIGHT_PATTERNS = [
+  `(${NUM_EXPR})\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`,
+  `(?:${WEIGHT_WORDS})${FIELD_FILLER}\\s*(${NUM_EXPR})${WORD_END}`,
+];
+const HB_NUMBER_PATTERN = `(?:${HB_WORDS})${FIELD_FILLER}\\s*(${NUM_EXPR})${WORD_END}`;
+
+const IRON_PATTERN =
+  `(?:${IRON_WORDS})(?:[^।.\\n]{0,45}?\\s)(?:diye|diya|di|दिए|दिया|दी|given|दिल्या|दिली|दिले)${WORD_END}` +
+  `(?:\\s+(?:nahin|nahi|नहीं|नाहीत|नाही)${WORD_END})?(?:\\s+(?:hain|hai|हैं|है|आहेत|आहे))?`;
+const IRON_NEGATION = /(?:^|\s)(?:nahi|nahin|na|not|नहीं|न|नाही|नाहीत)(?:\s|$)/i;
+
+const BP_PATTERN = "(?:^|[^\\d/])((\\d{2,3})\\s*(?:\\/|by|bata|बाय|बटा)\\s*(\\d{2,3}))(?![\\d/])";
+
+/** Words that name the next visit, so a nearby date can be read as the future. */
+export const NEXT_VISIT_WORDS =
+  /(?:next|agl[ie]|agali)\s+(?:visit|baar|bar)|अगली\s+(?:विजिट|विज़िट|बार|मुलाकात|भेंट)|पुढ(?:ची|ील)\s+(?:भेट|व्हिजिट)/i;
+
+/** "I don't know / not measured" in Hinglish, Hindi, English and Marathi. */
+export const UNKNOWN_PATTERN =
+  "(?:nahi|nahin)\\s+(?:pata|maloom|yaad|naapa|napa|liya|check)|(?:pata|maloom|yaad|check)\\s+(?:nahi|nahin)" +
+  "|not\\s+(?:recorded|known|measured|checked|taken|available)|(?:don'?t|do\\s+not)\\s+know|unknown" +
+  "|नहीं\\s+(?:पता|मालूम|याद|नापा|लिया)|(?:पता|मालूम|याद|चेक)\\s+नहीं" +
+  "|(?:माहीत|माहिती|नोंद)\\s+नाही|(?:मोजले|घेतले|तपासले)\\s+नाही";
+
+const UNKNOWN_FIELDS: Array<{ field: FieldKey; words: string }> = [
+  { field: "weight_kg", words: WEIGHT_WORDS },
+  { field: "hemoglobin", words: HB_WORDS },
+  { field: "blood_pressure", words: "bp|blood\\s+pressure|बीपी|रक्तदाब" },
+  { field: "pregnancy_month", words: "mahina|month|महीना|महिना" },
+  { field: "iron_given", words: IRON_WORDS },
+  {
+    field: "next_visit",
+    words: "agl[ie]\\s+visit|next\\s+visit|अगली\\s+(?:विजिट|विज़िट)|पुढ(?:ची|ील)\\s+भेट",
+  },
+];
+
+/** Explicit "<field> … not known" statements. Never inferred: the worker has to say it. */
+function findUnknowns(norm: string): Array<{ field: FieldKey; start: number; end: number }> {
+  const out: Array<{ field: FieldKey; start: number; end: number }> = [];
+  for (const { field, words } of UNKNOWN_FIELDS) {
+    const re = new RegExp(
+      `(?:^|[\\s,।.])((?:${words})${WORD_END}[^।.,\\n\\d]{0,24}?(?:${UNKNOWN_PATTERN})${WORD_END})`,
+      "gi"
+    );
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(norm)) !== null) {
+      const end = m.index + m[0].length;
+      out.push({ field, start: end - m[1].length, end });
+    }
+  }
+  return out;
+}
+
 export function extractDraft(
   transcript: string,
   lang: AppLang,
@@ -118,8 +194,9 @@ export function extractDraft(
       regex: /(?:^|[\s,।.])([^\s,।.]+(?:\s+[^\s,।.]+)?)\s+(?:के|की|का)\s+घर/gi,
       group: 1,
     },
+    { regex: /(?:^|[\s,।.])([^\s,।.]+?)(?:च्या|यांच्या)\s+घरी/gi, group: 1 },
     {
-      regex: /(?:naam|नाम)\s+([^\s,।.]+)/gi,
+      regex: /(?:naam|नाम|नाव)\s+([^\s,।.]+)/gi,
       group: 1,
     },
   ];
@@ -159,11 +236,7 @@ export function extractDraft(
   }
 
   // 3. pregnancy_month (use last match to honour self-corrections like "saatva mahina nahi, aathva mahina")
-  const monthTokenPattern = `(${ORDINAL_WORDS_PATTERN}|${NUMBER_WORDS_PATTERN}|\\d+(?:st|nd|rd|th)?)`;
-  const monthRegex = new RegExp(
-    `${monthTokenPattern}\\s+(?:mahina|mahine|month|महीना|महीने)`,
-    "gi"
-  );
+  const monthRegex = new RegExp(MONTH_EXPR, "gi");
   let monthMatch: RegExpExecArray | null;
   let lastMonthMatch: RegExpExecArray | null = null;
   while ((monthMatch = monthRegex.exec(norm)) !== null) {
@@ -185,17 +258,10 @@ export function extractDraft(
   }
 
   // 4. weight_kg (use last match to honour self-corrections)
-  const numOrWord = `(\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`;
-  const weightPatterns: Array<{ regex: RegExp; group: number }> = [
-    {
-      regex: new RegExp(`${numOrWord}\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`, "gi"),
-      group: 1,
-    },
-    {
-      regex: new RegExp(`(?:wajan|weight|wt|वजन|वज़न)\\s*(?:hai|है|:|-)?\\s*${numOrWord}`, "gi"),
-      group: 1,
-    },
-  ];
+  const weightPatterns = WEIGHT_PATTERNS.map((src) => ({
+    regex: new RegExp(src, "gi"),
+    group: 1,
+  }));
 
   for (const { regex, group } of weightPatterns) {
     let wm: RegExpExecArray | null;
@@ -218,30 +284,15 @@ export function extractDraft(
   }
 
   // 5. iron_given
-  // Match iron/folic/goli/tablets with a giving verb in the same clause
-  const ironClauseRegex =
-    /(?:iron|आयरन|folic|ifa|goli|गोली|tablet|tablets)[^।.\n]{0,45}?(?:diye|diya|di|दिए|दिया|दी|given)(?:\s+(?:hain|hai|हैं|है))?/i;
-  const ironMatch = ironClauseRegex.exec(norm);
-  if (ironMatch) {
-    const clause = ironMatch[0];
-    const hasNegation = /(?:^|\s)(?:nahi|nahin|na|not|नहीं|न)(?:\s|$)/i.test(clause);
-    values.iron_given = !hasNegation;
+  // Match iron/folic/goli/tablets with a giving verb in the same clause (last one wins)
+  const ironMatches = Array.from(norm.matchAll(new RegExp(IRON_PATTERN, "gi")));
+  const ironMatch = ironMatches[ironMatches.length - 1];
+  if (ironMatch && ironMatch.index !== undefined) {
+    values.iron_given = !IRON_NEGATION.test(ironMatch[0]);
     meta.iron_given = {
       status: "extracted",
       source_phrase: orig.slice(ironMatch.index, ironMatch.index + ironMatch[0].length),
     };
-  } else {
-    // Also check negated form where "nahi" precedes the verb slightly differently
-    const ironNegRegex =
-      /(?:iron|आयरन|folic|ifa|goli|गोली|tablet|tablets)[^।.\n]{0,45}?(?:nahi|nahin|not|नहीं)\s+(?:diye|diya|di|दिए|दिया|दी|given)/i;
-    const ironNegMatch = ironNegRegex.exec(norm);
-    if (ironNegMatch) {
-      values.iron_given = false;
-      meta.iron_given = {
-        status: "extracted",
-        source_phrase: orig.slice(ironNegMatch.index, ironNegMatch.index + ironNegMatch[0].length),
-      };
-    }
   }
 
   // 6. hemoglobin
@@ -258,10 +309,7 @@ export function extractDraft(
       ),
     };
   } else {
-    const hbRegex = new RegExp(
-      `(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन)\\s*(?:hai|is|:|-|का)?\\s*(\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`,
-      "i"
-    );
+    const hbRegex = new RegExp(HB_NUMBER_PATTERN, "i");
     const hbMatch = hbRegex.exec(norm);
     if (hbMatch) {
       const val = parseHindiNumber(hbMatch[1]);
@@ -285,7 +333,7 @@ export function extractDraft(
       getDays: () => 7,
     },
     {
-      regex: new RegExp(`(${numOrWord.slice(1, -1)})\\s*(?:din|days?|दिन)\\s*(?:baad|बाद)`, "i"),
+      regex: new RegExp(`(${NUM_EXPR})\\s*(?:din|days?|दिन)\\s*(?:baad|बाद)`, "i"),
       getDays: (m) => {
         const n = parseHindiNumber(m[1]);
         return n !== null && n > 0 ? Math.round(n) : null;
@@ -322,14 +370,38 @@ export function extractDraft(
     }
   }
 
+  // Other future dates ("20 December", "agle somvar", "परवा") once the next visit is named
+  if (!values.next_visit && NEXT_VISIT_WORDS.test(norm)) {
+    for (const m of findMentions(orig)) {
+      if (m.kind !== "bare_temporal") continue;
+      const g = groundTemporal(String(m.value), today, "future");
+      if (g.kind === "resolved" && g.date > today) {
+        values.next_visit = g.date;
+        meta.next_visit = {
+          status: "assumed",
+          source_phrase: m.phrase,
+          proposed_iso: g.date,
+        };
+      }
+    }
+  }
+
   // 8. blood_pressure (optional NNN/NN)
-  const bpMatch = /\b(\d{2,3})\s*\/\s*(\d{2,3})\b/.exec(norm);
+  const bpMatch = new RegExp(BP_PATTERN, "i").exec(norm);
   if (bpMatch) {
-    values.blood_pressure = `${bpMatch[1]}/${bpMatch[2]}`;
+    const bpStart = bpMatch.index + bpMatch[0].length - bpMatch[1].length;
+    values.blood_pressure = `${bpMatch[2]}/${bpMatch[3]}`;
     meta.blood_pressure = {
       status: "extracted",
-      source_phrase: orig.slice(bpMatch.index, bpMatch.index + bpMatch[0].length),
+      source_phrase: orig.slice(bpStart, bpStart + bpMatch[1].length),
     };
+  }
+
+  // 9. Explicit "<field> nahi pata" for anything that has no value
+  for (const u of findUnknowns(norm)) {
+    if (meta[u.field].status !== "missing") continue;
+    if (u.field === "hemoglobin") values.hemoglobin = "not_recorded";
+    meta[u.field] = { status: "not_recorded", source_phrase: orig.slice(u.start, u.end) };
   }
 
   // Keep lang referenced cleanly for future language-specific rules
@@ -348,10 +420,6 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   const norm = buildSearchString(orig);
   const mentions: Mention[] = [];
 
-  const FRAC_PREFIX = "(?:sawa|सवा|saadhe|sadhe|साढ़े|साढे|paune|पौने)";
-  const FRAC_STANDALONE = "(?:dhai|ढाई|dedh|डेढ़|डेढ)";
-  const NUM_EXPR = `(?:${FRAC_PREFIX}\\s+(?:\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})|${FRAC_STANDALONE}|\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`;
-
   // 1. woman_name mentions
   const nameRegexes: Array<{ regex: RegExp; group: number }> = [
     {
@@ -362,8 +430,9 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
       regex: /(?:^|[\s,।.])([^\s,।.]+(?:\s+[^\s,।.]+)?)\s+(?:के|की|का)\s+घर/gi,
       group: 1,
     },
+    { regex: /(?:^|[\s,।.])([^\s,।.]+?)(?:च्या|यांच्या)\s+घरी/gi, group: 1 },
     {
-      regex: /(?:naam|नाम)\s+([^\s,।.]+)/gi,
+      regex: /(?:naam|नाम|नाव)\s+([^\s,।.]+)/gi,
       group: 1,
     },
   ];
@@ -396,11 +465,7 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   }
 
   // 2. pregnancy_month mentions
-  const monthTokenPattern = `(${ORDINAL_WORDS_PATTERN}|${NUMBER_WORDS_PATTERN}|\\d+(?:st|nd|rd|th)?)`;
-  const monthRegex = new RegExp(
-    `${monthTokenPattern}\\s+(?:mahina|mahine|month|महीना|महीने)`,
-    "gi"
-  );
+  const monthRegex = new RegExp(MONTH_EXPR, "gi");
   let mm: RegExpExecArray | null;
   while ((mm = monthRegex.exec(norm)) !== null) {
     const parsed = parseHindiOrdinal(mm[1]);
@@ -417,16 +482,10 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   }
 
   // 3. weight_kg mentions
-  const weightRegexes: Array<{ regex: RegExp; group: number }> = [
-    {
-      regex: new RegExp(`(${NUM_EXPR})\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`, "gi"),
-      group: 1,
-    },
-    {
-      regex: new RegExp(`(?:wajan|weight|wt|वजन|वज़न)\\s*(?:hai|है|:|-)?\\s*(${NUM_EXPR})`, "gi"),
-      group: 1,
-    },
-  ];
+  const weightRegexes = WEIGHT_PATTERNS.map((src) => ({
+    regex: new RegExp(src, "gi"),
+    group: 1,
+  }));
   for (const { regex, group } of weightRegexes) {
     let wm: RegExpExecArray | null;
     while ((wm = regex.exec(norm)) !== null) {
@@ -445,12 +504,11 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   }
 
   // 4. iron_given mentions
-  const ironRegex =
-    /(?:iron|आयरन|folic|ifa|goli|गोली|tablet|tablets)[^।.\n]{0,45}?(?:nahi\s+|nahin\s+|not\s+|नहीं\s+)?(?:diye|diya|di|दिए|दिया|दी|given)(?:\s+(?:hain|hai|हैं|है))?/gi;
+  const ironRegex = new RegExp(IRON_PATTERN, "gi");
   let im: RegExpExecArray | null;
   while ((im = ironRegex.exec(norm)) !== null) {
     const clause = im[0];
-    const hasNeg = /(?:^|\s)(?:nahi|nahin|na|not|नहीं|न)(?:\s|$)/i.test(clause);
+    const hasNeg = IRON_NEGATION.test(clause);
     mentions.push({
       field: "iron_given",
       kind: "typed",
@@ -475,10 +533,7 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
       phrase: orig.slice(hbn.index, hbn.index + hbn[0].length),
     });
   }
-  const hbNumRe = new RegExp(
-    `(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन)\\s*(?:hai|is|:|-|का)?\\s*(${NUM_EXPR})`,
-    "gi"
-  );
+  const hbNumRe = new RegExp(HB_NUMBER_PATTERN, "gi");
   let hbm: RegExpExecArray | null;
   while ((hbm = hbNumRe.exec(norm)) !== null) {
     const val = parseHindiNumber(hbm[1]);
@@ -495,16 +550,31 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   }
 
   // 6. blood_pressure mentions
-  const bpRe = /\b(\d{2,3})\s*\/\s*(\d{2,3})\b/g;
+  const bpRe = new RegExp(BP_PATTERN, "gi");
   let bpm: RegExpExecArray | null;
   while ((bpm = bpRe.exec(norm)) !== null) {
+    const end = bpm.index + bpm[0].length;
+    const start = end - bpm[1].length;
     mentions.push({
       field: "blood_pressure",
       kind: "typed",
-      value: `${bpm[1]}/${bpm[2]}`,
-      start: bpm.index,
-      end: bpm.index + bpm[0].length,
-      phrase: orig.slice(bpm.index, bpm.index + bpm[0].length),
+      value: `${bpm[2]}/${bpm[3]}`,
+      start,
+      end,
+      phrase: orig.slice(start, end),
+    });
+  }
+
+  // 6b. Explicit "<field> nahi pata" (the hemoglobin rule above already covers "check nahi hua")
+  for (const u of findUnknowns(norm)) {
+    if (mentions.some((m) => m.field === u.field && m.start < u.end && u.start < m.end)) continue;
+    mentions.push({
+      field: u.field,
+      kind: "typed",
+      value: "not_recorded",
+      start: u.start,
+      end: u.end,
+      phrase: orig.slice(u.start, u.end),
     });
   }
 
@@ -512,12 +582,17 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   const temporalRegexes: RegExp[] = [
     /(?:^|[\s,।.])((?:pichhle|pichle|पिछले|last|agle|agale|अगले|next)\s+(?:hafte|hafta|हफ्ते|हफ़्ते|week|ravivar|raviwar|itwar|somvar|somwar|mangalvar|mangalwar|budhvar|budhwar|guruvar|guruwar|brihaspativar|veervar|shukravar|shanivar|shaniwar|monday|tuesday|wednesday|thursday|friday|saturday|sunday|रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार))(?=[\s,।.]|$)/gi,
     new RegExp(
-      `(${NUM_EXPR})\\s+(?:din|dino|day|days|दिन|hafte|hafta|week|weeks|हफ्ते|हफ़्ते|mahine|mahina|month|months|महीने|महीना)\\s+(?:pehle|pahle|पहले|ago|baad|bad|बाद|later)`,
+      `(${NUM_EXPR})\\s+(?:din|dino|day|days|दिन|hafte|hafta|week|weeks|हफ्ते|हफ़्ते|mahine|mahina|month|months|महीने|महीना)\\s+(?:pehle|pahle|पहले|ago|baad|bad|बाद|later)${WORD_END}`,
       "gi"
     ),
-    /\b(\d{1,2})\s+(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर)(?:\s+\d{4})?\b/gi,
-    /(?:^|[\s,।.])(kal|कल|parso|परसों|aaj|आज|tomorrow|yesterday)(?=[\s,।.]|$)/gi,
+    /(?:^|[\s,।.])(\d{1,2})\s+(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर|जानेवारी|फेब्रुवारी|एप्रिल|मे|जुलै|ऑगस्ट|सप्टेंबर|ऑक्टोबर|नोव्हेंबर|डिसेंबर)(?:\s+\d{4})?(?=[\s,।.]|$)/gi,
+    /(?:^|[\s,।.])(kal|कल|parso|परसों|aaj|आज|tomorrow|yesterday|उद्या|काल|परवा)(?=[\s,।.]|$)/gi,
   ];
+  // Marathi relative dates ("पुढच्या आठवड्यात", "3 दिवसांनी")
+  temporalRegexes.unshift(
+    /(?:^|[\s,।.])((?:पुढच्या|पुढील|मागच्या|मागील)\s+आठवड्यात)(?=[\s,।.]|$)/gi,
+    new RegExp(`(${NUM_EXPR})\\s+(?:दिवसांनी|दिवसांनंतर|आठवड्यांनी|महिन्यांनी)${WORD_END}`, "gi")
+  );
   for (const tre of temporalRegexes) {
     let tm: RegExpExecArray | null;
     while ((tm = tre.exec(norm)) !== null) {

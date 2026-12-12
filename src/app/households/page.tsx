@@ -4,14 +4,17 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, MapPin, Plus, Users } from "lucide-react";
+import { ChevronRight, Home, MapPin, Plus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
-import { listHouseholds, getHouseholdTimeline, HOUSEHOLDS_STORAGE_KEY } from "@/lib/households";
+import { BottomSheet } from "@/components/ui";
+import { createHousehold, listHouseholds, getHouseholdTimeline } from "@/lib/households";
 import { getPendingFollowUps } from "@/lib/followups";
+import { listMembers } from "@/lib/members";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { formatDisplayDate } from "@/lib/dates";
+import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { HouseholdProfile } from "@/lib/types";
 import { householdHref } from "@/lib/routes";
@@ -21,30 +24,61 @@ export default function HouseholdsPage() {
   const [lang] = useAppLang();
   const t = getTranslations(lang);
   const [profiles, setProfiles] = useState<HouseholdProfile[]>([]);
+  const [memberCounts, setMemberCounts] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
+  const [registerOpen, setRegisterOpen] = useState(false);
+
+  const [newName, setNewName] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [newVillage, setNewVillage] = useState("");
+  const [newHead, setNewHead] = useState("");
+  const [newAddress, setNewAddress] = useState("");
+  const [newVuln, setNewVuln] = useState("");
+  const [newConsent, setNewConsent] = useState(true);
 
   function refresh() {
     seedDemoDataIfNeeded();
-    setProfiles(listHouseholds());
+    const list = listHouseholds();
+    const counts: Record<string, number> = {};
+    for (const m of listMembers()) {
+      counts[m.household_id] = (counts[m.household_id] ?? 0) + 1;
+    }
+    setProfiles(list);
+    setMemberCounts(counts);
     setLoaded(true);
   }
 
-  useEffect(() => {
-    refresh();
-    function onStorage(e: StorageEvent) {
-      if (e.key === HOUSEHOLDS_STORAGE_KEY || e.key === null) refresh();
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  useLocalData(refresh);
 
   const filtered = profiles.filter(
     (p) =>
       !search ||
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.village?.toLowerCase().includes(search.toLowerCase())
+      p.village?.toLowerCase().includes(search.toLowerCase()) ||
+      p.household_code?.toLowerCase().includes(search.toLowerCase()) ||
+      p.head_name?.toLowerCase().includes(search.toLowerCase())
   );
+
+  function handleRegisterHousehold(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    createHousehold(newName, newVillage.trim() || undefined, false, {
+      household_code: newCode,
+      head_name: newHead,
+      address: newAddress,
+      vulnerability_notes: newVuln,
+      consent_given: newConsent,
+    });
+    setNewName("");
+    setNewCode("");
+    setNewVillage("");
+    setNewHead("");
+    setNewAddress("");
+    setNewVuln("");
+    setRegisterOpen(false);
+    refresh();
+  }
 
   return (
     <AppShell>
@@ -56,14 +90,24 @@ export default function HouseholdsPage() {
           placeholder: t.households.searchPlaceholder,
         }}
         actions={
-          <Link
-            href="/visit"
-            className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
-            style={{ textDecoration: "none" }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="btn-secondary !min-h-[40px] !py-1.5 !px-3 text-[13px] gap-1 whitespace-nowrap"
+            >
+              <Home size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">{lang === "en" ? "Add Home" : "Naya Ghar"}</span>
+            </button>
+            <Link
+              href="/visit"
+              className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
+              style={{ textDecoration: "none" }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
+            </Link>
+          </div>
         }
       />
 
@@ -149,6 +193,8 @@ export default function HouseholdsPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-soft">
+                        {p.household_code && <span className="badge badge-grey">{p.household_code}</span>}
+                        {memberCounts[p.id] > 0 && <span>{memberCounts[p.id]} members</span>}
                         <span>{t.households.visitsCount(visits.length)}</span>
                         {lastDate && (
                           <span>
@@ -172,6 +218,46 @@ export default function HouseholdsPage() {
           </div>
         )}
       </main>
+
+      <BottomSheet
+        open={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+        title={lang === "en" ? "Register Household (Family Folder)" : "Naya Ghar Register Karein"}
+      >
+        <form onSubmit={handleRegisterHousehold} className="space-y-3.5">
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Primary Name / Household Label</span>
+            <input className="input-field" value={newName} onChange={(e) => setNewName(e.target.value)} required placeholder="e.g. Sunita Sharma" />
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-[13px] font-semibold text-ink">Household ID / Code</span>
+              <input className="input-field" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="e.g. RMP-015" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[13px] font-semibold text-ink">Village / Ward</span>
+              <input className="input-field" value={newVillage} onChange={(e) => setNewVillage(e.target.value)} placeholder="e.g. Rampur" />
+            </label>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Head of Household</span>
+            <input className="input-field" value={newHead} onChange={(e) => setNewHead(e.target.value)} placeholder="Head of family name" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Address / Landmark</span>
+            <input className="input-field" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="e.g. East lane near school" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[13px] font-semibold text-ink">Vulnerability / Access-Barrier Notes (optional)</span>
+            <input className="input-field" value={newVuln} onChange={(e) => setNewVuln(e.target.value)} placeholder="e.g. Seasonal migrant, transport barrier" />
+          </label>
+          <label className="flex items-start gap-2.5 text-[13.5px] text-ink bg-bg-deep rounded-xl p-3 cursor-pointer">
+            <input type="checkbox" checked={newConsent} onChange={(e) => setNewConsent(e.target.checked)} className="w-5 h-5 mt-0.5 shrink-0" />
+            <span>Household consented to local follow-up record keeping on this device.</span>
+          </label>
+          <button type="submit" className="btn-accent w-full min-h-[52px]">Save Household</button>
+        </form>
+      </BottomSheet>
     </AppShell>
   );
 }

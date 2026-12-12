@@ -10,30 +10,39 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Bell,
   BookOpen,
   Calendar,
+  CalendarDays,
   CheckSquare,
   ClipboardList,
   Globe,
+  HeartPulse,
   Home,
+  LayoutGrid,
   Mic,
+  NotebookPen,
   Plus,
   Search,
   ShieldCheck,
   Users,
+  Volume2,
 } from "lucide-react";
 import { listFollowUps } from "@/lib/followups";
+import { getOpenReferrals } from "@/lib/referrals";
 import { listHouseholds } from "@/lib/households";
 import { listRecords } from "@/lib/storage";
 import { buildDueList, countByBucket } from "@/lib/dueList";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { LANG_OPTIONS } from "@/lib/lang";
-import { getTranslations, useAppLang } from "@/lib/i18n";
+import { getLocaleStrings, getTranslations, useAppLang } from "@/lib/i18n";
 import { registerServiceWorker, requestPersistentStorage } from "@/lib/pwa";
 import { runMigrations } from "@/lib/backup";
 import { ConnectivityBanner } from "@/components/ConnectivityBanner";
+import { SyncAttention } from "@/components/SyncStatus";
+import { VoiceGuideButton } from "@/components/VoiceGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 let bootstrapped = false;
@@ -69,9 +78,9 @@ function BrandMark() {
   );
 }
 
-/** Today's due + overdue count, recomputed on navigation. */
-function useTodayDueCount(pathname: string): { due: number; pending: number } {
-  const [counts, setCounts] = React.useState({ due: 0, pending: 0 });
+/** Today's due + overdue count, pending follow-ups, and open referrals. */
+function useTodayDueCount(pathname: string): { due: number; pending: number; referrals: number } {
+  const [counts, setCounts] = React.useState({ due: 0, pending: 0, referrals: 0 });
   React.useEffect(() => {
     seedDemoDataIfNeeded();
     const followUps = listFollowUps();
@@ -86,6 +95,7 @@ function useTodayDueCount(pathname: string): { due: number; pending: number } {
     setCounts({
       due: c.today + c.overdue,
       pending: followUps.filter((f) => f.status === "pending").length,
+      referrals: getOpenReferrals().length,
     });
   }, [pathname]);
   return counts;
@@ -96,18 +106,25 @@ export function Sidebar() {
   const pathname = usePathname();
   const [lang] = useAppLang();
   const t = getTranslations(lang);
-  const { due, pending } = useTodayDueCount(pathname);
+  const { due, pending, referrals } = useTodayDueCount(pathname);
   const [today, setToday] = React.useState("");
   React.useEffect(() => setToday(formatDisplayDate(todayISO())), []);
 
+  const navLabels = getLocaleStrings(lang).nav;
+
   const navItems = [
-    { href: "/dashboard",  label: t.nav.home,       icon: <Home size={18} />,          exact: true },
-    { href: "/due",        label: t.ops.navDueList, icon: <ClipboardList size={18} />, badge: due, alert: true, exact: false },
-    { href: "/households", label: t.nav.households, icon: <Users size={18} />,         exact: false },
-    { href: "/visit",      label: t.nav.visits,     icon: <Calendar size={18} />,      exact: false },
-    { href: "/followups",  label: t.nav.followups,  icon: <CheckSquare size={18} />,   badge: pending, alert: false, exact: false },
-    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={18} />,      exact: false },
-    { href: "/data",       label: t.ops.navData,    icon: <ShieldCheck size={18} />,   exact: false },
+    { href: "/dashboard",  label: navLabels.home,       icon: <Home size={18} />,           exact: true },
+    { href: "/due",        label: navLabels.tasks,      icon: <ClipboardList size={18} />,  badge: due, alert: true, exact: false },
+    { href: "/households", label: navLabels.people,     icon: <Users size={18} />,          exact: false },
+    { href: "/visit",      label: navLabels.voice,      icon: <Calendar size={18} />,       exact: false },
+    { href: "/programmes", label: navLabels.programmes, icon: <HeartPulse size={18} />,     exact: false },
+    { href: "/referrals",  label: navLabels.referrals,  icon: <ArrowRightLeft size={18} />, badge: referrals, alert: false, exact: false },
+    { href: "/community",  label: navLabels.community,  icon: <CalendarDays size={18} />,   exact: false },
+    { href: "/worklog",    label: navLabels.worklog,    icon: <NotebookPen size={18} />,    exact: false },
+    { href: "/followups",  label: t.nav.followups,      icon: <CheckSquare size={18} />,    badge: pending, alert: false, exact: false },
+    { href: "/registers",  label: navLabels.registers,  icon: <BookOpen size={18} />,       exact: false },
+    { href: "/voice-test", label: navLabels.voiceTest,  icon: <Volume2 size={18} />,        exact: false },
+    { href: "/data",       label: navLabels.backup,     icon: <ShieldCheck size={18} />,    exact: false },
   ];
 
   function isActive(href: string, exact?: boolean): boolean {
@@ -176,17 +193,19 @@ export function BottomNav() {
   const [lang] = useAppLang();
   const t = getTranslations(lang);
 
+  const navLabels = getLocaleStrings(lang).nav;
+
   if (pathname.startsWith("/visit")) {
     return null;
   }
 
   const left = [
-    { href: "/dashboard", label: t.nav.home, icon: <Home size={21} />, exact: true },
-    { href: "/due", label: t.ops.navDueList, icon: <ClipboardList size={21} />, exact: false },
+    { href: "/dashboard",  label: navLabels.home, icon: <Home size={20} />, exact: true },
+    { href: "/households", label: navLabels.people, icon: <Users size={20} />, exact: false },
   ];
   const right = [
-    { href: "/households", label: t.nav.households, icon: <Users size={21} />,    exact: false },
-    { href: "/registers",  label: t.nav.register,   icon: <BookOpen size={21} />, exact: false },
+    { href: "/due",  label: navLabels.tasks, icon: <ClipboardList size={20} />, exact: false },
+    { href: "/more", label: navLabels.more, icon: <LayoutGrid size={20} />, exact: false },
   ];
 
   function isActive(href: string, exact?: boolean): boolean {
@@ -221,11 +240,12 @@ export function BottomNav() {
 interface TopBarProps {
   title?: string;
   showBack?: boolean;
+  backHref?: string;
   actions?: React.ReactNode;
   search?: { value: string; onChange: (v: string) => void; placeholder?: string };
 }
 
-export function TopBar({ title, showBack, actions, search }: TopBarProps) {
+export function TopBar({ title, showBack, backHref, actions, search }: TopBarProps) {
   const router = useRouter();
   const [lang, setLang] = useAppLang();
   const t = getTranslations(lang);
@@ -234,10 +254,10 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
   return (
     <header className="top-bar">
       <div className="w-full max-w-[var(--content-max)] mx-auto px-3 sm:px-6 lg:px-9 min-h-[60px] flex items-center gap-1.5 sm:gap-3 min-w-0">
-        {showBack && (
+        {(showBack || backHref) && (
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={() => (backHref ? router.push(backHref) : router.back())}
             className="btn-ghost p-2 -ml-1 shrink-0 min-w-[40px]"
             aria-label="Go back"
           >
@@ -275,6 +295,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
           {actions}
+          <VoiceGuideButton />
 
           {/* Animated Light / Dark Theme Toggle */}
           <ThemeToggle variant="topbar" />
@@ -288,13 +309,13 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
               aria-label="Change language"
             >
               <Globe size={14} className="text-ink-soft" />
-              <span className="uppercase">{lang}</span>
+              <span className="uppercase">{LANG_OPTIONS.find((o) => o.code === lang)?.short ?? lang}</span>
             </button>
             {langOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLangOpen(false)} />
                 <div
-                  className="absolute right-0 top-full mt-1.5 bg-surface-raised rounded-xl shadow-warm border border-line p-1.5 min-w-[180px] z-50"
+                  className="absolute right-0 top-full mt-1.5 bg-surface-raised rounded-2xl shadow-warm border border-line p-1.5 min-w-[215px] z-50"
                 >
                   {LANG_OPTIONS.map((opt) => (
                     <button
@@ -304,16 +325,26 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
                         setLang(opt.code);
                         setLangOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-[14px] font-medium transition-colors flex items-center justify-between ${
+                      className={`w-full text-left px-3 py-2 rounded-xl text-[14px] font-medium transition-colors flex items-center justify-between ${
                         lang === opt.code
-                          ? "text-ink bg-bg-deep font-semibold"
+                          ? "text-ink bg-[var(--mint)] font-semibold"
                           : "text-ink hover:bg-[var(--row-hover)]"
                       }`}
                     >
                       <span>{opt.label}</span>
-                      {lang === opt.code && <span>✓</span>}
+                      <span className="text-[11px] opacity-70">{lang === opt.code ? "✓" : opt.short}</span>
                     </button>
                   ))}
+                  <div className="my-1 border-t border-line" />
+                  <Link
+                    href="/voice-test"
+                    onClick={() => setLangOpen(false)}
+                    className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold text-[var(--accent-text)] hover:bg-[var(--row-hover)] flex items-center gap-2"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <Volume2 size={14} />
+                    <span>{getLocaleStrings(lang).nav.voiceTest}</span>
+                  </Link>
                 </div>
               </>
             )}
@@ -322,7 +353,7 @@ export function TopBar({ title, showBack, actions, search }: TopBarProps) {
           <Link
             href="/followups"
             aria-label={t.nav.followups}
-            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-bg-deep transition-colors text-ink"
+            className="w-9 h-9 rounded-lg hidden min-[480px]:flex items-center justify-center hover:bg-bg-deep transition-colors text-ink"
           >
             <Bell size={18} />
           </Link>
@@ -373,6 +404,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }`}
       >
         <ConnectivityBanner />
+        <SyncAttention />
         {children}
       </div>
       <BottomNav />

@@ -4,13 +4,18 @@
  * Wraps SpeechRecognition / webkitSpeechRecognition with:
  * - continuous = true, interimResults = true
  * - BCP-47 language mapping (hi -> hi-IN, en -> en-IN, mr -> mr-IN)
- * - Double-start guard and clean abort()
- * - Friendly bilingual error messages (ignores "aborted")
+ * - createVoiceSession(): automatic reconnect after pauses, typed errors, no lost words
+ *
+ * Which recogniser listens (the browser's service, the browser on the device, or a downloaded
+ * model) is decided in voice/providers.ts for every launch; this file treats them all the same.
+ * Being online does not prove the browser's service is reachable, so the two are reported apart.
  */
 
-import type { AppLang } from "./lang";
+import { SPEECH_TAG, type AppLang } from "./lang";
+import { createRecogniser, currentProvider } from "./voice/providers";
 import type { InputMode } from "./types";
 import type { AsrEvent } from "./live/types";
+import { LocalRecognition } from "./voice/localRecognition";
 
 /** Pure helper for input_mode transitions when transcript is edited manually */
 export function nextInputModeOnEdit(
@@ -29,27 +34,38 @@ export function nextInputModeOnEdit(
   return "typed";
 }
 
-export const SPEECH_LANG_MAP: Record<AppLang, string> = {
-  hi: "hi-IN",
-  en: "en-IN",
-  mr: "mr-IN",
-};
+export const SPEECH_LANG_MAP = SPEECH_TAG;
 
-export const UNSUPPORTED_BROWSER_MESSAGE =
-  "Is browser me voice input support nahi hai. Chrome ya Edge use karein, ya neeche type karein. (Voice input is not supported in this browser. Please use Chrome or Edge, or type below.)";
+export type VoiceErrorCode =
+  | "permission_denied"
+  | "no_speech"
+  | "no_microphone"
+  | "network"
+  | "service_unavailable"
+  | "language_unsupported"
+  | "unsupported_browser"
+  | "interrupted"
+  | "start_failed"
+  | "unknown";
 
-export interface RecognizerOptions {
+/** What the worker sees. "reconnecting" = the browser ended the session and we are reopening it. */
+export type VoiceStatus = "idle" | "starting" | "listening" | "reconnecting" | "stopping" | "error";
+
+export interface VoiceSessionOptions {
   lang: AppLang;
-  onInterim: (text: string) => void;
-  onFinal: (text: string) => void;
-  onEvent?: (event: AsrEvent) => void;
-  onError: (friendlyMessage: string) => void;
-  onEnd: () => void;
+  /** "continuous" keeps listening through pauses; "single" takes one answer and closes the mic. */
+  mode?: "continuous" | "single";
+  onEvent: (event: AsrEvent) => void;
+  onStatus: (status: VoiceStatus) => void;
+  /** null clears the current message. "no_speech" may be a hint while the mic is still open. */
+  onError: (code: VoiceErrorCode | null) => void;
 }
 
-export interface RecognizerController {
+export interface VoiceSession {
   start: () => void;
+  /** Finish: keeps any words that were still being recognised. */
   stop: () => void;
+  /** Close at once and ignore anything that arrives later. */
   abort: () => void;
 }
 
@@ -87,146 +103,298 @@ interface SpeechRecognitionLike extends EventTarget {
   start(): void;
   stop(): void;
   abort(): void;
+  onstart: (() => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
 }
 
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-function getSpeechConstructor(): SpeechRecognitionConstructor | undefined {
-  if (typeof window === "undefined") return undefined;
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  };
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition;
+/** Whether any recogniser can be used for this language now; otherwise typing is the way. */
+export function isSpeechSupported(lang: AppLang): boolean {
+  return typeof window !== "undefined" && currentProvider(lang) !== "manual";
 }
 
-export function isSpeechSupported(): boolean {
-  return getSpeechConstructor() !== undefined;
-}
-
-export function mapSpeechError(errorCode: string): string | null {
-  switch (errorCode) {
+/** Browser error code -> our own code. "aborted" is our doing or a blip, so it maps to null. */
+export function classifySpeechError(code: string): VoiceErrorCode | null {
+  switch (code) {
     case "aborted":
       return null;
     case "not-allowed":
+      return "permission_denied";
     case "service-not-allowed":
-      return "Mic ki ijazat nahi mili. Browser ke address bar me allow karein, ya type karein.";
+      return "service_unavailable";
     case "no-speech":
-      return "Awaaz sunai nahi di, dobara bolein.";
+      return "no_speech";
     case "audio-capture":
-      return "Microphone nahi mila ya kisi aur app me chal raha hai. Type kar sakte hain.";
+      return "no_microphone";
     case "network":
-      return "Speech recognition ke liye internet chahiye. Type kar sakte hain.";
+      return "network";
+    case "language-not-supported":
+      return "language_unsupported";
     default:
-      return "Voice input me dikkat aayi. Dobara koshish karein ya type karein.";
+      return "unknown";
   }
 }
 
-export function createRecognizer(options: RecognizerOptions): RecognizerController {
-  const { lang, onInterim, onFinal, onEvent, onError, onEnd } = options;
-  let recognition: SpeechRecognitionLike | null = null;
-  let isActive = false;
-  let startedAt = 0;
-  let lastFinalChunk = "";
+const RESTART_DELAY_MS = 250;
+/** Silent sessions in a row before we stop and tell the worker (roughly a minute in Chrome). */
+export const MAX_SILENT_RESTARTS = 8;
+export const MAX_NETWORK_RETRIES = 3;
+const STOP_TIMEOUT_MS = 1500;
+/** The offline model may still be working through the last sentences on a slow phone. */
+const LOCAL_STOP_TIMEOUT_MS = 15_000;
 
-  function start() {
-    if (isActive) {
-      // Guard against double start
-      return;
-    }
-    const Ctor = getSpeechConstructor();
-    if (!Ctor) {
-      onError(UNSUPPORTED_BROWSER_MESSAGE);
-      return;
-    }
+/** Only one session may hold the microphone, whichever screen opened it. */
+let micOwner: { yieldMic: () => void } | null = null;
+/** Close whatever is listening, keeping the words heard so far. Also called before speaking. */
+export function releaseMicrophone(): void {
+  const owner = micOwner;
+  micOwner = null;
+  owner?.yieldMic();
+}
 
+/**
+ * One listening session as the worker understands it. Browsers end recognition on their own
+ * after a pause (Android Chrome after nearly every sentence), so a continuous session quietly
+ * reopens the recogniser until the worker stops it or a real error makes that pointless.
+ *
+ * Guarantees:
+ * - Words still in progress when a recogniser ends are emitted as final, never dropped.
+ * - A recogniser that has been replaced or aborted can no longer emit anything.
+ * - The same final result is emitted once, including Android's growing repeats.
+ */
+export function createVoiceSession(options: VoiceSessionOptions): VoiceSession {
+  const { lang, mode = "continuous", onEvent, onStatus, onError } = options;
+  let current: SpeechRecognitionLike | null = null;
+  let wanted = false;
+  let sessionStart = 0;
+  let pendingInterim = "";
+  let lastFinal = "";
+  let previousLength = 0;
+  let silentRestarts = 0;
+  let networkRetries = 0;
+  let lastErrorCode: VoiceErrorCode | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  const elapsed = () => Math.round(now() - sessionStart);
+
+  function clearTimer() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  }
+
+  function detach() {
+    if (!current) return;
+    current.onresult = null;
+    current.onerror = null;
+    current.onend = null;
+    current = null;
+  }
+
+  function emitFinal(raw: string) {
+    let text = raw.trim();
+    pendingInterim = "";
+    if (!text || text === lastFinal) return;
+    // Android repeats a growing final ("wajan", "wajan 54", "wajan 54 kilo"): keep the new tail.
+    const grown = lastFinal && text.toLowerCase().startsWith(lastFinal.toLowerCase() + " ");
+    lastFinal = text;
+    if (grown) text = text.slice(previousLength).trim();
+    previousLength = lastFinal.length;
+    onEvent({ kind: "final", text, t: elapsed() });
+  }
+  function fail(code: VoiceErrorCode) {
+    wanted = false;
+    clearTimer();
+    onError(code);
+    onStatus("error");
+  }
+
+  function launch() {
+    clearTimer();
+    lastFinal = "";
+    previousLength = 0;
+    lastErrorCode = null;
+    let instance: SpeechRecognitionLike;
     try {
-      const instance = new Ctor();
-      instance.continuous = true;
+      const made = createRecogniser(lang) as SpeechRecognitionLike | null;
+      if (!made) {
+        fail("unsupported_browser");
+        return;
+      }
+      instance = made;
+      instance.continuous = mode === "continuous";
       instance.interimResults = true;
       instance.lang = SPEECH_LANG_MAP[lang] ?? "hi-IN";
       instance.maxAlternatives = 1;
-      startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-      lastFinalChunk = "";
+    } catch {
+      fail("start_failed");
+      return;
+    }
 
-      instance.onresult = (event: SpeechRecognitionEventLike) => {
-        let interimBatch = "";
-        let finalBatch = "";
+    instance.onstart = () => {
+      if (instance === current && wanted) onStatus("listening");
+    };
 
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          const text = result[0]?.transcript ?? "";
-          if (result.isFinal) {
-            finalBatch += text;
-          } else {
-            interimBatch += text;
+    instance.onresult = (event) => {
+      if (instance !== current) return;
+      silentRestarts = 0;
+      networkRetries = 0;
+      onError(null);
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const text = result[0]?.transcript ?? "";
+        if (result.isFinal) {
+          emitFinal(text);
+          if (mode === "single" && lastFinal) {
+            // One answer only: later results from this recogniser must not answer twice.
+            wanted = false;
+            detach();
+            onStatus("idle");
+            try {
+              instance.abort();
+            } catch {
+              // Already closed
+            }
+            return;
           }
+        } else {
+          interim += text;
         }
+      }
+      pendingInterim = interim.trim();
+      if (pendingInterim) onEvent({ kind: "interim", text: pendingInterim, t: elapsed() });
+    };
 
-        const elapsed = Math.round(
-          (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt
-        );
+    instance.onerror = (event) => {
+      if (instance !== current) return;
+      lastErrorCode = classifySpeechError(event.error);
+    };
 
-        const cleanFinal = finalBatch.trim();
-        if (cleanFinal && cleanFinal !== lastFinalChunk) {
-          lastFinalChunk = cleanFinal;
-          onFinal(cleanFinal);
-          onEvent?.({ kind: "final", text: cleanFinal, t: elapsed });
-        }
+    instance.onend = () => {
+      if (instance !== current) return;
+      detach();
+      clearTimer();
+      // Never lose words the browser had heard but not finalised.
+      emitFinal(pendingInterim);
+      const code = lastErrorCode;
 
-        const cleanInterim = interimBatch.trim();
-        onInterim(cleanInterim);
-        if (cleanInterim) {
-          onEvent?.({ kind: "interim", text: cleanInterim, t: elapsed });
-        }
-      };
+      if (!wanted) {
+        onStatus("idle");
+        return;
+      }
+      if (code === "network" && mode === "continuous" && networkRetries < MAX_NETWORK_RETRIES) {
+        networkRetries += 1;
+        reconnect(RESTART_DELAY_MS * 2 ** networkRetries);
+        return;
+      }
+      if (code && code !== "no_speech") {
+        fail(code);
+        return;
+      }
+      if (mode === "single") {
+        wanted = false;
+        if (code === "no_speech") onError("no_speech");
+        onStatus("idle");
+        return;
+      }
+      silentRestarts += 1;
+      if (silentRestarts > MAX_SILENT_RESTARTS) {
+        fail(code === "no_speech" ? "no_speech" : "interrupted");
+        return;
+      }
+      if (code === "no_speech") onError("no_speech");
+      reconnect(RESTART_DELAY_MS);
+    };
 
-      instance.onerror = (event: SpeechRecognitionErrorEventLike) => {
-        isActive = false;
-        const msg = mapSpeechError(event.error);
-        if (msg !== null) {
-          onError(msg);
-        }
-      };
-
-      instance.onend = () => {
-        isActive = false;
-        onInterim("");
-        onEnd();
-      };
-
-      recognition = instance;
-      isActive = true;
+    current = instance;
+    try {
       instance.start();
     } catch {
-      isActive = false;
-      onError("Microphone shuru nahi ho saka. Dobara koshish karein ya type karein.");
+      detach();
+      fail("start_failed");
     }
   }
 
+  function reconnect(delay: number) {
+    onStatus("reconnecting");
+    timer = setTimeout(() => {
+      if (!wanted) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        // Screen locked or another app in front: the browser will not give us the mic.
+        fail("interrupted");
+        return;
+      }
+      launch();
+    }, delay);
+  }
+
+  function start() {
+    if (wanted) return; // double tap
+    releaseMicrophone();
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel?.(); // never hear ourselves
+    micOwner = session;
+    detach();
+    wanted = true;
+    silentRestarts = 0;
+    networkRetries = 0;
+    pendingInterim = "";
+    sessionStart = now();
+    onError(null);
+    onStatus("starting");
+    launch();
+  }
+
   function stop() {
-    if (!recognition || !isActive) return;
+    if (!wanted && !current) return;
+    wanted = false;
+    clearTimer();
+    if (!current) {
+      onStatus("idle");
+      return;
+    }
+    onStatus("stopping");
+    const closing = current;
+    timer = setTimeout(() => {
+      // Some browsers never fire onend after stop(); finish on our own.
+      if (current !== closing) return;
+      detach();
+      emitFinal(pendingInterim);
+      onStatus("idle");
+    }, closing instanceof LocalRecognition ? LOCAL_STOP_TIMEOUT_MS : STOP_TIMEOUT_MS);
     try {
-      recognition.stop();
+      closing.stop();
     } catch {
-      isActive = false;
+      detach();
+      clearTimer();
+      emitFinal(pendingInterim);
+      onStatus("idle");
     }
   }
 
   function abort() {
-    if (!recognition) return;
-    isActive = false;
+    const closing = current;
+    wanted = false;
+    clearTimer();
+    detach();
+    pendingInterim = "";
     try {
-      recognition.abort();
+      closing?.abort();
     } catch {
       // Ignore abort errors on cleanup
-    } finally {
-      recognition = null;
     }
+    onStatus("idle");
   }
 
-  return { start, stop, abort };
+  const session = {
+    start,
+    stop,
+    abort,
+    yieldMic: () => {
+      if (wanted && mode === "continuous") emitFinal(pendingInterim);
+      abort();
+    },
+  };
+  return session;
 }

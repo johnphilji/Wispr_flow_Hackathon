@@ -1,9 +1,9 @@
 /**
  * backup.ts – Device backup & restore for ASHA Saathi.
  *
- * Every visit lives only in this browser's localStorage. If the phone is lost, reset or the
- * browser data is cleared, the register is gone. A backup file (JSON) the worker can keep in
- * Downloads, WhatsApp-to-self or Drive is the only zero-backend protection against that.
+ * Until a visit is synced it lives only in this browser. If the phone is lost, reset or the
+ * browser data is cleared, it is gone. A backup file (JSON) the worker can keep in Downloads,
+ * WhatsApp-to-self or Drive protects against that without any account.
  *
  * - `createBackup()` snapshots records, households and follow-ups with a schema version.
  * - `parseBackup()` validates untrusted file text item-by-item and never throws.
@@ -11,10 +11,32 @@
  *   rolls back all three stores if any write fails.
  */
 
-import type { FollowUpAction, HouseholdProfile, VisitRecord } from "./types";
-import { isValidRecord, RECORDS_STORAGE_KEY, StorageWriteError } from "./storage";
-import { HOUSEHOLDS_STORAGE_KEY, isValidHousehold } from "./households";
-import { FOLLOWUPS_STORAGE_KEY, isValidFollowUp } from "./followups";
+import type {
+  AshaWorkEntry,
+  CommunityEventRecord,
+  FollowUpAction,
+  HouseholdProfile,
+  MemberProfile,
+  ReferralRecord,
+  UniversalActivity,
+  VisitRecord,
+} from "./types";
+import { isValidRecord } from "./storage";
+import { isValidHousehold } from "./households";
+import { isValidFollowUp } from "./followups";
+import { isValidMember } from "./members";
+import { isValidActivity } from "./activities";
+import { isValidReferral } from "./referrals";
+import { isValidCommunityEvent } from "./community";
+import { isValidWorkEntry } from "./worklog";
+import {
+  readAll,
+  readCompanionAll,
+  transact,
+  withStableIds,
+  writeAll,
+  writeCompanionAll,
+} from "./db/localStore";
 import { DEMO_SEEDED_KEY } from "./demo-seed";
 import { toLocalISO } from "./dates";
 
@@ -30,6 +52,11 @@ export interface BackupData {
   records: VisitRecord[];
   households: HouseholdProfile[];
   followups: FollowUpAction[];
+  members?: MemberProfile[];
+  activities?: UniversalActivity[];
+  referrals?: ReferralRecord[];
+  community?: CommunityEventRecord[];
+  worklog?: AshaWorkEntry[];
 }
 
 export interface AshaBackup {
@@ -50,24 +77,22 @@ export interface RestoreSummary {
   followups: { added: number; updated: number; total: number };
 }
 
-function readArray(key: string): unknown[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 /** Snapshot all local data into a versioned backup object. */
 export function createBackup(now: Date = new Date()): AshaBackup {
+  const members = readCompanionAll("member", isValidMember);
+  const activities = readCompanionAll("activity", isValidActivity);
+  const referrals = readCompanionAll("referral", isValidReferral);
+  const community = readCompanionAll("community", isValidCommunityEvent);
+  const worklog = readCompanionAll("worklog", isValidWorkEntry);
   const data: BackupData = {
-    records: readArray(RECORDS_STORAGE_KEY).filter(isValidRecord),
-    households: readArray(HOUSEHOLDS_STORAGE_KEY).filter(isValidHousehold),
-    followups: readArray(FOLLOWUPS_STORAGE_KEY).filter(isValidFollowUp),
+    records: readAll("visit", isValidRecord),
+    households: readAll("household", isValidHousehold),
+    followups: readAll("followup", isValidFollowUp),
+    ...(members.length ? { members } : {}),
+    ...(activities.length ? { activities } : {}),
+    ...(referrals.length ? { referrals } : {}),
+    ...(community.length ? { community } : {}),
+    ...(worklog.length ? { worklog } : {}),
   };
   return {
     format: BACKUP_FORMAT,
@@ -111,9 +136,20 @@ export function parseBackup(text: string): ParseBackupResult {
   const rawHouseholds = Array.isArray(data.households) ? data.households : [];
   const rawFollowups = Array.isArray(data.followups) ? data.followups : [];
 
-  const records = rawRecords.filter(isValidRecord);
-  const households = rawHouseholds.filter(isValidHousehold);
-  const followups = rawFollowups.filter(isValidFollowUp);
+  const records = rawRecords.filter(isValidRecord).map((r) => withStableIds("visit", r));
+  const households = rawHouseholds
+    .filter(isValidHousehold)
+    .map((h) => withStableIds("household", h));
+  const followups = rawFollowups
+    .filter(isValidFollowUp)
+    .map((f) => withStableIds("followup", f));
+
+  const members = (Array.isArray(data.members) ? data.members : []).filter(isValidMember);
+  const activities = (Array.isArray(data.activities) ? data.activities : []).filter(isValidActivity);
+  const referrals = (Array.isArray(data.referrals) ? data.referrals : []).filter(isValidReferral);
+  const community = (Array.isArray(data.community) ? data.community : []).filter(isValidCommunityEvent);
+  const worklog = (Array.isArray(data.worklog) ? data.worklog : []).filter(isValidWorkEntry);
+
   const skipped =
     rawRecords.length - records.length +
     (rawHouseholds.length - households.length) +
@@ -131,7 +167,16 @@ export function parseBackup(text: string): ParseBackupResult {
         households: households.length,
         followups: followups.length,
       },
-      data: { records, households, followups },
+      data: {
+        records,
+        households,
+        followups,
+        ...(members.length ? { members } : {}),
+        ...(activities.length ? { activities } : {}),
+        ...(referrals.length ? { referrals } : {}),
+        ...(community.length ? { community } : {}),
+        ...(worklog.length ? { worklog } : {}),
+      },
     },
   };
 }
@@ -170,45 +215,75 @@ export function mergeById<T extends Stamped>(
 /**
  * Restore a parsed backup. "merge" keeps local data and adds/updates from the file;
  * "replace" makes the device match the file exactly. All-or-nothing: on any write failure
- * the previous contents are restored and StorageWriteError is thrown.
+ * the previous contents are kept and the promise rejects.
  */
 export function restoreBackup(
   backup: AshaBackup,
   mode: "merge" | "replace" = "merge"
-): RestoreSummary {
+): Promise<RestoreSummary> {
+  return transact(() => restoreNow(backup, mode));
+}
+
+function restoreNow(backup: AshaBackup, mode: "merge" | "replace"): RestoreSummary {
   const local: BackupData =
-    mode === "replace" ? { records: [], households: [], followups: [] } : createBackup().data;
+    mode === "replace"
+      ? {
+          records: [],
+          households: [],
+          followups: [],
+          members: [],
+          activities: [],
+          referrals: [],
+          community: [],
+          worklog: [],
+        }
+      : createBackup().data;
 
   const r = mergeById(local.records, backup.data.records);
   const h = mergeById(local.households, backup.data.households);
   const f = mergeById(local.followups, backup.data.followups);
 
-  const writes: Array<[string, string]> = [
-    [RECORDS_STORAGE_KEY, JSON.stringify(r.merged)],
-    [HOUSEHOLDS_STORAGE_KEY, JSON.stringify(h.merged)],
-    [FOLLOWUPS_STORAGE_KEY, JSON.stringify(f.merged)],
-  ];
-  const previous = writes.map(([key]) => [key, localStorage.getItem(key)] as const);
-  try {
-    for (const [key, value] of writes) localStorage.setItem(key, value);
-    // A restored device must never be re-seeded with demo households.
-    localStorage.setItem(DEMO_SEEDED_KEY, "1");
-  } catch {
-    for (const [key, value] of previous) {
-      try {
-        if (value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, value);
-      } catch {
-        // Best effort rollback.
-      }
-    }
-    throw new StorageWriteError("Could not restore backup to device storage");
+  writeAll("household", h.merged);
+  writeAll("visit", r.merged);
+  writeAll("followup", f.merged);
+
+  if (mode === "replace" || backup.data.members?.length) {
+    writeCompanionAll("member", mergeById(local.members ?? [], backup.data.members ?? []).merged);
   }
+  if (mode === "replace" || backup.data.activities?.length) {
+    writeCompanionAll("activity", mergeById(local.activities ?? [], backup.data.activities ?? []).merged);
+  }
+  if (mode === "replace" || backup.data.referrals?.length) {
+    writeCompanionAll("referral", mergeById(local.referrals ?? [], backup.data.referrals ?? []).merged);
+  }
+  if (mode === "replace" || backup.data.community?.length) {
+    writeCompanionAll("community", mergeById(local.community ?? [], backup.data.community ?? []).merged);
+  }
+  if (mode === "replace" || backup.data.worklog?.length) {
+    writeCompanionAll("worklog", mergeById(local.worklog ?? [], backup.data.worklog ?? []).merged);
+  }
+
+  // A restored device must never be re-seeded with demo households.
+  localStorage.setItem(DEMO_SEEDED_KEY, "1");
 
   return {
     records: { added: r.added, updated: r.updated, total: r.merged.length },
     households: { added: h.added, updated: h.updated, total: h.merged.length },
     followups: { added: f.added, updated: f.updated, total: f.merged.length },
+  };
+}
+
+/** What "merge" would do, without writing anything. */
+export function previewMerge(backup: AshaBackup): { added: number; updated: number } {
+  const local = createBackup().data;
+  const parts = [
+    mergeById(local.records, backup.data.records),
+    mergeById(local.households, backup.data.households),
+    mergeById(local.followups, backup.data.followups),
+  ];
+  return {
+    added: parts.reduce((n, p) => n + p.added, 0),
+    updated: parts.reduce((n, p) => n + p.updated, 0),
   };
 }
 

@@ -58,8 +58,15 @@ describe("dialogue state machine", () => {
     expect(s1.messages[1].text).toBe("Agli visit kab karni hai?");
 
     const s2 = handleAnswer(s1.state, "Agle hafte");
+    // The date is read back first and only counts after the worker agrees
     expect(s2.state.draft.values.next_visit).toBeDefined();
-    expect(s2.state.done).toBe(true);
+    expect(s2.state.draft.meta.next_visit.status).toBe("assumed");
+    expect(s2.state.pending).toEqual({ field: "next_visit", kind: "confirm_date" });
+    expect(s2.state.done).toBe(false);
+
+    const s3 = handleAnswer(s2.state, "Haan");
+    expect(s3.state.draft.meta.next_visit.status).toBe("confirmed");
+    expect(s3.state.done).toBe(true);
   });
 
   test("3. Iron: 'Nahi' means false (not given), not 'not recorded'", () => {

@@ -19,7 +19,7 @@ const WEEKDAY_MAP: Record<string, number> = {
   // 0 = Sunday .. 6 = Saturday
   ravivar: 0, raviwar: 0, itwar: 0, sunday: 0, sun: 0, "रविवार": 0, "इतवार": 0,
   somvar: 1, somwar: 1, monday: 1, mon: 1, "सोमवार": 1,
-  mangalvar: 2, mangalwar: 2, tuesday: 2, tue: 2, "मंगलवार": 2,
+  mangalvar: 2, mangalwar: 2, tuesday: 2, tue: 2, "मंगलवार": 2, "मंगळवार": 2,
   budhvar: 3, budhwar: 3, wednesday: 3, wed: 3, "बुधवार": 3,
   guruvar: 4, guruwar: 4, brihaspativar: 4, veervar: 4, thursday: 4, thu: 4, "गुरुवार": 4, "बृहस्पतिवार": 4,
   shukravar: 5, shukrawar: 5, friday: 5, fri: 5, "शुक्रवार": 5,
@@ -39,6 +39,8 @@ const MONTH_MAP: Record<string, number> = {
   october: 10, oct: 10, "अक्टूबर": 10, "अक्तूबर": 10,
   november: 11, nov: 11, "नवंबर": 11, "नवम्बर": 11,
   december: 12, dec: 12, "दिसंबर": 12, "दिसम्बर": 12,
+  "जानेवारी": 1, "फेब्रुवारी": 2, "एप्रिल": 4, "मे": 5, "जुलै": 7, "ऑगस्ट": 8,
+  "सप्टेंबर": 9, "ऑक्टोबर": 10, "नोव्हेंबर": 11, "डिसेंबर": 12,
 };
 
 function parseLocalISO(iso: string): Date {
@@ -61,11 +63,11 @@ function inferTenseDirection(contextText?: string): TemporalDirection | null {
   if (!contextText) return null;
   const norm = convertDevanagariDigits(contextText.toLowerCase());
   const hasFuture =
-    /\b(?:jaana\s+hai|aana\s+hai|jaungi|jayegi|karna\s+hai|hogi|aayegi|will|next)\b|जाना\s+है|आना\s+है|करना\s+है|होगी/i.test(
+    /\b(?:jaana\s+hai|aana\s+hai|jaungi|jayegi|karna\s+hai|hogi|aayegi|will|next)\b|जाना\s+है|आना\s+है|करना\s+है|होगी|जाऊंगी|जाऊँगी|जाएंगे|जायचे|जाणार|येणार|करायची/i.test(
       norm
     );
   const hasPast =
-    /\b(?:thi|tha|the|gayi|gaya|hua|hui|aayi|aaya|last)\b|थी|था|थे|गई|गया|हुआ|हुई|आई|आया/i.test(
+    /\b(?:thi|tha|the|gayi|gaya|hua|hui|aayi|aaya|last)\b|थी|था|थे|गई|गया|हुआ|हुई|आई|आया|गेले|गेली|होते|होती/i.test(
       norm
     );
   if (hasFuture && !hasPast) return "future";
@@ -183,6 +185,24 @@ export function groundTemporal(
     }
   }
 
+  // Marathi "पुढच्या आठवड्यात" and "3 दिवसांनी"
+  if (/^(?:पुढच्या|पुढील)\s+आठवड्यात$/.test(norm)) {
+    return { kind: "resolved", date: addDaysISO(refDate, 7), direction: "future" };
+  }
+  if (/^(?:मागच्या|मागील)\s+आठवड्यात$/.test(norm)) {
+    return { kind: "resolved", date: addDaysISO(refDate, -7), direction: "past" };
+  }
+  const mrM = /^(.+?)\s+(दिवसांनी|दिवसांनंतर|आठवड्यांनी|महिन्यांनी)$/.exec(norm);
+  if (mrM) {
+    const n = parseHindiNumber(mrM[1]);
+    if (n !== null && n > 0) {
+      const date = mrM[2].startsWith("महिन्या")
+        ? addMonthsClamped(refDate, Math.round(n))
+        : addDaysISO(refDate, Math.round(n) * (mrM[2].startsWith("आठवड्या") ? 7 : 1));
+      return { kind: "resolved", date, direction: "future" };
+    }
+  }
+
   // 5. Absolute "12 October", "12 अक्टूबर", "5 December"
   const absMonthM = /^(\d{1,2})\s+([^\s\d]+)(?:\s+(\d{4}))?$/i.exec(norm);
   if (absMonthM) {
@@ -244,15 +264,16 @@ export function groundTemporal(
   }
 
   // 7. kal / कल and parso / परसों (depends on direction)
-  const isKal = /^(?:kal|कल|tomorrow|yesterday)$/.test(norm);
-  const isParso = /^(?:parso|परसों)$/.test(norm);
+  const isKal = /^(?:kal|कल|tomorrow|yesterday|उद्या|काल)$/.test(norm);
+  const isParso = /^(?:parso|परसों|परवा)$/.test(norm);
   if (isKal || isParso) {
     const offset = isKal ? 1 : 2;
     let resolvedDir: TemporalDirection | null = direction ?? null;
+    // These words carry their own direction, whatever the surrounding words suggest.
+    if (norm === "yesterday" || norm === "काल") resolvedDir = "past";
+    else if (norm === "tomorrow" || norm === "उद्या") resolvedDir = "future";
     if (!resolvedDir) {
-      if (norm === "yesterday") resolvedDir = "past";
-      else if (norm === "tomorrow") resolvedDir = "future";
-      else resolvedDir = inferTenseDirection(contextText);
+      resolvedDir = inferTenseDirection(contextText);
     }
 
     if (!resolvedDir) {
@@ -261,6 +282,7 @@ export function groundTemporal(
       return {
         kind: "ambiguity",
         ambiguity: {
+          reason: "past_or_future",
           question: isKal
             ? "Kal matlab beeta hua ya aane wala?"
             : "Parso matlab beeta hua ya aane wala?",

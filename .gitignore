@@ -26,3 +26,6 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# ── Offline speech models (npm run speech:models) ───────
+public/models/

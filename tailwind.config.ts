@@ -74,11 +74,19 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ['"Inter Tight Variable"', '"Plus Jakarta Sans Variable"', '"Noto Sans Devanagari"', "system-ui", "sans-serif"],
+        display: [
+          '"Inter Tight Variable"',
+          '"Plus Jakarta Sans Variable"',
+          '"Noto Sans Devanagari"',
+          '"Noto Sans Kannada"',
+          "system-ui",
+          "sans-serif",
+        ],
         sans: [
           '"Plus Jakarta Sans Variable"',
           '"Plus Jakarta Sans"',
           '"Noto Sans Devanagari"',
+          '"Noto Sans Kannada"',
           "system-ui",
           "sans-serif",
         ],

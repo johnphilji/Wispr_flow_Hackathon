@@ -8,11 +8,15 @@
 
 import type { FieldKey, VisitDraft } from "./types";
 import type { AppLang } from "./lang";
-import { extractDraft } from "./extract";
+import { extractDraft, findMentions } from "./extract";
 import { parseHindiNumber, parseHindiOrdinal } from "./hindiNumbers";
-import { addDaysISO, todayISO } from "./dates";
+import { addDaysISO, formatDisplayDate, todayISO } from "./dates";
+import { detectIntent, saysNotRecorded } from "./spokenIntent";
+import { parseSpokenDate, type SpokenDate } from "./spokenDate";
+import { addMonthsClamped } from "./live/grounder";
 
-export type PendingKind = "confirm_not_recorded" | "confirm_typo" | "bulk_offer";
+/** "confirm_date": a spoken next-visit date was read back and waits for yes or no. */
+export type PendingKind = "confirm_not_recorded" | "confirm_typo" | "bulk_offer" | "confirm_date";
 
 export interface QuickReplyChip {
   label: string;
@@ -48,7 +52,7 @@ export const QUESTION_ORDER: FieldKey[] = [
   "next_visit",
 ];
 
-const QUESTIONS_BY_LANG: Record<AppLang, Record<FieldKey, string>> = {
+const QUESTIONS_BY_LANG: Partial<Record<AppLang, Record<FieldKey, string>>> & Record<"hi" | "en" | "mr", Record<FieldKey, string>> = {
   hi: {
     woman_name: "Kis ka record bana rahi hoon? Naam bataiye.",
     pregnancy_month: "Kaun sa mahina chal raha hai?",
@@ -81,34 +85,144 @@ const QUESTIONS_BY_LANG: Record<AppLang, Record<FieldKey, string>> = {
   },
 };
 
-const QUESTIONS = QUESTIONS_BY_LANG.hi;
-
 function getQuestion(lang: AppLang, field: FieldKey): string {
   return (QUESTIONS_BY_LANG[lang] ?? QUESTIONS_BY_LANG.hi)[field];
 }
 
-const DONE_MSG_BY_LANG: Record<AppLang, string> = {
+const DONE_MSG_BY_LANG: Partial<Record<AppLang, string>> & Record<"hi" | "en" | "mr", string> = {
   hi: "Sab jaankari mil gayi. Ab ek baar check kar lijiye.",
   en: "All details captured. Please review and confirm.",
   mr: "सर्व माहिती मिळाली आहे. कृपया एकदा तपासून पहा.",
 };
 
-const BULK_MSG_BY_LANG: Record<AppLang, string> = {
+const BULK_MSG_BY_LANG: Partial<Record<AppLang, string>> & Record<"hi" | "en" | "mr", string> = {
   hi: "Baaki bachi jaankari ko 'not recorded' kar dein?",
   en: "Mark the remaining fields as 'not recorded'?",
   mr: "उरलेली माहिती 'नोंद नाही' (not recorded) म्हणून ठेवायची का?",
 };
 
-const FIELD_SHORT_NAMES: Record<FieldKey, string> = {
-  woman_name: "Naam",
-  pregnancy_month: "Mahina",
-  weight_kg: "Wajan",
-  iron_given: "Iron ki goli",
-  hemoglobin: "Hemoglobin",
-  next_visit: "Agli visit",
-  blood_pressure: "Blood pressure",
-  visit_date: "Visit date",
+const SHORT_NAMES_BY_LANG: Partial<Record<AppLang, Record<FieldKey, string>>> & Record<"hi" | "en" | "mr", Record<FieldKey, string>> = {
+  hi: {
+    woman_name: "Naam",
+    pregnancy_month: "Mahina",
+    weight_kg: "Wajan",
+    iron_given: "Iron ki goli",
+    hemoglobin: "Hemoglobin",
+    next_visit: "Agli visit",
+    blood_pressure: "Blood pressure",
+    visit_date: "Visit date",
+  },
+  en: {
+    woman_name: "Name",
+    pregnancy_month: "Month",
+    weight_kg: "Weight",
+    iron_given: "Iron tablets",
+    hemoglobin: "Hemoglobin",
+    next_visit: "Next visit",
+    blood_pressure: "Blood pressure",
+    visit_date: "Visit date",
+  },
+  mr: {
+    woman_name: "नाव",
+    pregnancy_month: "महिना",
+    weight_kg: "वजन",
+    iron_given: "लोहाच्या गोळ्या",
+    hemoglobin: "हिमोग्लोबिन",
+    next_visit: "पुढील भेट",
+    blood_pressure: "रक्तदाब",
+    visit_date: "भेटीची तारीख",
+  },
 };
+
+interface DialogueText {
+  yesNoOnly: string;
+  markNotRecorded: (field: string) => string;
+  isThisRight: (field: string, value: string) => string;
+  nameRequired: string;
+  notUnderstood: (question: string) => string;
+  chooseBelow: (question: string) => string;
+  sayNumber: string;
+  confirmDate: (date: string) => string;
+  vagueDate: (phrase: string) => string;
+  severalDates: (dates: string) => string;
+  notFuture: (date: string) => string;
+  inOneMonth: (date: string) => string;
+  notRecorded: string;
+  weekdays: string[];
+  correctionNotFound: string;
+  corrected: (parts: string) => string;
+}
+
+const TEXT: Partial<Record<AppLang, DialogueText>> & Record<"hi" | "en" | "mr", DialogueText> = {
+  hi: {
+    yesNoOnly: "Kripaya Haan ya Nahi bolein.",
+    markNotRecorded: (f) => `${f} ko 'not recorded' likh doon?`,
+    isThisRight: (f, v) => `${f} ${v} — Ye sahi hai?`,
+    nameRequired: "Naam zaroori hai, 'not recorded' nahi ho sakta. Naam bataiye.",
+    notUnderstood: (q) => `Samajh nahi aaya. ${q}`,
+    chooseBelow: (q) => `Neeche diye gaye options me se chunein ya dobara likhein: ${q}`,
+    sayNumber: "Number kitna hai? Sirf number bolein.",
+    confirmDate: (d) => `Agli visit ${d}. Sahi hai?`,
+    vagueDate: (p) => `"${p}" se pakka din samajh nahi aaya. Kaunsi taareekh?`,
+    severalDates: (d) => `Do taareekh sunai di: ${d}. Kaunsi rakhein?`,
+    notFuture: (d) => `${d} aage ki taareekh nahi hai. Agli visit kab karni hai?`,
+    inOneMonth: (d) => `1 mahine baad (${d})`,
+    notRecorded: "Not recorded",
+    weekdays: ["Ravivar", "Somvar", "Mangalvar", "Budhvar", "Guruvar", "Shukravar", "Shanivar"],
+    correctionNotFound: "Samajh nahi aaya. Kaun sa badalna hai?",
+    corrected: (p) => `${p} kar diya. Baaki same hai.`,
+  },
+  en: {
+    yesNoOnly: "Please say yes or no.",
+    markNotRecorded: (f) => `Mark ${f.toLowerCase()} as 'not recorded'?`,
+    isThisRight: (f, v) => `${f} ${v} — is this right?`,
+    nameRequired: "The name is required and cannot be 'not recorded'. Please say her name.",
+    notUnderstood: (q) => `Sorry, I did not understand. ${q}`,
+    chooseBelow: (q) => `Choose one of the options below or type it: ${q}`,
+    sayNumber: "What is the number? Say only the number.",
+    confirmDate: (d) => `Next visit ${d}. Is that right?`,
+    vagueDate: (p) => `"${p}" does not give an exact day. Which date?`,
+    severalDates: (d) => `I heard two dates: ${d}. Which one?`,
+    notFuture: (d) => `${d} is not in the future. When is the next visit?`,
+    inOneMonth: (d) => `In 1 month (${d})`,
+    notRecorded: "Not recorded",
+    weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    correctionNotFound: "Sorry, I did not understand. Which field should change?",
+    corrected: (p) => `Updated: ${p}. Everything else is unchanged.`,
+  },
+  mr: {
+    yesNoOnly: "कृपया हो किंवा नाही म्हणा.",
+    markNotRecorded: (f) => `${f} 'नोंद नाही' म्हणून ठेवू का?`,
+    isThisRight: (f, v) => `${f} ${v} — हे बरोबर आहे का?`,
+    nameRequired: "नाव आवश्यक आहे, ते 'नोंद नाही' ठेवता येत नाही. नाव सांगा.",
+    notUnderstood: (q) => `समजले नाही. ${q}`,
+    chooseBelow: (q) => `खालील पर्याय निवडा किंवा लिहा: ${q}`,
+    sayNumber: "आकडा किती आहे? फक्त आकडा सांगा.",
+    confirmDate: (d) => `पुढील भेट ${d}. बरोबर आहे का?`,
+    vagueDate: (p) => `"${p}" वरून नेमका दिवस कळला नाही. कोणती तारीख?`,
+    severalDates: (d) => `दोन तारखा ऐकल्या: ${d}. कोणती ठेवायची?`,
+    notFuture: (d) => `${d} ही पुढची तारीख नाही. पुढील भेट कधी करायची आहे?`,
+    inOneMonth: (d) => `1 महिन्यानंतर (${d})`,
+    notRecorded: "नोंद नाही",
+    weekdays: ["रविवार", "सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"],
+    correctionNotFound: "समजले नाही. काय बदलायचे आहे?",
+    corrected: (p) => `बदलले: ${p}. बाकी तसेच आहे.`,
+  },
+};
+
+function copyFor(lang: AppLang): DialogueText {
+  return TEXT[lang] ?? TEXT.hi;
+}
+
+function shortName(lang: AppLang, field: FieldKey): string {
+  return (SHORT_NAMES_BY_LANG[lang] ?? SHORT_NAMES_BY_LANG.hi)[field];
+}
+
+/** "14 Dec 2026, Somvar": the weekday makes a wrong date easy to hear. */
+export function dateWithWeekday(iso: string, lang: AppLang): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${formatDisplayDate(iso)}, ${copyFor(lang).weekdays[new Date(y, m - 1, d).getDay()]}`;
+}
 
 const CHIPS_FOR_FIELD: Partial<Record<FieldKey, QuickReplyChip[]>> = {
   pregnancy_month: [
@@ -212,6 +326,8 @@ function getBulkOfferChips(lang: AppLang): QuickReplyChip[] {
   return BULK_OFFER_CHIPS;
 }
 
+// The prefix keeps ids unique when a restored visit adds to messages from before a reload.
+const MSG_PREFIX = Math.random().toString(36).slice(2, 7);
 let msgCounter = 0;
 function makeMsg(
   sender: "assistant" | "user",
@@ -219,26 +335,30 @@ function makeMsg(
   chips?: QuickReplyChip[]
 ): ChatMessage {
   msgCounter += 1;
-  return { id: `msg-${msgCounter}`, sender, text, chips };
+  return { id: `msg-${MSG_PREFIX}-${msgCounter}`, sender, text, chips };
 }
 
 function isYes(utterance: string): boolean {
-  const t = utterance.trim().toLowerCase();
-  return /^(?:haan|ha|han|हाँ|हां|ji|yes|y|theek|sahi|ठीक|सही|ok|okay)(?:\s+hai|\s+hain)?$/i.test(
-    t
-  );
+  return detectIntent(utterance) === "yes";
 }
 
 function isNo(utterance: string): boolean {
-  const t = utterance.trim().toLowerCase();
-  return /^(?:nahi|nahin|नहीं|no|n|galat|na)(?:\s+hai)?$/i.test(t);
+  return detectIntent(utterance) === "no";
 }
 
-function isNotRecordedIntent(utterance: string): boolean {
-  const t = utterance.trim().toLowerCase();
-  return /\b(?:nahi|nahin|pata\s+nahi|nahi\s+pata|maloom\s+nahi|check\s+nahi\s+hua|jaanch\s+nahi\s+hui|available\s+nahi|not\s+recorded|not\s+checked|not\s+available)\b|नहीं|पता\s+नहीं|जांच\s+नहीं/i.test(
-    t
-  );
+/** The one number in an answer. "54 nahi, 56" gives 56; two numbers without a correction give null. */
+function soleNumber(utterance: string): number | null {
+  const cleaned = utterance.trim().replace(/[।.,!?]+$/g, "");
+  const direct = parseHindiNumber(cleaned);
+  if (direct !== null) return direct;
+  const numbers = findMentions(cleaned).filter((m) => m.kind === "bare_number");
+  if (numbers.length === 0) return null;
+  const last = numbers[numbers.length - 1];
+  if (numbers.length > 1) {
+    const between = cleaned.slice(numbers[numbers.length - 2].end, last.start);
+    if (!/(?:nahi|nahin|matlab|sorry|\bno\b|\bnot\b|नहीं|मतलब|सॉरी|नाही)/i.test(between)) return null;
+  }
+  return Number(last.value);
 }
 
 function cloneDraft(draft: VisitDraft): VisitDraft {
@@ -284,12 +404,7 @@ function advanceToNextQuestion(state: DialogueState): {
   const typoField = findNextNeedsCheck(state.draft);
   if (typoField) {
     const val = state.draft.values[typoField];
-    const typoText =
-      lang === "en"
-        ? `${FIELD_SHORT_NAMES[typoField]} is ${val} — Is this right?`
-        : lang === "mr"
-        ? `${FIELD_SHORT_NAMES[typoField]} ${val} दिले आहे — हे बरोबर आहे का?`
-        : `${FIELD_SHORT_NAMES[typoField]} ${val} diya hai — Ye sahi hai?`;
+    const typoText = copyFor(lang).isThisRight(shortName(lang, typoField), String(val));
     return {
       state: {
         ...state,
@@ -383,7 +498,7 @@ function parseDirectFieldAnswer(
 
   switch (field) {
     case "woman_name": {
-      if (isNotRecordedIntent(trimmed)) return { matched: false };
+      if (detectIntent(trimmed) !== null) return { matched: false };
       // Try extractor first ("Sunita ke ghar" / "naam Sunita")
       const ext = extractDraft(trimmed, draft.lang, now);
       if (ext.values.woman_name) {
@@ -395,7 +510,10 @@ function parseDirectFieldAnswer(
         return { matched: true };
       }
       // Accept a short 1–3 word name directly if it has letters and isn't a number/gibberish
-      const cleaned = trimmed.replace(/[।.,!?]+$/g, "").trim();
+      const cleaned = trimmed
+        .replace(/[।.,!?]+$/g, "")
+        .replace(/\s+(?:hai|hain|है|हैं|आहे)$/i, "")
+        .trim();
       if (
         cleaned.length >= 2 &&
         cleaned.split(/\s+/).length <= 3 &&
@@ -429,7 +547,8 @@ function parseDirectFieldAnswer(
         };
         return { matched: true, needsTypoCheck: needsCheck };
       }
-      const ord = parseHindiOrdinal(trimmed.replace(/[।.,!?]+$/g, ""));
+      const ord =
+        parseHindiOrdinal(trimmed.replace(/[।.,!?]+$/g, "")) ?? soleNumber(trimmed);
       if (ord !== null) {
         draft.values.pregnancy_month = ord;
         const needsCheck = ord < 1 || ord > 9;
@@ -454,7 +573,7 @@ function parseDirectFieldAnswer(
         };
         return { matched: true, needsTypoCheck: needsCheck };
       }
-      const num = parseHindiNumber(trimmed.replace(/[।.,!?]+$/g, ""));
+      const num = soleNumber(trimmed);
       if (num !== null) {
         draft.values.weight_kg = num;
         const needsCheck = num < 25 || num > 150;
@@ -485,7 +604,8 @@ function parseDirectFieldAnswer(
         };
         return { matched: true };
       }
-      const ext = extractDraft(trimmed, draft.lang, now);
+      // "haan di hai", "nahi di": the question already named the tablets
+      const ext = extractDraft(`iron goli ${trimmed}`, draft.lang, now);
       if (ext.values.iron_given !== undefined) {
         draft.values.iron_given = ext.values.iron_given;
         draft.meta.iron_given = { status: "confirmed", source_phrase: trimmed };
@@ -507,37 +627,10 @@ function parseDirectFieldAnswer(
         };
         return { matched: true };
       }
-      const num = parseHindiNumber(trimmed.replace(/[।.,!?]+$/g, ""));
+      const num = soleNumber(trimmed);
       if (num !== null && num > 0 && num < 30) {
         draft.values.hemoglobin = num;
         draft.meta.hemoglobin = { status: "confirmed", source_phrase: trimmed };
-        return { matched: true };
-      }
-      return { matched: false };
-    }
-
-    case "next_visit": {
-      const ext = extractDraft(trimmed, draft.lang, now);
-      if (ext.values.next_visit !== undefined) {
-        draft.values.next_visit = ext.values.next_visit;
-        draft.meta.next_visit = {
-          ...ext.meta.next_visit,
-          status: "assumed",
-          source_phrase: trimmed,
-        };
-        return { matched: true };
-      }
-      // Bare number of days e.g. "7"
-      const days = parseHindiNumber(trimmed.replace(/[।.,!?]/g, ""));
-      if (days !== null && days > 0 && days <= 365) {
-        const proposed = addDaysISO(todayISO(now), Math.round(days));
-        draft.values.next_visit = proposed;
-        draft.meta.next_visit = {
-          status: "assumed",
-          source_phrase: trimmed,
-          proposed_iso: proposed,
-          note: `Proposed +${Math.round(days)} days`,
-        };
         return { matched: true };
       }
       return { matched: false };
@@ -548,85 +641,155 @@ function parseDirectFieldAnswer(
   }
 }
 
+type Reply = { state: DialogueState; messages: ChatMessage[] };
+
+function askField(working: DialogueState, field: FieldKey, userMsg: ChatMessage, lead?: string): Reply {
+  const lang = working.draft.lang;
+  return {
+    state: { ...working, pending: undefined, currentField: field, retryCount: 0 },
+    messages: [
+      userMsg,
+      makeMsg("assistant", lead ?? getQuestion(lang, field), getChipsForField(lang, field)),
+    ],
+  };
+}
+
+function askNotRecorded(working: DialogueState, field: FieldKey, userMsg: ChatMessage): Reply {
+  const lang = working.draft.lang;
+  return {
+    state: { ...working, currentField: field, pending: { field, kind: "confirm_not_recorded" } },
+    messages: [
+      userMsg,
+      makeMsg("assistant", copyFor(lang).markNotRecorded(shortName(lang, field)), getYesNoChips(lang)),
+    ],
+  };
+}
+
+/** React to a spoken next-visit date. Returns null when the answer holds no date at all. */
+function answerNextVisit(working: DialogueState, spoken: SpokenDate, userMsg: ChatMessage): Reply | null {
+  const draft = working.draft;
+  const lang = draft.lang;
+  const tx = copyFor(lang);
+  const asking: DialogueState = { ...working, pending: undefined, currentField: "next_visit" };
+
+  switch (spoken.kind) {
+    case "none":
+      return null;
+    case "date":
+      // Kept as "assumed" until the worker agrees to the date that is read back.
+      draft.values.next_visit = spoken.iso;
+      draft.meta.next_visit = {
+        status: "assumed",
+        source_phrase: userMsg.text.trim(),
+        proposed_iso: spoken.iso,
+      };
+      return {
+        state: { ...asking, pending: { field: "next_visit", kind: "confirm_date" }, retryCount: 0 },
+        messages: [
+          userMsg,
+          makeMsg("assistant", tx.confirmDate(dateWithWeekday(spoken.iso, lang)), getYesNoChips(lang)),
+        ],
+      };
+    case "vague": {
+      const inWeek = addDaysISO(todayISO(), 7);
+      const inMonth = addMonthsClamped(todayISO(), 1);
+      return {
+        state: asking,
+        messages: [
+          userMsg,
+          makeMsg("assistant", tx.vagueDate(spoken.phrase), [
+            { label: dateWithWeekday(inWeek, lang), value: inWeek },
+            { label: tx.inOneMonth(formatDisplayDate(inMonth)), value: inMonth },
+            { label: tx.notRecorded, value: "not recorded" },
+          ]),
+        ],
+      };
+    }
+    case "several":
+      return {
+        state: asking,
+        messages: [
+          userMsg,
+          makeMsg(
+            "assistant",
+            tx.severalDates(spoken.dates.map(formatDisplayDate).join(" / ")),
+            spoken.dates.map((iso) => ({ label: dateWithWeekday(iso, lang), value: iso }))
+          ),
+        ],
+      };
+    case "not_future":
+      return askField(asking, "next_visit", userMsg, tx.notFuture(formatDisplayDate(spoken.iso)));
+  }
+}
+
+/** Fill other fields mentioned in an answer, only where nothing is recorded yet. */
+function mergeOtherFields(draft: VisitDraft, utterance: string, except?: FieldKey): boolean {
+  const cross = extractDraft(utterance, draft.lang);
+  let merged = false;
+  for (const k of QUESTION_ORDER) {
+    if (k !== except && cross.meta[k].status !== "missing" && draft.meta[k].status === "missing") {
+      (draft.values as Record<string, unknown>)[k] = cross.values[k];
+      draft.meta[k] = cross.meta[k];
+      merged = true;
+    }
+  }
+  return merged;
+}
+
+/** Take a value for `field` out of the answer and move on; null when there is none. */
+function answerField(
+  working: DialogueState,
+  field: FieldKey,
+  utterance: string,
+  userMsg: ChatMessage
+): Reply | null {
+  const draft = working.draft;
+  const lang = draft.lang;
+  // "pata nahi" holds no value. Iron alone accepts the literal "not recorded" chip directly.
+  const ironChip = field === "iron_given" && /^not\s+recorded$/i.test(utterance.trim());
+  if (saysNotRecorded(utterance) && !ironChip) return null;
+
+  if (field === "next_visit") {
+    return answerNextVisit(working, parseSpokenDate(utterance), userMsg);
+  }
+  const parsed = parseDirectFieldAnswer(field, utterance, draft);
+  if (!parsed.matched) return null;
+  if (parsed.needsTypoCheck) {
+    return {
+      state: { ...working, currentField: field, pending: { field, kind: "confirm_typo" }, retryCount: 0 },
+      messages: [
+        userMsg,
+        makeMsg(
+          "assistant",
+          copyFor(lang).isThisRight(shortName(lang, field), String(draft.values[field])),
+          getYesNoChips(lang)
+        ),
+      ],
+    };
+  }
+  const adv = advanceToNextQuestion({ ...working, pending: undefined });
+  return { state: adv.state, messages: [userMsg, ...adv.messages] };
+}
+
 /** Handle the user's answer in the dialogue state machine. */
-export function handleAnswer(
-  state: DialogueState,
-  utterance: string
-): { state: DialogueState; messages: ChatMessage[] } {
+export function handleAnswer(state: DialogueState, utterance: string): Reply {
   const userMsg = makeMsg("user", utterance);
   const nextDraft = cloneDraft(state.draft);
   const working: DialogueState = { ...state, draft: nextDraft };
+  const lang = nextDraft.lang;
+  const tx = copyFor(lang);
+  const intent = detectIntent(utterance);
+  const advance = (): Reply => {
+    const adv = advanceToNextQuestion({ ...working, pending: undefined });
+    return { state: adv.state, messages: [userMsg, ...adv.messages] };
+  };
 
   // ── 1. Handle pending confirmations ──────────────────────────────────────
   if (working.pending) {
     const { field, kind } = working.pending;
 
-    if (kind === "confirm_not_recorded") {
-      if (isYes(utterance)) {
-        if (field === "hemoglobin") {
-          nextDraft.values.hemoglobin = "not_recorded";
-        }
-        nextDraft.meta[field] = {
-          status: "not_recorded",
-          source_phrase: nextDraft.meta[field]?.source_phrase ?? utterance,
-        };
-        const adv = advanceToNextQuestion({ ...working, pending: undefined });
-        return { state: adv.state, messages: [userMsg, ...adv.messages] };
-      }
-      if (isNo(utterance)) {
-        return {
-          state: { ...working, pending: undefined, currentField: field, retryCount: 0 },
-          messages: [
-            userMsg,
-            makeMsg("assistant", QUESTIONS[field], CHIPS_FOR_FIELD[field]),
-          ],
-        };
-      }
-      return {
-        state: working,
-        messages: [
-          userMsg,
-          makeMsg(
-            "assistant",
-            `Kripaya Haan ya Nahi bolein. ${FIELD_SHORT_NAMES[field]} ko 'not recorded' likh doon?`,
-            YES_NO_CHIPS
-          ),
-        ],
-      };
-    }
-
-    if (kind === "confirm_typo") {
-      if (isYes(utterance)) {
-        nextDraft.meta[field] = {
-          ...nextDraft.meta[field],
-          status: "confirmed",
-          note: undefined,
-        };
-        const adv = advanceToNextQuestion({ ...working, pending: undefined });
-        return { state: adv.state, messages: [userMsg, ...adv.messages] };
-      }
-      if (isNo(utterance)) {
-        delete nextDraft.values[field];
-        nextDraft.meta[field] = { status: "missing" };
-        return {
-          state: { ...working, pending: undefined, currentField: field, retryCount: 0 },
-          messages: [
-            userMsg,
-            makeMsg("assistant", QUESTIONS[field], CHIPS_FOR_FIELD[field]),
-          ],
-        };
-      }
-      return {
-        state: working,
-        messages: [
-          userMsg,
-          makeMsg("assistant", "Ye sahi hai? Kripaya Haan ya Nahi batayein.", YES_NO_CHIPS),
-        ],
-      };
-    }
-
     if (kind === "bulk_offer") {
-      if (isYes(utterance)) {
+      if (intent === "yes") {
         for (const f of QUESTION_ORDER) {
           if (f === "woman_name") continue;
           if (nextDraft.meta[f]?.status === "missing") {
@@ -639,10 +802,81 @@ export function handleAnswer(
         const fin = finishState(working);
         return { state: fin.state, messages: [userMsg, ...fin.messages] };
       }
-      // User wants to answer one by one
-      const adv = advanceToNextQuestion({ ...working, pending: undefined });
-      return { state: adv.state, messages: [userMsg, ...adv.messages] };
+      // Answering one by one; anything already said in this reply still counts
+      mergeOtherFields(nextDraft, utterance);
+      return advance();
     }
+
+    if (kind === "confirm_date") {
+      const proposed = nextDraft.values.next_visit;
+      const spoken = parseSpokenDate(utterance);
+      const sameDate = spoken.kind === "date" && spoken.iso === proposed;
+      if (intent === "yes" || sameDate) {
+        nextDraft.meta.next_visit = { ...nextDraft.meta.next_visit, status: "confirmed" };
+        return advance();
+      }
+      if (intent === null && spoken.kind === "none") {
+        return {
+          state: working,
+          messages: [
+            userMsg,
+            makeMsg(
+              "assistant",
+              `${tx.yesNoOnly} ${proposed ? tx.confirmDate(dateWithWeekday(proposed, lang)) : ""}`.trim(),
+              getYesNoChips(lang)
+            ),
+          ],
+        };
+      }
+      // Refused or replaced: the proposal is gone, nothing is kept in its place.
+      delete nextDraft.values.next_visit;
+      nextDraft.meta.next_visit = { status: "missing" };
+      if (intent === "not_recorded") return askNotRecorded(working, "next_visit", userMsg);
+      return answerNextVisit(working, spoken, userMsg) ?? askField(working, "next_visit", userMsg);
+    }
+
+    if (intent === "yes") {
+      if (kind === "confirm_not_recorded") {
+        delete nextDraft.values[field];
+        if (field === "hemoglobin") nextDraft.values.hemoglobin = "not_recorded";
+        nextDraft.meta[field] = {
+          status: "not_recorded",
+          source_phrase: nextDraft.meta[field]?.source_phrase ?? utterance,
+        };
+      } else {
+        nextDraft.meta[field] = {
+          ...nextDraft.meta[field],
+          status: "confirmed",
+          note: undefined,
+        };
+      }
+      return advance();
+    }
+    if (intent === "no") {
+      if (kind === "confirm_typo") {
+        delete nextDraft.values[field];
+        nextDraft.meta[field] = { status: "missing" };
+      }
+      return askField(working, field, userMsg);
+    }
+    // "nahi, 58 kilo": the value itself answers the question
+    const direct = answerField({ ...working, pending: undefined }, field, utterance, userMsg);
+    if (direct) return direct;
+    return {
+      state: working,
+      messages: [
+        userMsg,
+        makeMsg(
+          "assistant",
+          `${tx.yesNoOnly} ${
+            kind === "confirm_not_recorded"
+              ? tx.markNotRecorded(shortName(lang, field))
+              : tx.isThisRight(shortName(lang, field), String(nextDraft.values[field]))
+          }`,
+          getYesNoChips(lang)
+        ),
+      ],
+    };
   }
 
   // ── 2. Handle direct answer to currentField ──────────────────────────────
@@ -653,104 +887,45 @@ export function handleAnswer(
   }
 
   // Special check: woman_name can NEVER be not recorded
-  if (field === "woman_name" && isNotRecordedIntent(utterance)) {
+  if (field === "woman_name" && (intent === "not_recorded" || intent === "no")) {
     return {
       state: { ...working, retryCount: working.retryCount + 1 },
-      messages: [
-        userMsg,
-        makeMsg("assistant", "Naam zaroori hai, 'not recorded' nahi ho sakta. Naam bataiye."),
-      ],
+      messages: [userMsg, makeMsg("assistant", tx.nameRequired)],
     };
   }
 
-  // Check not-recorded intent for weight, hemoglobin, next_visit, pregnancy_month
-  if (
-    (field === "weight_kg" ||
-      field === "hemoglobin" ||
-      field === "next_visit" ||
-      field === "pregnancy_month") &&
-    isNotRecordedIntent(utterance)
-  ) {
-    return {
-      state: {
-        ...working,
-        pending: { field, kind: "confirm_not_recorded" },
-      },
-      messages: [
-        userMsg,
-        makeMsg(
-          "assistant",
-          `${FIELD_SHORT_NAMES[field]} ko 'not recorded' likh doon?`,
-          YES_NO_CHIPS
-        ),
-      ],
-    };
-  }
+  const answered = answerField(working, field, utterance, userMsg);
+  if (answered) return answered;
 
-  const parsed = parseDirectFieldAnswer(field, utterance, nextDraft);
-  if (parsed.matched) {
-    if (parsed.needsTypoCheck) {
-      return {
-        state: {
-          ...working,
-          pending: { field, kind: "confirm_typo" },
-          retryCount: 0,
-        },
-        messages: [
-          userMsg,
-          makeMsg(
-            "assistant",
-            `${FIELD_SHORT_NAMES[field]} ${nextDraft.values[field]} — Ye sahi hai?`,
-            YES_NO_CHIPS
-          ),
-        ],
-      };
-    }
-    const adv = advanceToNextQuestion(working);
-    return { state: adv.state, messages: [userMsg, ...adv.messages] };
+  // A plain "no" to a reading means there is none; for iron it already meant "not given".
+  if (intent === "no" || intent === "not_recorded") {
+    return askNotRecorded(working, field, userMsg);
+  }
+  const wantsNumber =
+    field === "hemoglobin" || field === "weight_kg" || field === "pregnancy_month";
+  if (intent === "yes" && wantsNumber) {
+    return askField(working, field, userMsg, tx.sayNumber);
   }
 
   // ── 3. Cross-field extraction: maybe user gave a DIFFERENT field's value ──
-  const cross = extractDraft(utterance, nextDraft.lang);
-  let crossMerged = false;
-  for (const k of QUESTION_ORDER) {
-    if (k !== field && cross.meta[k].status !== "missing" && nextDraft.meta[k].status === "missing") {
-      (nextDraft.values as Record<string, unknown>)[k] = cross.values[k];
-      nextDraft.meta[k] = cross.meta[k];
-      crossMerged = true;
-    }
-  }
-  if (crossMerged) {
-    const adv = advanceToNextQuestion(working);
-    return { state: adv.state, messages: [userMsg, ...adv.messages] };
+  if (mergeOtherFields(nextDraft, utterance, field)) {
+    return advance();
   }
 
   // ── 4. Gibberish / unparseable: re-ask once, then offer chips ────────────
+  const question = getQuestion(lang, field);
   if (working.retryCount === 0) {
     return {
       state: { ...working, retryCount: 1 },
-      messages: [
-        userMsg,
-        makeMsg("assistant", `Samajh nahi aaya. ${QUESTIONS[field]}`),
-      ],
+      messages: [userMsg, makeMsg("assistant", tx.notUnderstood(question))],
     };
   }
-
-  const fallbackChips: QuickReplyChip[] =
-    CHIPS_FOR_FIELD[field] ??
-    (field === "woman_name"
-      ? [{ label: "Sunita", value: "Sunita" }]
-      : [{ label: "Not recorded", value: "not recorded" }]);
 
   return {
     state: { ...working, retryCount: working.retryCount + 1 },
     messages: [
       userMsg,
-      makeMsg(
-        "assistant",
-        `Neeche diye gaye options me se chunein ya dobara likhein: ${QUESTIONS[field]}`,
-        fallbackChips
-      ),
+      makeMsg("assistant", tx.chooseBelow(question), getChipsForField(lang, field)),
     ],
   };
 }
@@ -776,27 +951,19 @@ const CORRECTABLE_FIELDS: FieldKey[] = [
 
 function formatCorrectionLabel(field: FieldKey, draft: VisitDraft): string {
   const val = draft.values[field];
+  const lang = draft.lang;
+  const name = shortName(lang, field);
   if (draft.meta[field]?.status === "not_recorded" || val === "not_recorded") {
-    return `${FIELD_SHORT_NAMES[field]} not recorded`;
+    return `${name} ${copyFor(lang).notRecorded.toLowerCase()}`;
   }
-  switch (field) {
-    case "woman_name":
-      return `Naam ${val}`;
-    case "pregnancy_month":
-      return `Mahina ${val}`;
-    case "weight_kg":
-      return `Weight ${val} kilo`;
-    case "iron_given":
-      return `Iron ki goli ${val ? "haan" : "nahi"}`;
-    case "hemoglobin":
-      return `Hemoglobin ${val}`;
-    case "next_visit":
-      return `Agli visit ${val}`;
-    case "blood_pressure":
-      return `BP ${val}`;
-    case "visit_date":
-      return `Visit date ${val}`;
+  if (field === "weight_kg") return lang === "hi" ? `Weight ${val} kilo` : `${name} ${val} kg`;
+  if (field === "iron_given") {
+    return `${name} ${getYesNoChips(lang)[val ? 0 : 1].label.toLowerCase()}`;
   }
+  if ((field === "next_visit" || field === "visit_date") && typeof val === "string") {
+    return `${name} ${formatDisplayDate(val)}`;
+  }
+  return `${name} ${val}`;
 }
 
 /**
@@ -869,7 +1036,7 @@ export function applyCorrectionUtterance(
     return {
       draft: nextDraft,
       updatedFields: [],
-      reply: "Samajh nahi aaya. Kaun sa badalna hai?",
+      reply: copyFor(draft.lang).correctionNotFound,
       chips: CORRECTION_FIELD_CHIPS,
     };
   }
@@ -878,6 +1045,6 @@ export function applyCorrectionUtterance(
   return {
     draft: nextDraft,
     updatedFields,
-    reply: `${parts.join(", ")} kar diya. Baaki same hai.`,
+    reply: copyFor(draft.lang).corrected(parts.join(", ")),
   };
 }

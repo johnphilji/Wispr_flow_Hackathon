@@ -4,16 +4,13 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import type { CorrectionEntry, FieldKey, Status, VisitDraft, VisitRecord } from "@/lib/types";
 import { applyCorrectionUtterance, type QuickReplyChip } from "@/lib/dialogue";
 import { formatDisplayDate } from "@/lib/dates";
+import { useGuideActions } from "@/lib/guide/bus";
 import { getTranslations, useAppLang } from "@/lib/i18n";
-import {
-  createRecognizer,
-  isSpeechSupported,
-  type RecognizerController,
-} from "@/lib/speech";
+import { speak, stopSpeaking } from "@/lib/speak";
 import {
   BottomSheet,
   Button,
@@ -25,29 +22,15 @@ import {
 import { FieldEditor } from "./FieldEditors";
 import { InputModeTag } from "./InputModeTag";
 import { VisitComparisonCard } from "./VisitComparisonCard";
+import { VoiceAnswerBar } from "./VoiceAnswerBar";
 
 interface ConfirmScreenProps {
   draft: VisitDraft;
   previousVisit?: VisitRecord | null;
   onUpdateDraft: (updated: VisitDraft) => void;
-  onConfirmSave: (finalDraft: VisitDraft) => void;
+  /** Resolves true once the visit is on the device. */
+  onConfirmSave: (finalDraft: VisitDraft) => Promise<boolean>;
   onBackToChat: () => void;
-}
-
-function buildReadBackText(draft: VisitDraft): string {
-  const v = draft.values;
-  const parts: string[] = [];
-  if (v.woman_name) parts.push(`${v.woman_name}.`);
-  if (v.pregnancy_month !== undefined) parts.push(`Month ${v.pregnancy_month}.`);
-  if (v.weight_kg !== undefined) parts.push(`Weight ${v.weight_kg} kg.`);
-  if (v.iron_given !== undefined) {
-    parts.push(`Iron ${v.iron_given ? "given" : "not given"}.`);
-  }
-  if (v.hemoglobin === "not_recorded") parts.push("Hemoglobin not checked.");
-  else if (v.hemoglobin !== undefined) parts.push(`Hemoglobin ${v.hemoglobin}.`);
-  if (v.next_visit) parts.push(`Next visit ${formatDisplayDate(v.next_visit)}.`);
-  if (v.visit_date) parts.push(`Visit date ${formatDisplayDate(v.visit_date)}.`);
-  return parts.join(" ");
 }
 
 export function ConfirmScreen({
@@ -61,20 +44,14 @@ export function ConfirmScreen({
   const t = getTranslations(lang);
   const [editingField, setEditingField] = useState<FieldKey | null>(null);
   const [highlightedKeys, setHighlightedKeys] = useState<FieldKey[]>([]);
-  const [correctionInput, setCorrectionInput] = useState("");
   const [correctionFeedback, setCorrectionFeedback] = useState<{
     text: string;
     chips?: QuickReplyChip[];
   } | null>(null);
-  const [isListening, setIsListening] = useState(false);
-  const [speechAvailable, setSpeechAvailable] = useState(false);
   const [hasSynthesisVoice, setHasSynthesisVoice] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  const recognizerRef = useRef<RecognizerController | null>(null);
-
   useEffect(() => {
-    setSpeechAvailable(isSpeechSupported());
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const checkVoices = () => {
         try {
@@ -87,14 +64,7 @@ export function ConfirmScreen({
       window.speechSynthesis.onvoiceschanged = checkVoices;
     }
     return () => {
-      recognizerRef.current?.abort();
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
-      }
+      stopSpeaking();
     };
   }, []);
 
@@ -165,64 +135,39 @@ export function ConfirmScreen({
     flashHighlight([key]);
   }
 
-  function handleCorrectionSubmit(utteranceText?: string) {
-    const text = (utteranceText ?? correctionInput).trim();
-    if (!text) return;
+  function handleCorrectionSubmit(text: string, source: "voice" | "typed") {
     const res = applyCorrectionUtterance(draft, text);
-    onUpdateDraft(res.draft);
+    const timestamp = new Date().toISOString();
+    const entries: CorrectionEntry[] = res.updatedFields.map((field) => ({
+      field,
+      previous_value: draft.values[field],
+      new_value: res.draft.values[field],
+      source: source === "voice" ? "voice" : "manual",
+      source_phrase: text,
+      timestamp,
+    }));
+    onUpdateDraft({
+      ...res.draft,
+      correction_history: [...(draft.correction_history ?? []), ...entries],
+    });
     setCorrectionFeedback({ text: res.reply, chips: res.chips });
     if (res.updatedFields.length > 0) {
       flashHighlight(res.updatedFields);
     }
-    setCorrectionInput("");
-  }
-
-  function handleToggleMic() {
-    if (isListening) {
-      recognizerRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-    recognizerRef.current?.abort();
-    const controller = createRecognizer({
-      lang: draft.lang,
-      onInterim: (txt) => {
-        if (txt) setCorrectionInput(txt);
-      },
-      onFinal: (finalChunk) => {
-        if (finalChunk) {
-          recognizerRef.current?.stop();
-          setIsListening(false);
-          handleCorrectionSubmit(finalChunk);
-        }
-      },
-      onError: () => setIsListening(false),
-      onEnd: () => setIsListening(false),
-    });
-    recognizerRef.current = controller;
-    setIsListening(true);
-    controller.start();
+    return res.reply;
   }
 
   function handleReadBack() {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(buildReadBackText(draft));
-      const voices = window.speechSynthesis.getVoices();
-      const hiVoice = voices.find(
-        (v) => v.lang.startsWith("hi") || v.lang.startsWith("en-IN")
+    const lines = groups
+      .flatMap((g) => g.keys)
+      .filter((k) => draft.meta[k].status !== "missing")
+      .map((k) =>
+        draft.meta[k].status === "not_recorded"
+          ? `${t.fields[k]}: ${t.statuses.not_recorded}.`
+          : `${t.fields[k]}: ${formatRowValue(k, draft.values[k])}.`
       );
-      if (hiVoice) utter.voice = hiVoice;
-      utter.lang =
-        draft.lang === "mr" ? "mr-IN" : draft.lang === "en" ? "en-IN" : "hi-IN";
-      utter.onstart = () => setIsSpeaking(true);
-      utter.onend = () => setIsSpeaking(false);
-      utter.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utter);
-    } catch {
-      setIsSpeaking(false);
-    }
+    setIsSpeaking(true);
+    speak(lines.join(" "), lang, () => setIsSpeaking(false));
   }
 
   const groups: Array<{
@@ -270,6 +215,21 @@ export function ConfirmScreen({
     blockingMessage = t.confirm.blockingVisitDate;
   }
 
+  const assumedKey = nextAssumed ? "next_visit" : visitAssumed ? "visit_date" : null;
+  useGuideActions({
+    save: canSave ? () => onConfirmSave(draft) : undefined,
+    saveBlocked: canSave
+      ? undefined
+      : hasWomanName && assumedKey
+      ? {
+          text: `${t.fields[assumedKey]}: ${formatRowValue(assumedKey, draft.values[assumedKey])}. ${t.guide.yesNoAgain}`,
+          confirm: () => handleConfirmAssumed(assumedKey),
+        }
+      : { text: blockingMessage },
+    correct: (text) => handleCorrectionSubmit(text, "voice"),
+    repeat: handleReadBack,
+  });
+
   return (
     <section aria-label="Review and confirm visit record" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -296,45 +256,13 @@ export function ConfirmScreen({
         <p className="text-secondary font-bold text-ink">
           {t.confirm.correctionPrompt}
         </p>
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-          {speechAvailable && (
-            <button
-              type="button"
-              onClick={handleToggleMic}
-              aria-label={isListening ? "Stop correction mic" : "Speak correction"}
-              aria-pressed={isListening}
-              className={[
-                "rounded-full min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0 press-feedback",
-                isListening
-                  ? "bg-rec text-white"
-                  : "bg-primary-tint text-primary-ink border border-primary/30",
-              ].join(" ")}
-            >
-              <Icon name={isListening ? "stop" : "mic"} size={22} />
-            </button>
-          )}
-          <input
-            type="text"
-            value={correctionInput}
-            onChange={(e) => setCorrectionInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleCorrectionSubmit();
-              }
-            }}
-            placeholder={t.confirm.correctionPlaceholder}
-            aria-label="Correction input"
-            className="flex-1 min-w-0 rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-          <Button
-            size="md"
-            disabled={!correctionInput.trim()}
-            onClick={() => handleCorrectionSubmit()}
-          >
-            {t.confirm.updateBtn}
-          </Button>
-        </div>
+        <VoiceAnswerBar
+          lang={lang}
+          placeholder={t.confirm.correctionPlaceholder}
+          inputLabel={t.confirm.correctionPrompt}
+          onInteract={stopSpeaking}
+          onAnswer={handleCorrectionSubmit}
+        />
 
         {correctionFeedback && (
           <div className="space-y-2" aria-live="polite">
@@ -469,7 +397,7 @@ export function ConfirmScreen({
           size="lg"
           fullWidth
           disabled={!canSave}
-          onClick={() => onConfirmSave(draft)}
+          onClick={() => void onConfirmSave(draft)}
         >
           {t.confirm.saveBtn}
         </Button>

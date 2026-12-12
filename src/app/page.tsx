@@ -65,7 +65,7 @@ function LangSwitch() {
               : "text-ink-soft hover:text-ink"
           }`}
         >
-          {opt.code}
+          {opt.short}
         </button>
       ))}
     </div>

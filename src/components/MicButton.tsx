@@ -54,6 +54,7 @@ export function MicButton({ state, onStart, onStop, disabled, layout = "column",
       <Orb
         size={88}
         state={orbState}
+        ariaLabel={isListening ? t.finale.chat.stopMic : t.visit.micIdle}
         onClick={() => {
           if (disabled) return;
           if (isListening) onStop();

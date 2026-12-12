@@ -41,6 +41,14 @@ function mapStatus(liveStatus: LiveState["fields"][LiveField]["status"], locked:
   }
 }
 
+/** Same limits as the typo check in Step 2, so a hand-entered 540 kg is questioned too. */
+function outsideTypoRange(key: FieldKey, value: unknown): boolean {
+  if (typeof value !== "number") return false;
+  if (key === "weight_kg") return value < 25 || value > 150;
+  if (key === "pregnancy_month") return value < 1 || value > 9;
+  return false;
+}
+
 export function liveStateToVisitDraft(
   state: LiveState,
   inputMode: InputMode,
@@ -57,9 +65,15 @@ export function liveStateToVisitDraft(
       continue;
     }
 
+    if (fs.value === "not_recorded") {
+      if (key === "hemoglobin") values.hemoglobin = "not_recorded";
+      meta[key] = { status: "not_recorded", source_phrase: fs.phrase ?? undefined };
+      continue;
+    }
+
     (values as Record<string, unknown>)[key] = fs.value;
     meta[key] = {
-      status: mapStatus(fs.status, fs.locked),
+      status: outsideTypoRange(key, fs.value) ? "needs_check" : mapStatus(fs.status, fs.locked),
       source_phrase: fs.phrase ?? undefined,
     };
   }
@@ -82,3 +96,27 @@ export function liveStateToVisitDraft(
   };
 }
 
+
+/**
+ * When the worker goes back from the questions to edit the narration and continues again,
+ * keep the answers they already gave. A field follows the narration only if the narration
+ * itself changed for that field since `baseline` (the draft built last time).
+ */
+export function mergeAnsweredFields(
+  rebuilt: VisitDraft,
+  baseline: VisitDraft,
+  answered: VisitDraft
+): VisitDraft {
+  const values: VisitValues = { ...rebuilt.values };
+  const meta = { ...rebuilt.meta };
+  for (const key of DRAFT_KEYS) {
+    const narrationChanged =
+      rebuilt.values[key] !== baseline.values[key] ||
+      (rebuilt.meta[key].status === "missing") !== (baseline.meta[key].status === "missing");
+    if (narrationChanged) continue;
+    meta[key] = answered.meta[key];
+    if (answered.values[key] === undefined) delete values[key];
+    else (values as Record<string, unknown>)[key] = answered.values[key];
+  }
+  return { ...rebuilt, values, meta, correction_history: answered.correction_history };
+}

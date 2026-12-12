@@ -1,23 +1,16 @@
 /**
- * storage.ts – localStorage persistence for confirmed ASHA visit records.
+ * storage.ts – Confirmed ASHA visit records, kept in the local store (see db/localStore.ts).
  *
- * - Key: "asha.records.v1"
- * - All operations wrapped in try/catch (safe when storage is full/disabled/SSR).
- * - Validates records on load and skips corrupted entries without crashing.
- * - Generates IDs via crypto.randomUUID() with timestamp fallback.
+ * Writes throw StorageWriteError instead of failing quietly. Wrap several writes that belong
+ * together in transact(), and await it to know they are on the device.
  */
 
+import { newId } from "./ids";
+import { LEGACY_KEYS, readAll, StorageWriteError, writeAll } from "./db/localStore";
 import type { InputMode, VisitDraft, VisitRecord } from "./types";
 
-export const RECORDS_STORAGE_KEY = "asha.records.v1";
-
-/** Thrown when a confirmed record could not be written (storage full, disabled, private mode). */
-export class StorageWriteError extends Error {
-  constructor(message = "Could not save to device storage") {
-    super(message);
-    this.name = "StorageWriteError";
-  }
-}
+export { StorageWriteError };
+export const RECORDS_STORAGE_KEY = LEGACY_KEYS.visit;
 
 const VALID_INPUT_MODES: ReadonlySet<InputMode> = new Set<InputMode>([
   "microphone",
@@ -26,21 +19,7 @@ const VALID_INPUT_MODES: ReadonlySet<InputMode> = new Set<InputMode>([
   "simulated",
 ]);
 
-export function createRecordId(): string {
-  try {
-    if (
-      typeof crypto !== "undefined" &&
-      typeof crypto.randomUUID === "function"
-    ) {
-      return crypto.randomUUID();
-    }
-  } catch {
-    // Fallback below
-  }
-  return `rec-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-}
+export const createRecordId = newId;
 
 export function isValidRecord(item: unknown): item is VisitRecord {
   if (!item || typeof item !== "object") return false;
@@ -56,28 +35,8 @@ export function isValidRecord(item: unknown): item is VisitRecord {
   return true;
 }
 
-function readRawList(): VisitRecord[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidRecord);
-  } catch {
-    return [];
-  }
-}
-
-function writeRawList(records: VisitRecord[]): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(records));
-    return true;
-  } catch {
-    return false;
-  }
-}
+const readRawList = (): VisitRecord[] => readAll("visit", isValidRecord);
+const writeRawList = (records: VisitRecord[]): void => writeAll("visit", records);
 
 /** List all valid records sorted newest first. */
 export function listRecords(): VisitRecord[] {
@@ -93,7 +52,7 @@ export function getRecord(id: string): VisitRecord | null {
 }
 
 /**
- * Save a new VisitDraft (or VisitRecord) to localStorage and return the saved VisitRecord.
+ * Save a new VisitDraft (or VisitRecord) to the local store and return the saved VisitRecord.
  * Throws StorageWriteError if the write fails, so the caller never reports a lost visit as saved.
  */
 export function saveRecord(input: VisitDraft | VisitRecord): VisitRecord {
@@ -130,9 +89,7 @@ export function saveRecord(input: VisitDraft | VisitRecord): VisitRecord {
   }
 
   const existing = readRawList().filter((r) => r.id !== record.id);
-  if (!writeRawList([record, ...existing])) {
-    throw new StorageWriteError();
-  }
+  writeRawList([record, ...existing]);
   return record;
 }
 

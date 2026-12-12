@@ -150,6 +150,7 @@ export const HINDI_ORDINALS: Record<string, number> = {
   doosra: 2, dusra: 2, doosri: 2, "दूसरा": 2, second: 2, "2nd": 2, "2ra": 2,
   teesra: 3, tisra: 3, teesri: 3, "तीसरा": 3, third: 3, "3rd": 3, "3ra": 3,
   chautha: 4, chauthi: 4, "चौथा": 4, fourth: 4, "4th": 4, "4tha": 4,
+  "पाचवा": 5, "सहावा": 6, sahava: 6, "नववा": 9, navava: 9, "नऊवा": 9,
   paanchva: 5, panchva: 5, paanchvan: 5, panchvan: 5, paanchwa: 5, panchwa: 5,
   "पांचवा": 5, "पाँचवा": 5, "पांचवां": 5, "पाँचवां": 5, "पांचवाँ": 5, "पाँचवाँ": 5,
   fifth: 5, "5th": 5, "5va": 5,
@@ -163,6 +164,9 @@ export const HINDI_ORDINALS: Record<string, number> = {
   "नौवा": 9, "नौवां": 9, "नौवाँ": 9, ninth: 9, "9th": 9, "9va": 9,
 };
 
+/** Words spoken for a decimal point ("das point paanch"). Regex alternation source. */
+export const DECIMAL_WORDS = "point|poynt|dashamlav|dashmlav|पॉइंट|पॉईंट|पॉइन्ट|प्वाइंट|दशमलव|दशांश";
+
 /** Parse a number token or fraction phrase (digits, Devanagari digits, Hindi words, or sawa/saadhe/paune/dhai/dedh). */
 export function parseHindiNumber(token: string): number | null {
   const cleaned = convertDevanagariDigits(token.trim().toLowerCase()).replace(/\s+/g, " ");
@@ -172,6 +176,17 @@ export function parseHindiNumber(token: string): number | null {
   }
   if (cleaned in HINDI_NUMBER_WORDS) {
     return HINDI_NUMBER_WORDS[cleaned];
+  }
+
+  // Spoken decimals: "10 point 5", "das dashamlav paanch", "10 पॉइंट 5"
+  const decM = new RegExp(`^(\\S+)\\s+(?:${DECIMAL_WORDS})\\s+(\\S+)$`, "i").exec(cleaned);
+  if (decM) {
+    const whole = parseHindiNumber(decM[1]);
+    const frac = parseHindiNumber(decM[2]);
+    if (whole !== null && frac !== null && Number.isInteger(whole) && Number.isInteger(frac)) {
+      return parseFloat(`${whole}.${frac}`);
+    }
+    return null;
   }
 
   // Standalone Hindi fractions

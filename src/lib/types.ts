@@ -96,10 +96,160 @@ export interface HouseholdProfile {
   name: string;
   normalized_name: string;
   village?: string;
+  household_code?: string;
+  address?: string;
+  head_name?: string;
+  vulnerability_notes?: string;
+  consent_given?: boolean;
+  consent_updated_at?: string;
+  discreet_mode?: boolean;
   is_demo?: boolean;
   /** Delivery date (YYYY-MM-DD), entered explicitly by the worker – never inferred. */
   delivery_date?: string;
   delivery_place?: DeliveryPlace;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ActivityModule =
+  | "maternal"
+  | "hbnc_hbyc"
+  | "immunisation"
+  | "family_planning"
+  | "ncd_cbac"
+  | "communicable"
+  | "adolescent_social"
+  | "nutrition_wash"
+  | "general";
+
+export interface MemberProfile {
+  id: string;
+  household_id: string;
+  name: string;
+  age?: number;
+  sex?: "F" | "M" | "Other";
+  relation?: string;
+  birth_date?: string;
+  programme_tags?: ActivityModule[];
+  vulnerability_notes?: string;
+  discreet_mode?: boolean;
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UniversalActivity {
+  id: string;
+  module: ActivityModule;
+  subtype: string;
+  household_id: string;
+  member_id?: string;
+  member_name?: string;
+  occurred_at: string; // ISO date YYYY-MM-DD or timestamp
+  location_note?: string;
+  input_mode: InputMode;
+  fields: Record<string, string | number | boolean | undefined>;
+  notes?: string;
+  previous_activity_id?: string;
+  follow_up_required?: boolean;
+  follow_up_date?: string;
+  referral_id?: string;
+  confirmed: boolean;
+  private_sensitive?: boolean;
+  correction_history?: {
+    field: string;
+    from: unknown;
+    to: unknown;
+    at: string;
+  }[];
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ReferralStatus =
+  | "draft"
+  | "referred"
+  | "visit_pending"
+  | "attended"
+  | "follow_up_required"
+  | "closed"
+  | "unable_to_contact";
+
+export type ReferralUrgency = "routine" | "priority" | "urgent_authorised";
+
+export interface ReferralRecord {
+  id: string;
+  household_id: string;
+  member_id?: string;
+  person_name: string;
+  module: ActivityModule;
+  reason: string;
+  referral_date: string;
+  facility: string;
+  referring_worker: string;
+  urgency: ReferralUrgency;
+  transport_needed: boolean;
+  escort_needed: boolean;
+  status: ReferralStatus;
+  attendance_confirmed?: boolean;
+  outcome_notes?: string;
+  follow_up_date?: string;
+  private_sensitive?: boolean;
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CommunityEventKind =
+  | "vhsnd"
+  | "uhsnd"
+  | "vhsnc"
+  | "mas"
+  | "jas"
+  | "campaign"
+  | "resource_map";
+
+export interface CommunityActionItem {
+  id: string;
+  text: string;
+  responsible: string;
+  due_date?: string;
+  done: boolean;
+}
+
+export interface CommunityEventRecord {
+  id: string;
+  kind: CommunityEventKind;
+  title: string;
+  date: string;
+  location: string;
+  attendance_count?: number;
+  beneficiaries_reached?: string;
+  notes?: string;
+  issues_identified?: string[];
+  action_items?: CommunityActionItem[];
+  unreached_notes?: string;
+  is_demo?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type AshaWorkKind = "diary" | "entitlement" | "incentive";
+export type ClaimStatus = "draft" | "submitted" | "paid" | "verified_locally";
+
+export interface AshaWorkEntry {
+  id: string;
+  kind: AshaWorkKind;
+  date: string;
+  title: string;
+  programme?: string;
+  household_id?: string;
+  scheme_name?: string;
+  incentive_amount_inr?: number;
+  claim_status?: ClaimStatus;
+  notes?: string;
+  is_demo?: boolean;
   created_at: string;
   updated_at: string;
 }

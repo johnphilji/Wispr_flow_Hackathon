@@ -5,10 +5,11 @@
  * - Hashed build assets (/_next/static) including fonts/CSS/chunks, icons: cache-first.
  * - Precache scans BOTH HTML pages AND downloaded CSS bundles for /_next/static/* fonts/media
  *   so every bundled local font works offline on first visit.
- * - All visit data & Light/Dark theme preference live locally on device (localStorage).
+ * - Visit data is in IndexedDB and is never read, cached or deleted here, also not on update.
+ * - Offline speech models live in their own cache and are only removed by the worker.
  */
 
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v10";
 const CACHE_NAME = `asha-saathi-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const MAX_RUNTIME_ENTRIES = 350;
@@ -20,11 +21,18 @@ const PRECACHE_PAGES = [
   "/visit",
   "/households",
   "/households/view",
+  "/programmes",
+  "/referrals",
+  "/community",
+  "/worklog",
+  "/more",
+  "/voice-test",
   "/followups",
   "/registers",
   "/registers/view",
   "/due",
   "/data",
+  "/stress-test",
 ];
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
@@ -35,7 +43,10 @@ const PRECACHE_ASSETS = [
   "/icons/icon-maskable-512.png",
 ];
 
-const STATIC_ASSET_RE = /\/_next\/static\/[^"'\s)\\]+/g;
+// Page chunks appear in the HTML as tags ("/_next/static/…") or only in Next's inline data ("static/chunks/…").
+const STATIC_ASSET_RE = /(?:\/_next\/static\/|static\/(?:chunks|css|media)\/)[^"'\s)\\]+/g;
+const findAssets = (text) =>
+  [...text.matchAll(STATIC_ASSET_RE)].map((m) => (m[0].startsWith("/") ? m[0] : `/_next/${m[0]}`));
 
 async function cacheQuietly(cache, url) {
   try {
@@ -57,7 +68,7 @@ async function precache() {
       const res = await cacheQuietly(cache, page);
       if (!res || !res.ok) return;
       const html = await res.text();
-      for (const m of html.matchAll(STATIC_ASSET_RE)) assetUrls.add(m[0]);
+      for (const u of findAssets(html)) assetUrls.add(u);
     })
   );
 
@@ -68,7 +79,7 @@ async function precache() {
       const res = await cacheQuietly(cache, u);
       if (!res || !res.ok || !u.endsWith(".css")) return;
       const css = await res.text();
-      for (const m of css.matchAll(STATIC_ASSET_RE)) nestedMediaUrls.add(m[0]);
+      for (const u of findAssets(css)) nestedMediaUrls.add(u);
     })
   );
 
@@ -210,6 +221,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/models/")) return; // large; the app keeps its own verified copy
   if (isRscRequest(request, url)) return; // let Next.js fall back cleanly to a full navigation
 
   if (request.mode === "navigate") {
@@ -225,4 +237,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(staleWhileRevalidate(request));
+});
+
+// Background Sync: wake an open app so it uploads its outbox. The app itself holds the login, so
+// nothing is sent while it is closed; it syncs at the next start instead.
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "asha-sync") return;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window" })
+      .then((clients) => clients.forEach((c) => c.postMessage({ type: "SYNC_NOW" })))
+  );
 });

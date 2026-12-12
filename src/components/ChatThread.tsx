@@ -1,19 +1,19 @@
 /**
  * ChatThread – warm notebook follow-up dialogue UI, localized.
+ * Each question can be answered by voice, by typing or with a chip, and optionally read aloud.
  */
 
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
-import type { ChatMessage, QuickReplyChip } from "@/lib/dialogue";
+import React, { useState, useRef, useEffect } from "react";
+import { Volume2, VolumeX } from "lucide-react";
+import type { ChatMessage } from "@/lib/dialogue";
 import type { AppLang } from "@/lib/lang";
 import { getTranslations } from "@/lib/i18n";
-import {
-  createRecognizer,
-  isSpeechSupported,
-  type RecognizerController,
-} from "@/lib/speech";
-import { Button, Card, Chip, Icon } from "@/components/ui";
+import { canSpeak, getReadAloud, setReadAloud, speak, stopSpeaking } from "@/lib/speak";
+import { openGuide, useGuideActions } from "@/lib/guide/bus";
+import { Button, Card, Chip } from "@/components/ui";
+import { VoiceAnswerBar } from "./VoiceAnswerBar";
 
 interface ChatThreadProps {
   messages: ChatMessage[];
@@ -21,6 +21,8 @@ interface ChatThreadProps {
   done: boolean;
   onSendAnswer: (utterance: string) => void;
   onProceedToConfirm: () => void;
+  /** Arrived by voice: read questions aloud without changing the saved preference. */
+  handsFree?: boolean;
 }
 
 export function ChatThread({
@@ -29,107 +31,93 @@ export function ChatThread({
   done,
   onSendAnswer,
   onProceedToConfirm,
+  handsFree = false,
 }: ChatThreadProps) {
   const t = getTranslations(lang);
-  const [inputValue, setInputValue] = useState("");
-  const [isListening, setIsListening] = useState(false);
-  const [micError, setMicError] = useState<string | null>(null);
-  const [speechAvailable, setSpeechAvailable] = useState(false);
-
-  const recognizerRef = useRef<RecognizerController | null>(null);
+  const c = t.finale.chat;
+  const [speechOut, setSpeechOut] = useState(false);
+  const [readAloud, setReadAloudState] = useState(false);
+  const [listenSignal, setListenSignal] = useState(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
+  const lastMessage = messages[messages.length - 1];
+  const question = lastMessage?.sender === "assistant" ? lastMessage : undefined;
+  const activeChips = done ? undefined : question?.chips;
+
   useEffect(() => {
-    setSpeechAvailable(isSpeechSupported());
-    return () => {
-      recognizerRef.current?.abort();
-      recognizerRef.current = null;
-    };
+    setSpeechOut(canSpeak());
+    setReadAloudState(canSpeak() && (handsFree || getReadAloud()));
+    return stopSpeaking;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    bottomRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   }, [messages.length, done]);
 
-  const handleSubmitText = useCallback(
-    (e?: React.FormEvent) => {
-      e?.preventDefault();
-      const trimmed = inputValue.trim();
-      if (!trimmed || done) return;
-      recognizerRef.current?.abort();
-      setIsListening(false);
-      setMicError(null);
-      onSendAnswer(trimmed);
-      setInputValue("");
-    },
-    [inputValue, done, onSendAnswer]
-  );
-
-  function handleChipClick(chip: QuickReplyChip) {
-    if (done) return;
-    recognizerRef.current?.abort();
-    setIsListening(false);
-    setMicError(null);
-    onSendAnswer(chip.value);
-  }
-
-  function handleToggleMic() {
-    if (done) return;
-    if (isListening) {
-      recognizerRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    setMicError(null);
-    recognizerRef.current?.abort();
-
-    const controller = createRecognizer({
-      lang,
-      onInterim: (interim) => {
-        if (interim) setInputValue(interim);
-      },
-      onFinal: (finalChunk) => {
-        if (finalChunk) {
-          setInputValue("");
-          recognizerRef.current?.stop();
-          setIsListening(false);
-          onSendAnswer(finalChunk);
-        }
-      },
-      onError: (msg) => {
-        setIsListening(false);
-        setMicError(msg);
-      },
-      onEnd: () => {
-        setIsListening(false);
-      },
+  // Read the newest question, then open the mic for the answer.
+  useEffect(() => {
+    if (!readAloud || !question) return;
+    let cancelled = false;
+    speak(question.text, lang, (finished) => {
+      if (!finished || cancelled) return;
+      if (!done) setListenSignal((n) => n + 1);
+      else if (handsFree) {
+        // Started by voice: show the review and ask there. Saving still needs a spoken "Haan".
+        onProceedToConfirm();
+        setTimeout(() => openGuide("save karo"), 300);
+      }
     });
+    return () => {
+      cancelled = true;
+      stopSpeaking();
+    };
+    // Only a new question should speak again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readAloud, question?.id, lang]);
 
-    recognizerRef.current = controller;
-    setIsListening(true);
-    controller.start();
+  useGuideActions({
+    next: done ? onProceedToConfirm : undefined,
+    repeat: question
+      ? () => speak(question.text, lang, (finished) => finished && !done && setListenSignal((n) => n + 1))
+      : undefined,
+  });
+
+  function toggleReadAloud() {
+    const next = !readAloud;
+    setReadAloudState(next);
+    setReadAloud(next);
+    if (!next) stopSpeaking();
   }
-
-  const lastMessage = messages[messages.length - 1];
-  const activeChips =
-    !done && lastMessage?.sender === "assistant" ? lastMessage.chips : undefined;
 
   return (
-    <Card raised className="p-0 overflow-hidden flex flex-col">
-      <div
-        className="p-4 space-y-4 max-h-[380px] overflow-y-auto"
-        aria-live="polite"
-      >
+    <Card raised className="p-0 overflow-hidden flex flex-col min-w-0">
+      {speechOut && (
+        <div className="px-4 pt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            onClick={toggleReadAloud}
+            aria-pressed={readAloud}
+            className="btn-secondary gap-1.5 !min-h-[44px] !px-3.5 text-[13px]"
+          >
+            {readAloud ? (
+              <Volume2 size={16} aria-hidden="true" />
+            ) : (
+              <VolumeX size={16} aria-hidden="true" />
+            )}
+            <span>{c.readAloud}</span>
+          </button>
+          {readAloud && <span className="text-[12px] text-ink-soft">{c.readAloudHint}</span>}
+        </div>
+      )}
+
+      <div className="p-4 space-y-4 max-h-[380px] overflow-y-auto" aria-live="polite">
         {messages.map((m) => {
           const isUser = m.sender === "user";
           return (
             <div
               key={m.id}
-              className={[
-                "flex items-end gap-2",
-                isUser ? "justify-end" : "justify-start",
-              ].join(" ")}
+              className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"}`}
             >
               {!isUser && (
                 <div
@@ -139,7 +127,6 @@ export function ChatThread({
                   A
                 </div>
               )}
-
               <div
                 className={[
                   "max-w-[82%] rounded-card px-4 py-3 text-body leading-snug break-words",
@@ -157,23 +144,19 @@ export function ChatThread({
       </div>
 
       {activeChips && activeChips.length > 0 && (
-        <div className="px-4 pb-3 flex flex-wrap gap-2">
+        <div className="px-4 pb-3 flex flex-wrap gap-2" role="group" aria-label={c.quickReply}>
           {activeChips.map((chip) => (
             <Chip
               key={chip.label}
-              aria-label={`Quick reply: ${chip.label}`}
-              onClick={() => handleChipClick(chip)}
+              onClick={() => {
+                stopSpeaking();
+                onSendAnswer(chip.value);
+              }}
             >
               {chip.label}
             </Chip>
           ))}
         </div>
-      )}
-
-      {micError && (
-        <p role="alert" className="px-4 pb-2 text-caption text-danger font-semibold">
-          {micError}
-        </p>
       )}
 
       {done ? (
@@ -183,48 +166,23 @@ export function ChatThread({
           </Button>
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmitText}
-          className="border-t border-line p-3 bg-surface flex items-center gap-2"
-          style={{
-            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-          }}
+        <div
+          className="border-t border-line p-3 bg-surface"
+          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         >
-          {speechAvailable && (
-            <button
-              type="button"
-              onClick={handleToggleMic}
-              aria-label={isListening ? "Stop mic" : "Speak answer"}
-              aria-pressed={isListening}
-              className={[
-                "rounded-full min-w-[56px] min-h-[56px] flex items-center justify-center shrink-0 press-feedback",
-                isListening
-                  ? "bg-rec text-white"
-                  : "bg-primary-tint text-primary-ink border border-primary/30",
-              ].join(" ")}
-            >
-              <Icon name={isListening ? "stop" : "mic"} size={22} />
-            </button>
-          )}
-
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
+          <VoiceAnswerBar
+            lang={lang}
+            answerKey={question?.id}
             placeholder={t.visit.chatPlaceholder}
-            aria-label="Answer input"
-            className="flex-1 min-w-0 rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-primary"
+            inputLabel={c.answerInput}
+            autoStartSignal={listenSignal}
+            onInteract={stopSpeaking}
+            onAnswer={(text) => {
+              stopSpeaking();
+              onSendAnswer(text);
+            }}
           />
-
-          <button
-            type="submit"
-            disabled={!inputValue.trim()}
-            aria-label="Send answer"
-            className="rounded-input bg-primary text-[var(--brand-text)] font-bold min-w-[56px] min-h-[56px] flex items-center justify-center hover:bg-primary-press disabled:bg-bg-deep disabled:text-ink-faint press-feedback shrink-0"
-          >
-            <Icon name="send" size={20} />
-          </button>
-        </form>
+        </div>
       )}
     </Card>
   );

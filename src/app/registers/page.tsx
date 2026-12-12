@@ -5,14 +5,15 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { BookOpen, Plus } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { InputModeTag } from "@/components/InputModeTag";
-import { listRecords, RECORDS_STORAGE_KEY } from "@/lib/storage";
+import { listRecords } from "@/lib/storage";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
+import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { VisitRecord } from "@/lib/types";
 import { recordHref } from "@/lib/routes";
@@ -28,19 +29,11 @@ export default function RegistersPage() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
 
-  useEffect(() => {
+  useLocalData(() => {
     seedDemoDataIfNeeded();
     setRecords(listRecords());
     setLoaded(true);
-
-    function handleStorage(e: StorageEvent) {
-      if (e.key === RECORDS_STORAGE_KEY || e.key === null) {
-        setRecords(listRecords());
-      }
-    }
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+  });
 
   const sevenDaysAgo = addDaysISO(todayISO(), -7);
 

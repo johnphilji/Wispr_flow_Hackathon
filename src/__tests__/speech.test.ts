@@ -4,11 +4,11 @@
 
 import { describe, test, expect } from "vitest";
 import {
-  mapSpeechError,
+  classifySpeechError,
   nextInputModeOnEdit,
   SPEECH_LANG_MAP,
-  UNSUPPORTED_BROWSER_MESSAGE,
 } from "../lib/speech";
+import { FINALE_COPY } from "../lib/finaleCopy";
 import { DEMO_NARRATIONS } from "../data/demo-narrations";
 
 describe("speech helpers", () => {
@@ -19,19 +19,23 @@ describe("speech helpers", () => {
   });
 
   test("ignores aborted error", () => {
-    expect(mapSpeechError("aborted")).toBeNull();
+    expect(classifySpeechError("aborted")).toBeNull();
   });
 
-  test("maps not-allowed, no-speech, audio-capture, and network errors to friendly messages", () => {
-    expect(mapSpeechError("not-allowed")).toContain("Mic ki ijazat nahi mili");
-    expect(mapSpeechError("no-speech")).toContain("Awaaz sunai nahi di");
-    expect(mapSpeechError("audio-capture")).toContain("Microphone nahi mila");
-    expect(mapSpeechError("network")).toContain("internet chahiye");
-  });
-
-  test("unsupported browser message recommends Chrome or Edge", () => {
-    expect(UNSUPPORTED_BROWSER_MESSAGE).toContain("Chrome");
-    expect(UNSUPPORTED_BROWSER_MESSAGE).toContain("Edge");
+  test("every browser error code has a message in all three languages", () => {
+    const codes = [
+      "not-allowed", "service-not-allowed", "no-speech", "audio-capture",
+      "network", "language-not-supported", "something-new",
+    ];
+    for (const raw of codes) {
+      const code = classifySpeechError(raw);
+      expect(code).not.toBeNull();
+      for (const lang of ["hi", "en", "mr"] as const) {
+        expect(FINALE_COPY[lang].voice.err[code!].length).toBeGreaterThan(10);
+      }
+    }
+    expect(FINALE_COPY.hi.voice.err.permission_denied).toContain("ijazat");
+    expect(FINALE_COPY.en.voice.err.unsupported_browser).toMatch(/Chrome or Edge/);
   });
 });
 

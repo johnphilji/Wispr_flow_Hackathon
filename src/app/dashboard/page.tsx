@@ -13,19 +13,26 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  ArrowRightLeft,
   Calendar,
+  CalendarDays,
   CheckCircle2,
   ChevronRight,
+  HeartPulse,
   Mic,
   ShieldAlert,
+  Sparkles,
+  UserPlus,
   Users,
+  Volume2,
 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { PrivacySheet } from "@/components/PrivacySheet";
-import { Ribbon } from "@/components/Ribbon";
 import { listRecords } from "@/lib/storage";
 import { listHouseholds } from "@/lib/households";
 import { listFollowUps } from "@/lib/followups";
+import { listActivities } from "@/lib/activities";
+import { getOpenReferrals } from "@/lib/referrals";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { buildDueList, countByBucket, type DueItem } from "@/lib/dueList";
@@ -33,7 +40,10 @@ import { bucketBadge, dueReason } from "@/lib/dueLabels";
 import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
 import { avatarTone, initials } from "@/lib/avatarTone";
 import type { FollowUpAction, VisitRecord, HouseholdProfile } from "@/lib/types";
-import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
+import { SyncStatusLine } from "@/components/SyncStatus";
+import { useLocalData } from "@/lib/localData";
+import { openGuide } from "@/lib/guide/bus";
+import { getLocaleStrings, getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import { householdHref, recordHref } from "@/lib/routes";
 
 function getDueBadge(
@@ -89,14 +99,16 @@ export default function DashboardPage() {
   const router = useRouter();
   const [lang] = useAppLang();
   const t = getTranslations(lang);
+  const loc = getLocaleStrings(lang);
   const ui = t.ops.ui;
   const [records, setRecords] = useState<VisitRecord[]>([]);
   const [households, setHouseholds] = useState<HouseholdProfile[]>([]);
   const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
+  const [openReferralsCount, setOpenReferralsCount] = useState(0);
+  const [activitiesCount, setActivitiesCount] = useState(0);
   const [search, setSearch] = useState("");
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
-  const [hour, setHour] = useState<number | null>(null);
   const [today, setToday] = useState("");
 
   function refreshData() {
@@ -104,12 +116,13 @@ export default function DashboardPage() {
     setRecords(listRecords());
     setHouseholds(listHouseholds());
     setFollowUps(listFollowUps());
+    setOpenReferralsCount(getOpenReferrals().length);
+    setActivitiesCount(listActivities().length);
     setLastBackupAt(getLastBackupAt());
   }
 
+  useLocalData(refreshData);
   useEffect(() => {
-    refreshData();
-    setHour(new Date().getHours());
     setToday(todayISO());
   }, []);
 
@@ -140,22 +153,56 @@ export default function DashboardPage() {
   const dueNow = dueCounts.today + dueCounts.overdue;
   const doneToday = today ? records.filter((r) => visitDateOf(r) === today).length : 0;
 
-  const weekCount = getThisWeekCount(records);
   const pendingCount = followUps.filter((f) => f.status === "pending").length;
+  const completedFollowUpsCount = followUps.filter((f) => f.status === "completed").length;
+  const completedActivities = completedFollowUpsCount + activitiesCount;
   const newbornCount = followUps.filter((f) => f.status === "pending" && f.kind === "hbnc").length;
   const backupStatus = getBackupStatus(records, lastBackupAt);
 
-  const greeting =
-    hour === null ? "" : hour < 12 ? ui.greetMorning : hour < 17 ? ui.greetAfternoon : ui.greetEvening;
-
-  const [greetHead, ...greetRest] = greeting.split(" ");
-  const greetTail = greetRest.join(" ");
-
   const stats = [
-    { href: "/households", value: households.length, label: t.dashboard.statHouseholds, icon: <Users size={17} /> },
-    { href: "/registers", value: weekCount, label: t.dashboard.statVisitsWeek, icon: <Calendar size={17} /> },
-    { href: "/followups", value: pendingCount, label: t.dashboard.statFollowups, icon: <CheckCircle2 size={17} /> },
-    { href: "/due", value: dueCounts.overdue, label: t.ops.due.bucketOverdue, icon: <AlertCircle size={17} /> },
+    {
+      href: "/registers",
+      value: doneToday,
+      label: loc.dashboard.todayVisits,
+      icon: <Calendar size={18} />,
+      tintClass: "bg-[var(--mint)] border-[var(--accent)]/40",
+      iconClass: "text-[var(--accent-text)]",
+    },
+    {
+      href: "/followups",
+      value: pendingCount,
+      label: loc.dashboard.followupsDue,
+      icon: <AlertCircle size={18} />,
+      tintClass: "bg-[var(--lavender)] border-[var(--lavender-dk)]/20",
+      iconClass: "text-[var(--lavender-dk)]",
+    },
+    {
+      href: "/referrals",
+      value: openReferralsCount,
+      label: loc.dashboard.pendingReferrals,
+      icon: <ArrowRightLeft size={18} />,
+      tintClass: "bg-[var(--peach)] border-[var(--peach-dk)]/20",
+      iconClass: "text-[var(--peach-dk)]",
+    },
+    {
+      href: "/programmes",
+      value: completedActivities,
+      label: loc.dashboard.completedActivities,
+      icon: <CheckCircle2 size={18} />,
+      tintClass: "bg-surface border-line",
+      iconClass: "text-[var(--green-dk)]",
+    },
+  ];
+
+  const quickActions = [
+    { href: "/visit", label: loc.dashboard.startVisit, icon: <Mic size={18} />, tone: "bg-[var(--accent)] text-[var(--accent-ink)]" },
+    { href: "/households", label: loc.dashboard.registerHousehold, icon: <UserPlus size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
+    { href: "/households", label: loc.dashboard.findPerson, icon: <Users size={18} />, tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]" },
+    { href: "/followups", label: loc.dashboard.viewFollowups, icon: <CheckCircle2 size={18} />, tone: "bg-[var(--peach)] text-[var(--peach-dk)]" },
+    { href: "/referrals", label: loc.dashboard.createReferral, icon: <ArrowRightLeft size={18} />, tone: "bg-[var(--bg-cream)] text-ink" },
+    { href: "/programmes", label: loc.dashboard.immunisationTasks, icon: <HeartPulse size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
+    { href: "/community", label: loc.dashboard.communityActivities, icon: <CalendarDays size={18} />, tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]" },
+    { href: "/voice-test", label: loc.dashboard.voiceSettings, icon: <Volume2 size={18} />, tone: "bg-[var(--bg-cream)] text-ink" },
   ];
 
   return (
@@ -169,6 +216,7 @@ export default function DashboardPage() {
       />
 
       <main className="page-content space-y-6">
+        <SyncStatusLine />
         {backupStatus.remind && (
           <div className="card p-4 flex flex-col min-[480px]:flex-row min-[480px]:items-center gap-3 !border-[var(--amber-dk)]/30 !bg-[var(--amber-soft)]">
             <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -190,69 +238,85 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Today panel + agenda (matches / hero ribbon & editorial display scale in Light + Dark) */}
+        {/* Welcome + Prominent Voice Assistant Card + Today's Work */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <section
-            className="hero lg:col-span-7 p-5 sm:p-8 min-h-[340px] sm:min-h-[400px] flex min-w-0"
+            className="lg:col-span-7 flex flex-col justify-between gap-5 min-w-0"
             aria-label={ui.todayLabel}
           >
-            <Ribbon />
-            <div className="relative z-10 flex flex-col justify-between gap-7 min-w-0 w-full">
-              <p className="label-caps min-h-[18px]">
-                {ui.todayLabel}
-                {today && (
-                  <>
-                    <span className="sep">/</span>
-                    {formatDisplayDate(today)}
-                  </>
-                )}
-                {newbornCount > 0 && (
-                  <>
-                    <span className="sep">/</span>HBNC {newbornCount}
-                  </>
-                )}
-              </p>
-
-              <div className="min-w-0">
-                <h1 className="display text-[44px] min-[400px]:text-[54px] sm:text-[68px] xl:text-[78px] text-ink min-h-[0.9em] break-words">
-                  {greetHead}
-                  {greetTail && (
+            {/* Welcome header */}
+            <div className="surface-card p-5 sm:p-6 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="label-caps">
+                  {ui.todayLabel}
+                  {today && (
                     <>
-                      <br />
-                      <span className="text-ink-soft">{greetTail}</span>
+                      <span className="sep">/</span>
+                      {formatDisplayDate(today)}
                     </>
                   )}
-                </h1>
-                <p className="mt-4 text-[15px] sm:text-[16.5px] text-ink-soft min-h-[24px] max-w-sm leading-relaxed">
-                  {!today ? " " : dueNow > 0 ? ui.heroDue(dueNow) : ui.heroAllClear}
+                  {newbornCount > 0 && (
+                    <>
+                      <span className="sep">/</span>HBNC {newbornCount}
+                    </>
+                  )}
                 </p>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint)] text-[var(--accent-text)] px-3 py-1 text-[12px] font-semibold">
+                  {households.length} {t.dashboard.statHouseholds}
+                </span>
               </div>
+              <h1 className="font-display text-[28px] sm:text-[36px] font-bold tracking-[-0.025em] text-ink leading-tight">
+                {loc.dashboard.greeting}
+              </h1>
+              <p className="text-[15px] text-ink-soft leading-relaxed">
+                {loc.dashboard.subtitle}
+              </p>
+            </div>
 
-              <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-                <button type="button" onClick={() => router.push("/visit")} className="btn-accent !min-h-[48px]">
-                  <Mic size={18} strokeWidth={2.2} aria-hidden="true" />
-                  {ui.heroSpeak}
-                  <ArrowRight size={17} aria-hidden="true" />
-                </button>
-                <div className="flex gap-7">
-                  <div className="hero-stat">
-                    <strong className="tabular">
-                      {doneToday}
-                      <span className="text-ink-faint text-[26px]">/{doneToday + dueNow}</span>
-                    </strong>
-                    <span>{ui.progressCaption}</span>
-                  </div>
-                  <div className="hero-stat">
-                    <strong className="tabular">{dueCounts.week + dueNow}</strong>
-                    <span>{t.ops.due.bucketWeek}</span>
-                  </div>
+            {/* Main Voice Interaction Card */}
+            <div className="rounded-[24px] bg-[var(--accent)] text-[var(--accent-ink)] p-5 sm:p-6 shadow-warm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="space-y-2 min-w-0">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wider">
+                  <Sparkles size={12} /> {loc.nav.voice}
+                </span>
+                <h2 className="font-display text-[22px] sm:text-[26px] font-bold leading-tight">
+                  {loc.dashboard.voicePromptTitle}
+                </h2>
+                <p className="text-[14.5px] font-medium opacity-85">
+                  {loc.dashboard.voicePromptExample}
+                </p>
+                <div className="pt-2 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => openGuide()}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#101010] text-white px-5 min-h-[48px] text-[14.5px] font-semibold shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+                  >
+                    <Mic size={17} />
+                    {loc.dashboard.startVoice}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/visit")}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/80 text-[#101010] px-4 min-h-[48px] text-[14px] font-semibold hover:bg-white active:scale-[0.98] transition-all"
+                  >
+                    {ui.heroSpeak}
+                    <ArrowRight size={15} />
+                  </button>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => openGuide()}
+                aria-label={loc.dashboard.startVoice}
+                className="self-start sm:self-center shrink-0 h-20 w-20 rounded-full bg-[#101010] text-[#8AF0A7] flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-transform"
+              >
+                <Mic size={30} strokeWidth={2.2} />
+              </button>
             </div>
           </section>
 
           <section className="card lg:col-span-5 min-w-0 overflow-hidden flex flex-col">
-            <SectionHead title={ui.agendaTitle} href="/due" more={t.dashboard.viewAll} />
+            <SectionHead title={loc.dashboard.todaysWork} href="/due" more={t.dashboard.viewAll} />
             <div className="p-2 flex-1">
               {!today ? (
                 <div className="space-y-2 p-2">
@@ -294,22 +358,44 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        {/* Key figures */}
+        {/* Today's overview stats */}
         <section aria-label={ui.overviewTitle} className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {stats.map((s) => (
             <Link
               key={s.href + s.label}
               href={s.href}
               style={{ textDecoration: "none" }}
-              className="stat-tile card-hover min-w-0 flex flex-col"
+              className={`rounded-[20px] border p-4 sm:p-5 card-hover min-w-0 flex flex-col transition-all ${s.tintClass}`}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="stat-label truncate">{s.label}</span>
-                <span className="text-ink-faint shrink-0">{s.icon}</span>
+                <span className="stat-label truncate font-semibold">{s.label}</span>
+                <span className={`${s.iconClass} shrink-0`}>{s.icon}</span>
               </span>
               <span className="stat-value mt-3">{s.value}</span>
             </Link>
           ))}
+        </section>
+
+        {/* Quick Actions */}
+        <section aria-label={loc.dashboard.quickActions} className="space-y-3">
+          <h2 className="font-display text-[17px] font-bold text-ink">{loc.dashboard.quickActions}</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {quickActions.map((qa) => (
+              <Link
+                key={qa.label}
+                href={qa.href}
+                style={{ textDecoration: "none" }}
+                className="surface-card card-hover p-3.5 flex items-center gap-3 min-h-[56px]"
+              >
+                <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${qa.tone}`}>
+                  {qa.icon}
+                </span>
+                <span className="text-[13.5px] font-semibold text-ink leading-snug line-clamp-2">
+                  {qa.label}
+                </span>
+              </Link>
+            ))}
+          </div>
         </section>
 
         {/* Follow-ups + recent visits */}

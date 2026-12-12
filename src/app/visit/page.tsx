@@ -26,15 +26,14 @@ import {
   type StepIndex,
 } from "@/components/ui";
 import { ASR_TIMELINES, replay, type AsrTimeline } from "@/data/asr-timelines";
-import { getLangOption } from "@/lib/lang";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import { useOnlineStatus } from "@/lib/pwa";
-import {
-  createRecognizer,
-  isSpeechSupported,
-  UNSUPPORTED_BROWSER_MESSAGE,
-  type RecognizerController,
-} from "@/lib/speech";
+import { nextInputModeOnEdit } from "@/lib/speech";
+import { handOverControl, useGuideActions } from "@/lib/guide/bus";
+import { useVoiceSession } from "@/lib/useVoiceSession";
+import { VoiceStatusPanel } from "@/components/VoiceStatusPanel";
+import { findHouseholdsByName, nameFits } from "@/lib/nameMatch";
+import { clearVisitSession, loadVisitSession, saveVisitSession } from "@/lib/visitSession";
 import { FIELD_ORDER } from "@/lib/extract";
 import {
   QUESTION_ORDER,
@@ -44,6 +43,7 @@ import {
   type DialogueState,
 } from "@/lib/dialogue";
 import { saveRecord } from "@/lib/storage";
+import { transact } from "@/lib/db/localStore";
 import {
   findOrCreateHousehold,
   getHousehold,
@@ -59,22 +59,22 @@ import { formatDisplayDate, todayISO } from "@/lib/dates";
 import {
   createInitialLiveState,
   lockField,
+  rebuildFromText,
   reconcile,
   resolveAmbiguity,
 } from "@/lib/live/reconcile";
-import { liveStateToVisitDraft } from "@/lib/live/bridge";
-import { deriveOpenLoopItems, evaluateLoopClosures } from "@/lib/live/loopCloser";
+import { liveStateToVisitDraft, mergeAnsweredFields } from "@/lib/live/bridge";
+import { deriveOpenLoopItems, evaluateDraftClosures, evaluateLoopClosures } from "@/lib/live/loopCloser";
 import type { LiveField, LiveState } from "@/lib/live/types";
 import type {
   FieldKey,
   FollowUpAction,
   HouseholdProfile,
   InputMode,
+  VisitDraft,
   VisitRecord,
 } from "@/lib/types";
 import { recordHref } from "@/lib/routes";
-
-const DRAFT_STORAGE_KEY = "asha.draft";
 
 function VisitFlowInner() {
   const router = useRouter();
@@ -85,7 +85,7 @@ function VisitFlowInner() {
   const t = getTranslations(lang);
   const online = useOnlineStatus();
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [refDate] = useState(() => todayISO());
+  const [refDate, setRefDate] = useState(() => todayISO());
 
   const [household, setHousehold] = useState<HouseholdProfile | null>(null);
   const [allHouseholds, setAllHouseholds] = useState<HouseholdProfile[]>([]);
@@ -93,10 +93,6 @@ function VisitFlowInner() {
   const [addingHousehold, setAddingHousehold] = useState(false);
   const [previousVisit, setPreviousVisit] = useState<VisitRecord | null>(null);
   const [pendingFollowUps, setPendingFollowUps] = useState<FollowUpAction[]>([]);
-
-  const [speechSupported, setSpeechSupported] = useState<boolean>(true);
-  const [micState, setMicState] = useState<MicState>("idle");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [liveState, setLiveState] = useState<LiveState>(() =>
     createInitialLiveState(todayISO())
@@ -113,109 +109,142 @@ function VisitFlowInner() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [highlightedKey, setHighlightedKey] = useState<FieldKey | null>(null);
   const [confirmedCloseIds, setConfirmedCloseIds] = useState<string[]>([]);
+  const [baselineDraft, setBaselineDraft] = useState<VisitDraft | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [keepNewHousehold, setKeepNewHousehold] = useState(false);
+  const [editRequest, setEditRequest] = useState(0);
+  /** Follow-ups marked done with a chip during this visit; linked to it once it is saved. */
+  const markedDoneRef = useRef<string[]>([]);
+  const sessionReadyRef = useRef(false);
+  const savingRef = useRef(false);
+  const [handsFree, setHandsFree] = useState(false);
 
-  const recognizerRef = useRef<RecognizerController | null>(null);
   const cancelReplayRef = useRef<(() => void) | null>(null);
-  const transcriptRef = useRef<HTMLTextAreaElement>(null);
+
+  const voice = useVoiceSession({
+    lang,
+    onEvent: (ev) => {
+      if (ev.kind === "final" && handOverControl(ev.text)) {
+        // "Save karo" is an instruction, not part of the visit.
+        setLiveState((prev) => ({ ...prev, interimText: "" }));
+        return;
+      }
+      setInputMode((prev) =>
+        prev === "simulated" ? prev : prev && prev !== "microphone" ? "microphone_edited" : "microphone"
+      );
+      setLiveState((prev) => reconcile(prev, ev, refDate));
+    },
+  });
+  const micState: MicState =
+    voice.active || voice.status === "stopping"
+      ? "listening"
+      : voice.status === "error"
+      ? "error"
+      : "idle";
 
   useEffect(() => {
-    setSpeechSupported(isSpeechSupported());
     setAllHouseholds(listHouseholds());
-    if (householdIdParam) {
-      const h = getHousehold(householdIdParam);
-      setHousehold(h);
-      if (h) {
-        setPreviousVisit(getPreviousConfirmedVisit(h.id));
-        setPendingFollowUps(getPendingFollowUps(h.id));
-      }
+
+    // Bring back an unfinished visit, unless a different household was opened on purpose.
+    const saved = loadVisitSession();
+    const resume =
+      saved && (!householdIdParam || householdIdParam === saved.householdId) ? saved : null;
+    if (resume) {
+      setRefDate(resume.refDate);
+      setLiveState(resume.liveState);
+      setInputMode(resume.inputMode);
+      setDialogueState(resume.dialogueState);
+      setChatMessages(resume.chatMessages);
+      setBaselineDraft(resume.baseline);
+      setStep(resume.step);
+      setRestored(true);
     }
+
+    const householdId = resume?.householdId ?? householdIdParam;
+    const h = householdId ? getHousehold(householdId) : null;
+    if (h) {
+      setHousehold(h);
+      setPreviousVisit(getPreviousConfirmedVisit(h.id));
+      setPendingFollowUps(getPendingFollowUps(h.id));
+    }
+    sessionReadyRef.current = true;
     return () => {
-      recognizerRef.current?.abort();
-      recognizerRef.current = null;
       cancelReplayRef.current?.();
       cancelReplayRef.current = null;
     };
   }, [householdIdParam]);
 
-  const handleStartMic = useCallback(() => {
-    if (!isSpeechSupported()) {
-      setMicState("error");
-      setErrorMsg(UNSUPPORTED_BROWSER_MESSAGE);
-      return;
-    }
+  // Keep the unfinished visit for this tab. Skipped while a replay is still playing.
+  useEffect(() => {
+    if (!sessionReadyRef.current || isReplaying) return;
+    const text = `${liveState.finalText}${liveState.interimText}`.trim();
+    if (!text && !liveState.history.length) return;
+    saveVisitSession({
+      version: 1,
+      refDate,
+      householdId: household?.id ?? null,
+      step,
+      liveState,
+      inputMode,
+      dialogueState,
+      chatMessages,
+      baseline: baselineDraft,
+    });
+  }, [liveState, inputMode, dialogueState, chatMessages, baselineDraft, step, household, refDate, isReplaying]);
 
+  const handleStartMic = useCallback(() => {
     cancelReplayRef.current?.();
     setIsReplaying(false);
-    setErrorMsg(null);
-    recognizerRef.current?.abort();
+    voice.start();
+  }, [voice]);
 
-    const controller = createRecognizer({
-      lang,
-      onInterim: () => {},
-      onFinal: () => {},
-      onEvent: (ev) => {
-        setInputMode((prev) =>
-          prev === "simulated"
-            ? "simulated"
-            : prev === "microphone_edited"
-            ? "microphone_edited"
-            : "microphone"
-        );
-        setLiveState((prev) => reconcile(prev, ev, refDate));
-      },
-      onError: (friendlyMessage) => {
-        setMicState("error");
-        setErrorMsg(friendlyMessage);
-      },
-      onEnd: () => {
-        setMicState((prev) => (prev === "listening" ? "idle" : prev));
-      },
-    });
+  const handleStopMic = voice.stop;
 
-    recognizerRef.current = controller;
-    setMicState("listening");
-    controller.start();
-  }, [lang, refDate]);
-
-  const handleStopMic = useCallback(() => {
-    recognizerRef.current?.stop();
-    setMicState("idle");
-  }, []);
+  // The mic dock is always on screen; bring what it affects into view with it.
+  const transcriptAreaRef = useRef<HTMLDivElement>(null);
+  const voicePanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (micState === "listening") {
+      transcriptAreaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (micState === "error") {
+      voicePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [micState]);
 
   function handleManualTextChange(newText: string) {
     cancelReplayRef.current?.();
     setIsReplaying(false);
-    setInputMode((prev) => {
-      if (prev === "simulated") return "simulated";
-      if (prev === "microphone" || prev === "microphone_edited") {
-        return "microphone_edited";
-      }
-      return newText.trim() ? "typed" : null;
-    });
-    const fresh = createInitialLiveState(refDate);
-    setLiveState(
-      newText.trim()
-        ? reconcile(fresh, { kind: "final", text: newText, t: 0 }, refDate)
-        : fresh
-    );
+    // The box already holds every word heard so far, so closing the mic loses nothing.
+    if (voice.active) voice.abort();
+    setInputMode((prev) => nextInputModeOnEdit(prev, newText));
+    setLiveState((prev) => rebuildFromText(prev, newText, refDate));
+    if (!newText.trim()) clearVisitSession();
   }
 
   function handleClear() {
-    recognizerRef.current?.abort();
+    voice.abort();
     cancelReplayRef.current?.();
     setIsReplaying(false);
-    setMicState("idle");
-    setErrorMsg(null);
-    setLiveState(createInitialLiveState(refDate));
+    setLiveState(createInitialLiveState(todayISO()));
+    setRefDate(todayISO());
     setInputMode(null);
+    setDialogueState(null);
+    setChatMessages([]);
+    setBaselineDraft(null);
+    setRestored(false);
+    setKeepNewHousehold(false);
+    setSaveError(null);
+    setStep(1);
+    clearVisitSession();
   }
 
   function handleReplayTimeline(timeline: AsrTimeline) {
-    recognizerRef.current?.abort();
+    voice.abort();
     cancelReplayRef.current?.();
-    setMicState("idle");
-    setErrorMsg(null);
     setDemoSheetOpen(false);
+    setDialogueState(null);
+    setBaselineDraft(null);
+    setRestored(false);
 
     setLiveState(createInitialLiveState(refDate));
     setInputMode("simulated");
@@ -236,26 +265,21 @@ function VisitFlowInner() {
   }
 
   function handleContinueToStep2() {
-    const fullText = [liveState.finalText, liveState.interimText]
-      .filter(Boolean)
-      .join(" ")
-      .trim();
-    if (!fullText) return;
+    // Words still being recognised count as spoken; settle them before building the draft.
+    const settled = liveState.interimText
+      ? reconcile(liveState, { kind: "final", text: liveState.interimText, t: 0 }, refDate)
+      : liveState;
+    if (!settled.finalText.trim()) return;
 
-    recognizerRef.current?.abort();
+    voice.abort();
     cancelReplayRef.current?.();
     setIsReplaying(false);
-    setMicState("idle");
+    setLiveState(settled);
 
     const finalMode: InputMode = inputMode ?? "typed";
     setInputMode(finalMode);
 
-    const visitDraft = liveStateToVisitDraft(
-      liveState,
-      finalMode,
-      lang,
-      household?.id
-    );
+    const visitDraft = liveStateToVisitDraft(settled, finalMode, lang, household?.id);
 
     if (household && !visitDraft.values.woman_name) {
       visitDraft.values.woman_name = household.name;
@@ -265,13 +289,14 @@ function VisitFlowInner() {
       };
     }
 
-    try {
-      sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(visitDraft));
-    } catch {
-      // Ignore storage errors
-    }
+    // Coming back after editing the narration keeps the answers already given.
+    const merged =
+      dialogueState && baselineDraft
+        ? mergeAnsweredFields(visitDraft, baselineDraft, dialogueState.draft)
+        : visitDraft;
 
-    const started = startDialogue(visitDraft);
+    const started = startDialogue(merged);
+    setBaselineDraft(visitDraft);
     setDialogueState(started.state);
     setChatMessages(started.messages);
     setStep(2);
@@ -280,7 +305,8 @@ function VisitFlowInner() {
   function handleChatAnswer(utterance: string) {
     if (!dialogueState) return;
     const prevDraft = dialogueState.draft;
-    const res = handleDialogueAnswer(dialogueState, utterance);
+    // Questions follow the language chosen now, even if it changed since Step 1.
+    const res = handleDialogueAnswer({ ...dialogueState, draft: { ...prevDraft, lang } }, utterance);
     setDialogueState(res.state);
     setChatMessages((prev) => [...prev, ...res.messages]);
 
@@ -290,12 +316,6 @@ function VisitFlowInner() {
     if (changed) {
       setHighlightedKey(changed);
       setTimeout(() => setHighlightedKey(null), 2000);
-    }
-
-    try {
-      sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(res.state.draft));
-    } catch {
-      // Ignore storage errors
     }
   }
 
@@ -313,11 +333,36 @@ function VisitFlowInner() {
 
   const openLoopItems = deriveOpenLoopItems(pendingFollowUps, previousVisit);
   const loopEval = evaluateLoopClosures(openLoopItems, liveState);
+  // After the questions, an answer given there can close an item too.
+  const closableItems = (
+    activeDraft ? evaluateDraftClosures(openLoopItems, activeDraft) : loopEval.items
+  ).filter((i) => i.source === "followup" && i.tentativeClosed);
+
+  // "Sunita ke ghar gayi" with no household chosen: offer the saved one instead of adding a twin.
+  const spokenName = liveState.fields.woman_name;
+  const suggestedHouseholds =
+    !household &&
+    !keepNewHousehold &&
+    typeof spokenName.value === "string" &&
+    spokenName.status !== "tentative"
+      ? findHouseholdsByName(spokenName.value, allHouseholds).households.slice(0, 3)
+      : [];
+  const draftName = activeDraft?.values.woman_name;
+  const nameMismatch =
+    household && draftName && !nameFits(draftName, household.name) && !nameFits(household.name, draftName)
+      ? t.finale.visit.nameMismatch(draftName, household.name)
+      : null;
+  const noFieldsFound =
+    liveState.finalText.trim().length > 0 &&
+    liveState.ambiguities.length === 0 &&
+    Object.entries(liveState.fields).every(
+      ([key, fs]) => key === "visit_date" || fs.status === "missing"
+    );
 
   useEffect(() => {
     if (step === 3) {
       setConfirmedCloseIds(
-        loopEval.items
+        closableItems
           .filter((i) => i.source === "followup" && i.tentativeClosed)
           .map((i) => i.id)
       );
@@ -326,6 +371,7 @@ function VisitFlowInner() {
   }, [step]);
 
   function handleSelectHousehold(id: string) {
+    markedDoneRef.current = [];
     if (!id) {
       setHousehold(null);
       setPreviousVisit(null);
@@ -351,6 +397,78 @@ function VisitFlowInner() {
     setNewHouseholdName("");
     setAddingHousehold(false);
   }
+
+  async function handleConfirmSave(finalDraft: VisitDraft): Promise<boolean> {
+    if (savingRef.current) return false; // double tap
+    savingRef.current = true;
+    const womanName = finalDraft.values.woman_name?.trim() ?? "Household";
+    try {
+      // The visit, what it closes and what it plans are saved together or not at all.
+      const savedId = await transact(() => {
+        const profile =
+          household ??
+          findOrCreateHousehold(womanName, { isDemo: finalDraft.input_mode === "simulated" });
+        const saved = saveRecord({ ...finalDraft, household_id: profile.id });
+
+        for (const closeId of [...confirmedCloseIds, ...markedDoneRef.current]) {
+          updateFollowUpStatus(closeId, "completed", undefined, saved.id);
+        }
+        // Saving confirms everything on screen; an unconfirmed date blocks the save button.
+        if (finalDraft.values.next_visit) {
+          createFollowUp({
+            household_id: profile.id,
+            visit_id: saved.id,
+            title: "Next scheduled visit",
+            fieldRef: "next_visit",
+            due_date: finalDraft.values.next_visit,
+            due_date_raw: finalDraft.meta.next_visit.source_phrase,
+            date_ambiguous: false,
+          });
+        }
+        return saved.id;
+      });
+      setSaveError(null);
+      sessionReadyRef.current = false;
+      clearVisitSession();
+      router.push(recordHref(savedId));
+      return true;
+    } catch {
+      // Storage full / unavailable: the draft stays on screen and in the session.
+      savingRef.current = false;
+      setSaveError(t.ops.saveFailed);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return false;
+    }
+  }
+
+  useGuideActions({
+    householdId: household?.id,
+    dictate: step === 1 ? handleStartMic : undefined,
+    next:
+      step === 1 && hasTranscript
+        ? () => {
+            setHandsFree(true);
+            handleContinueToStep2();
+          }
+        : undefined,
+    discard: handleClear,
+  });
+
+  // "Visit shuru karo" in the Voice Guide: open the microphone once, without another tap.
+  const listenParam = searchParams.get("listen") === "1";
+  const startMicRef = useRef(handleStartMic);
+  startMicRef.current = handleStartMic;
+  useEffect(() => {
+    if (!listenParam) return;
+    const saved = loadVisitSession();
+    if (saved && saved.householdId === householdIdParam && saved.step !== 1) return;
+    // After the saved language and draft have been applied.
+    const timer = setTimeout(() => {
+      window.history.replaceState(null, "", `/visit?householdId=${encodeURIComponent(householdIdParam)}`);
+      startMicRef.current();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [listenParam, householdIdParam]);
 
   return (
     <AppShell>
@@ -389,6 +507,18 @@ function VisitFlowInner() {
         <div className="max-w-xl mx-auto">
           <Stepper currentStep={step} />
         </div>
+
+        {restored && (
+          <div
+            role="status"
+            className="card p-3.5 flex flex-wrap items-center justify-between gap-2 max-w-xl mx-auto"
+          >
+            <p className="text-[14px] font-semibold text-ink">{t.finale.visit.restored}</p>
+            <button type="button" onClick={handleClear} className="btn-secondary !min-h-[44px]">
+              {t.finale.visit.startFresh}
+            </button>
+          </div>
+        )}
 
         {/* Household Selection Card (Step 1) */}
         {step === 1 && (
@@ -498,6 +628,7 @@ function VisitFlowInner() {
                         <Chip
                           onClick={() => {
                             updateFollowUpStatus(f.id, "completed");
+                            markedDoneRef.current.push(f.id);
                             setPendingFollowUps(getPendingFollowUps(household.id));
                           }}
                         >
@@ -522,7 +653,7 @@ function VisitFlowInner() {
 
         {/* ── STEP 1: LIVE REGISTER ──────────────────────────────────────── */}
         {step === 1 && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start voice-dock-space">
             <div className="lg:col-span-7 space-y-4 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
@@ -559,24 +690,23 @@ function VisitFlowInner() {
                 </div>
               )}
 
-              {(!speechSupported || errorMsg) && (
-                <div
-                  role="alert"
-                  className="rounded-card bg-[var(--red-soft)] border border-[var(--red-dk)]/30 p-4 space-y-3"
-                >
-                  <div className="flex items-start gap-2.5 text-[var(--red-dk)]">
-                    <Icon name="warning" size={20} className="shrink-0 mt-0.5" />
-                    <p className="text-secondary font-semibold">
-                      {errorMsg ?? UNSUPPORTED_BROWSER_MESSAGE}
-                    </p>
+              {suggestedHouseholds.length > 0 && (
+                <div className="card p-4 space-y-2.5" role="status">
+                  <p className="text-[15px] font-bold text-ink">
+                    {suggestedHouseholds.length === 1
+                      ? t.finale.visit.isThis(suggestedHouseholds[0].name)
+                      : t.finale.work.whichOne}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestedHouseholds.map((h) => (
+                      <Chip key={h.id} onClick={() => handleSelectHousehold(h.id)}>
+                        {t.finale.visit.yesHousehold(h.village ? `${h.name} (${h.village})` : h.name)}
+                      </Chip>
+                    ))}
+                    <Chip onClick={() => setKeepNewHousehold(true)}>
+                      {t.finale.visit.newHousehold}
+                    </Chip>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => transcriptRef.current?.focus()}
-                  >
-                    {t.visit.typeInstead}
-                  </Button>
                 </div>
               )}
 
@@ -627,12 +757,34 @@ function VisitFlowInner() {
               )}
 
               {/* Highlighted Transcript */}
-              <HighlightedTranscript
-                state={liveState}
-                inputMode={inputMode}
-                onManualTextChange={handleManualTextChange}
-                textareaRef={transcriptRef}
-              />
+              <div ref={transcriptAreaRef}>
+                <HighlightedTranscript
+                  state={liveState}
+                  inputMode={inputMode}
+                  onManualTextChange={handleManualTextChange}
+                  editRequest={editRequest}
+                />
+              </div>
+
+              {noFieldsFound && !isReplaying && (
+                <p
+                  role="status"
+                  className="rounded-xl bg-[var(--amber-soft)] text-[var(--amber-dk)] px-3.5 py-2.5 text-[14px] font-semibold"
+                >
+                  {t.finale.visit.unmatched}
+                </p>
+              )}
+
+              <div ref={voicePanelRef} className="card p-3.5 sm:p-4">
+                <VoiceStatusPanel
+                  voice={voice}
+                  lang={lang}
+                  variant="full"
+                  hasText={hasTranscript}
+                  onRetry={handleStartMic}
+                  onTypeInstead={() => setEditRequest((n) => n + 1)}
+                />
+              </div>
 
               {/* ActionBar (Voice + Continue) – sticky dock on phones/tablets */}
               <div className="card voice-dock p-3.5 sm:p-5 space-y-3 sm:space-y-4">
@@ -642,7 +794,7 @@ function VisitFlowInner() {
                     state={micState}
                     onStart={handleStartMic}
                     onStop={handleStopMic}
-                    disabled={!speechSupported}
+                    disabled={!voice.supported}
                     layout="row"
                   >
                     <div className="flex items-center gap-2">
@@ -668,7 +820,7 @@ function VisitFlowInner() {
                     state={micState}
                     onStart={handleStartMic}
                     onStop={handleStopMic}
-                    disabled={!speechSupported}
+                    disabled={!voice.supported}
                   />
                 </div>
 
@@ -710,7 +862,7 @@ function VisitFlowInner() {
             >
               <div className="space-y-3">
                 <p className="text-caption font-semibold text-[var(--amber-dk)] bg-[var(--amber-soft)] rounded-input px-3 py-2">
-                  Simulated demo narration – not live voice
+                  {t.visit.simulatedBanner}
                 </p>
                 {ASR_TIMELINES.map((tl) => (
                   <button
@@ -790,6 +942,7 @@ function VisitFlowInner() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
               <ChatThread
+                handsFree={handsFree}
                 messages={chatMessages}
                 lang={lang}
                 done={dialogueState.done}
@@ -840,15 +993,22 @@ function VisitFlowInner() {
         {/* ── STEP 3 ─────────────────────────────────────────────────────── */}
         {step === 3 && activeDraft && (
           <div className="max-w-[480px] mx-auto space-y-4">
-            {loopEval.items.some((i) => i.source === "followup" && i.tentativeClosed) && (
+            {nameMismatch && (
+              <p
+                role="alert"
+                className="rounded-card bg-[var(--amber-soft)] text-[var(--amber-dk)] p-3.5 text-[14px] font-semibold"
+              >
+                {nameMismatch}
+              </p>
+            )}
+
+            {closableItems.length > 0 && (
               <div className="card p-4 space-y-2.5">
                 <p className="text-[14px] font-bold text-ink">
                   {t.visitExtra.bandKareinHeading}
                 </p>
                 <div className="space-y-2">
-                  {loopEval.items
-                    .filter((i) => i.source === "followup" && i.tentativeClosed)
-                    .map((item) => {
+                  {closableItems.map((item) => {
                       const checked = confirmedCloseIds.includes(item.id);
                       return (
                         <label
@@ -900,62 +1060,8 @@ function VisitFlowInner() {
                 setDialogueState((prev) =>
                   prev ? { ...prev, draft: updated } : prev
                 );
-                try {
-                  sessionStorage.setItem(
-                    DRAFT_STORAGE_KEY,
-                    JSON.stringify(updated)
-                  );
-                } catch {
-                  // Ignore storage errors
-                }
               }}
-              onConfirmSave={(finalDraft) => {
-                const womanName = finalDraft.values.woman_name?.trim() ?? "Household";
-                const profile =
-                  household ??
-                  findOrCreateHousehold(womanName, {
-                    isDemo: finalDraft.input_mode === "simulated",
-                  });
-                let saved: ReturnType<typeof saveRecord>;
-                try {
-                  saved = saveRecord({
-                    ...finalDraft,
-                    household_id: profile.id,
-                  });
-                } catch {
-                  // Storage full / unavailable: keep the draft in session so nothing is lost.
-                  setSaveError(t.ops.saveFailed);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                  return;
-                }
-                setSaveError(null);
-
-                for (const closeId of confirmedCloseIds) {
-                  updateFollowUpStatus(closeId, "completed", undefined, saved.id);
-                }
-
-                if (
-                  finalDraft.values.next_visit &&
-                  finalDraft.meta.next_visit.status === "confirmed"
-                ) {
-                  createFollowUp({
-                    household_id: profile.id,
-                    visit_id: saved.id,
-                    title: "Next scheduled visit",
-                    fieldRef: "next_visit",
-                    due_date: finalDraft.values.next_visit,
-                    due_date_raw: finalDraft.meta.next_visit.source_phrase,
-                    date_ambiguous: false,
-                  });
-                }
-
-                try {
-                  sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-                } catch {
-                  // Ignore storage errors
-                }
-                router.push(recordHref(saved.id));
-              }}
+              onConfirmSave={handleConfirmSave}
               onBackToChat={() => setStep(2)}
             />
           </div>

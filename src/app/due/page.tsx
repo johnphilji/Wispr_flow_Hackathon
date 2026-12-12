@@ -10,10 +10,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ClipboardList, MapPin, Mic, Printer, Square, Volume2 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
+import { WorklistVoice } from "@/components/WorklistVoice";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { listHouseholds } from "@/lib/households";
 import { listRecords } from "@/lib/storage";
-import { FOLLOWUPS_STORAGE_KEY, listFollowUps, updateFollowUpStatus } from "@/lib/followups";
+import { listFollowUps, updateFollowUpStatus } from "@/lib/followups";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
 import {
   buildDueList,
@@ -25,8 +26,10 @@ import {
 import { BUCKET_ACCENT, bucketBadge, dueReason } from "@/lib/dueLabels";
 import { householdHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
+import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { AppLang } from "@/lib/lang";
+import type { HouseholdProfile } from "@/lib/types";
 
 type Tab = "today" | "week" | "all";
 
@@ -36,7 +39,7 @@ const TAB_BUCKETS: Record<Tab, readonly DueBucket[]> = {
   all: ["overdue", "today", "week", "later", "no_date"],
 };
 
-const SPEECH_LANG: Record<AppLang, string> = { hi: "hi-IN", en: "en-IN", mr: "mr-IN" };
+const SPEECH_LANG: Record<AppLang, string> = { hi: "hi-IN", hinglish: "hi-IN", en: "en-IN", mr: "mr-IN", kn: "kn-IN" };
 
 export default function DueListPage() {
   const [lang] = useAppLang();
@@ -44,6 +47,7 @@ export default function DueListPage() {
   const d = t.ops.due;
 
   const [items, setItems] = useState<DueItem[]>([]);
+  const [households, setHouseholds] = useState<HouseholdProfile[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("today");
   const [search, setSearch] = useState("");
@@ -55,9 +59,11 @@ export default function DueListPage() {
     seedDemoDataIfNeeded();
     const now = todayISO();
     setToday(now);
+    const all = listHouseholds();
+    setHouseholds(all);
     setItems(
       buildDueList({
-        households: listHouseholds(),
+        households: all,
         records: listRecords(),
         followUps: listFollowUps(),
         todayIso: now,
@@ -66,18 +72,13 @@ export default function DueListPage() {
     setLoaded(true);
   }, []);
 
+  useLocalData(refresh);
   useEffect(() => {
-    refresh();
-    setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window);
-    function onStorage(e: StorageEvent) {
-      if (e.key === FOLLOWUPS_STORAGE_KEY || e.key === null) refresh();
-    }
-    window.addEventListener("storage", onStorage);
+    setCanSpeak("speechSynthesis" in window);
     return () => {
-      window.removeEventListener("storage", onStorage);
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
-  }, [refresh]);
+  }, []);
 
   const counts = useMemo(() => countByBucket(items), [items]);
   const tabCount = (tb: Tab) => TAB_BUCKETS[tb].reduce((n, bk) => n + counts[bk], 0);
@@ -159,6 +160,8 @@ export default function DueListPage() {
             })}
           </div>
         </section>
+
+        {loaded && <WorklistVoice items={items} households={households} />}
 
         <div className="no-print flex flex-wrap items-center gap-2">
           <div className="seg" role="group">
