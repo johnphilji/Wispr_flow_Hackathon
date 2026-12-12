@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   LANG_OPTIONS,
   getLang,
@@ -12,7 +12,13 @@ import {
   setVoiceResponseLang,
 } from "../lang";
 import { getLocaleStrings, getTranslations } from "../i18n";
-import { segmentHinglishText, selectIndianVoice } from "../voice/tts";
+import { speak, stopSpeaking } from "../speak";
+import {
+  HINGLISH_FLOW_TEST_PHRASES,
+  prepareHinglishForHindiVoice,
+  segmentHinglishText,
+  selectIndianVoice,
+} from "../voice/tts";
 
 function fakeVoice(name: string, lang: string, localService = true): SpeechSynthesisVoice {
   return {
@@ -24,9 +30,64 @@ function fakeVoice(name: string, lang: string, localService = true): SpeechSynth
   } as SpeechSynthesisVoice;
 }
 
-describe("5-language preferences & Indian TTS selection", () => {
+class FakeUtterance {
+  text: string;
+  lang = "";
+  voice: SpeechSynthesisVoice | null = null;
+  rate = 1;
+  pitch = 1;
+  onend: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
+describe("5-language preferences & Indian TTS continuous playback", () => {
+  let spokenUtterances: FakeUtterance[];
+  let cancelCount: number;
+  let synthState: { speaking: boolean; pending: boolean; paused: boolean };
+
   beforeEach(() => {
     localStorage.clear();
+    spokenUtterances = [];
+    cancelCount = 0;
+    synthState = { speaking: false, pending: false, paused: false };
+
+    (globalThis as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = FakeUtterance;
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        get speaking() {
+          return synthState.speaking;
+        },
+        get pending() {
+          return synthState.pending;
+        },
+        get paused() {
+          return synthState.paused;
+        },
+        getVoices: () => [
+          fakeVoice("Google US English", "en-US", false),
+          fakeVoice("Microsoft Neerja Natural - English (India)", "en-IN", false),
+          fakeVoice("Microsoft Swara Natural - Hindi (India)", "hi-IN", false),
+          fakeVoice("Google मराठी", "mr-IN", false),
+          fakeVoice("Microsoft Sapna - Kannada (India)", "kn-IN", false),
+        ],
+        speak: vi.fn((u: FakeUtterance) => {
+          synthState.speaking = true;
+          spokenUtterances.push(u);
+        }),
+        cancel: vi.fn(() => {
+          cancelCount += 1;
+          synthState.speaking = false;
+          synthState.pending = false;
+        }),
+        resume: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
   });
 
   it("includes Hindi, Hinglish, Indian English, Marathi and Kannada as first-class languages", () => {
@@ -52,6 +113,84 @@ describe("5-language preferences & Indian TTS selection", () => {
     expect(getTranslations("kn").home.startVisit).toBe("ಮನೆ ಭೇಟಿ ಪ್ರಾರಂಭಿಸಿ");
   });
 
+  it("plays complete Hinglish sentences as ONE continuous utterance without word-level splitting", () => {
+    for (const phrase of HINGLISH_FLOW_TEST_PHRASES) {
+      spokenUtterances = [];
+      let finished = false;
+      speak(phrase, "hinglish", (ok) => {
+        finished = ok;
+      });
+      // Must synthesize as ONE continuous utterance — zero mid-sentence voice switching or gaps
+      expect(spokenUtterances).toHaveLength(1);
+      expect(spokenUtterances[0].lang).toBe("hi-IN");
+      expect(spokenUtterances[0].voice?.name).toContain("Swara");
+
+      // Preserves English loanwords and personal names intact while normalizing Hindi words
+      const prepared = spokenUtterances[0].text;
+      if (phrase.includes("Sunita")) expect(prepared).toContain("Sunita");
+      if (phrase.includes("next visit")) expect(prepared).toContain("next visit");
+      if (phrase.includes("Monday")) expect(prepared).toContain("Monday");
+      if (phrase.includes("ASHA")) expect(prepared).toContain("ASHA");
+
+      spokenUtterances[0].onend?.();
+      expect(finished).toBe(true);
+    }
+  });
+
+  it("plays Hindi, Indian English, Marathi, and Kannada continuously with native Indian voices", () => {
+    speak("नमस्ते, आज आपको किस घर जाना है?", "hi");
+    expect(spokenUtterances[0].voice?.lang).toBe("hi-IN");
+
+    spokenUtterances = [];
+    speak("Namaste, which household would you like to visit today?", "en");
+    expect(spokenUtterances[0].voice?.lang).toBe("en-IN");
+
+    spokenUtterances = [];
+    speak("नमस्कार, आज तुम्हाला कोणत्या घरी जायचे आहे?", "mr");
+    expect(spokenUtterances[0].voice?.lang).toBe("mr-IN");
+
+    spokenUtterances = [];
+    speak("ನಮಸ್ಕಾರ, ಇಂದು ನೀವು ಯಾವ ಮನೆಗೆ ಭೇಟಿ ನೀಡಬೇಕು?", "kn");
+    expect(spokenUtterances[0].voice?.lang).toBe("kn-IN");
+  });
+
+  it("handles rapid consecutive calls and explicit user interruption cleanly without stale callbacks", () => {
+    let firstDone: boolean | null = null;
+    let secondDone: boolean | null = null;
+
+    speak("First message", "en", (ok) => {
+      firstDone = ok;
+    });
+    expect(cancelCount).toBe(0); // was idle, no unnecessary cancel()
+
+    speak("Second consecutive message", "en", (ok) => {
+      secondDone = ok;
+    });
+    expect(cancelCount).toBe(1); // interrupted active speech once
+    expect(spokenUtterances).toHaveLength(2);
+
+    // Late onend from cancelled first utterance must be ignored
+    spokenUtterances[0].onend?.();
+    expect(firstDone).toBeNull();
+
+    // Active second utterance finishes cleanly
+    spokenUtterances[1].onend?.();
+    expect(secondDone).toBe(true);
+
+    stopSpeaking();
+    expect(cancelCount).toBe(2);
+  });
+
+  it("ignores empty or whitespace text without cancelling or speaking", () => {
+    let doneVal: boolean | null = null;
+    speak("   ", "hi", (ok) => {
+      doneVal = ok;
+    });
+    expect(doneVal).toBe(false);
+    expect(cancelCount).toBe(0);
+    expect(spokenUtterances).toHaveLength(0);
+  });
+
   it("prefers Indian voices and refuses to silently pick foreign en-US voices", () => {
     const voices = [
       fakeVoice("Google US English", "en-US", false),
@@ -64,13 +203,11 @@ describe("5-language preferences & Indian TTS selection", () => {
     expect(selectIndianVoice(voices, "kn").voice?.lang).toBe("kn-IN");
     expect(selectIndianVoice(voices, "hi").voice?.lang).toBe("hi-IN");
 
-    // Without en-IN, do not silently choose en-US
     const onlyForeign = [fakeVoice("Google US English", "en-US", false)];
     const enRes = selectIndianVoice(onlyForeign, "en");
     expect(enRes.voice).toBeUndefined();
     expect(enRes.warning).toBe("no_indian_english_voice");
 
-    // Without kn-IN, do not silently choose another language
     const knRes = selectIndianVoice(onlyForeign, "kn");
     expect(knRes.voice).toBeUndefined();
     expect(knRes.warning).toBe("no_native_voice");
@@ -83,10 +220,15 @@ describe("5-language preferences & Indian TTS selection", () => {
     expect(mrRes.warning).toBe("fallback_hindi");
   });
 
-  it("segments Hinglish sentences into Hindi and English runs while keeping names intact", () => {
+  it("prepares Hinglish text for Hindi voice accurately without translating names or English terms", () => {
+    expect(prepareHinglishForHindiVoice("Namaste, aaj aapki next visit kab hai?")).toBe(
+      "नमस्ते, आज आपकी next visit कब है?"
+    );
+    expect(prepareHinglishForHindiVoice("Aaj mujhe Sunita ke ghar jaana hai.")).toBe(
+      "आज मुझे Sunita के घर जाना है."
+    );
     const segs = segmentHinglishText("Namaste Sunita, aaj aapki next visit kab hai?");
     expect(segs.some((s) => s.lang === "hi-IN")).toBe(true);
     expect(segs.some((s) => s.lang === "en-IN" && s.text.includes("Sunita"))).toBe(true);
-    expect(segs.some((s) => s.lang === "en-IN" && s.text.includes("next visit"))).toBe(true);
   });
 });

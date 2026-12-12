@@ -14,12 +14,15 @@ import {
 import { getLocaleStrings, useAppLang } from "@/lib/i18n";
 import { canSpeak, speak, stopSpeaking } from "@/lib/speak";
 import {
+  HINGLISH_FLOW_TEST_PHRASES,
   VOICE_TEST_SAMPLES,
   diagnoseTtsSupport,
   getTtsRate,
   getTtsVoiceUri,
+  prepareHinglishForHindiVoice,
   setTtsRate,
   setTtsVoiceUri,
+  waitForVoicesReady,
   type TtsWarningCode,
 } from "@/lib/voice/tts";
 
@@ -44,7 +47,9 @@ export default function VoiceTestPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     function refreshVoices() {
+      if (!active) return;
       const diag = diagnoseTtsSupport(outputLang);
       setVoices(diag.availableVoices);
       setWarning(diag.warning);
@@ -52,10 +57,17 @@ export default function VoiceTestPage() {
       setSelectedUri(saved ?? diag.voice?.voiceURI ?? "");
     }
     refreshVoices();
+    void waitForVoicesReady().then(() => refreshVoices());
     if (canSpeak() && typeof window.speechSynthesis.addEventListener === "function") {
       window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
-      return () => window.speechSynthesis.removeEventListener("voiceschanged", refreshVoices);
+      return () => {
+        active = false;
+        window.speechSynthesis.removeEventListener("voiceschanged", refreshVoices);
+      };
     }
+    return () => {
+      active = false;
+    };
   }, [outputLang]);
 
   function flashSaved() {
@@ -254,7 +266,43 @@ export default function VoiceTestPage() {
               <AlertTriangle size={18} className="shrink-0 mt-0.5" />
               <span>{L.usingFallbackHindi}</span>
             </div>
+          ) : warning === "fallback_indian_english" ? (
+            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--mint)] text-[var(--accent-text)] p-3.5 text-[13.5px]">
+              <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+              <span>Using Indian English (en-IN) voice continuously for Hinglish because no Hindi voice is installed.</span>
+            </div>
           ) : null}
+        </section>
+
+        {/* Continuous Hinglish flow quick test */}
+        <section className="surface-card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-[17px] font-bold text-ink">Continuous Hinglish Flow Test (1 Utterance)</h2>
+            <span className="badge badge-teal">Zero mid-sentence voice switching</span>
+          </div>
+          <div className="space-y-2">
+            {HINGLISH_FLOW_TEST_PHRASES.map((phrase) => (
+              <div
+                key={phrase}
+                className="rounded-xl border border-line bg-bg px-3.5 py-2.5 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-[14.5px] font-medium text-ink break-words">{phrase}</p>
+                  <p className="text-[12px] text-ink-soft mt-0.5 break-words">
+                    hi-IN continuous: {prepareHinglishForHindiVoice(phrase)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePlay(phrase, "hinglish")}
+                  className="shrink-0 inline-flex items-center justify-center h-10 w-10 rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
+                  aria-label={`Play Hinglish phrase: ${phrase}`}
+                >
+                  <Play size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* 3. Test all 5 Indian-language sample phrases */}

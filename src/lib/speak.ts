@@ -1,6 +1,7 @@
 /**
  * speak.ts – Optional spoken read-back through the Indian-language TTS layer.
- * Everything spoken is also on screen; never silently switches to a foreign-sounding voice.
+ * Everything spoken is also on screen; plays complete sentences smoothly with ONE Indian voice
+ * and zero artificial per-word pauses or unnecessary cancel() churn.
  */
 
 import type { AppLang } from "./lang";
@@ -8,12 +9,14 @@ import { releaseMicrophone, SPEECH_LANG_MAP } from "./speech";
 import {
   getTtsRate,
   getTtsVoiceUri,
-  segmentHinglishText,
+  prepareSpeechText,
   selectIndianVoice,
+  splitIntoSentences,
   type TtsWarningCode,
 } from "./voice/tts";
 
 const READ_ALOUD_KEY = "asha.read_aloud.v1";
+let speechGeneration = 0;
 
 export function canSpeak(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
@@ -36,9 +39,13 @@ export function setReadAloud(on: boolean): void {
 }
 
 export function stopSpeaking(): void {
+  speechGeneration += 1;
   if (!canSpeak()) return;
   try {
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
+    if (synth.speaking || synth.pending || synth.paused) {
+      synth.cancel();
+    }
   } catch {
     // ignore
   }
@@ -52,8 +59,10 @@ export interface SpeakOptions {
 }
 
 /**
- * Speak `text` in `lang` using natural Indian voices and Hinglish code-switching segmentation.
- * `onDone(finished)` is called once; finished is false if cancelled, unavailable, or failed.
+ * Speak `text` smoothly in `lang` using a single natural Indian voice.
+ * - Normal sentences are synthesized as ONE continuous SpeechSynthesisUtterance (zero word gaps).
+ * - Rapid consecutive calls cleanly supersede prior speech via generation guard.
+ * - Empty or whitespace-only text exits safely without interrupting/restarting the engine.
  */
 export function speak(
   text: string,
@@ -61,84 +70,76 @@ export function speak(
   onDone?: (finished: boolean) => void,
   options?: SpeakOptions
 ): void {
+  const trimmed = text?.trim() ?? "";
   let called = false;
   const done = (finished: boolean) => {
     if (called) return;
     called = true;
     onDone?.(finished);
   };
+
+  if (!trimmed) {
+    done(false);
+    return;
+  }
+
   if (!canSpeak()) {
     options?.onWarning?.("unsupported_browser");
     done(false);
     return;
   }
+
+  const myGen = ++speechGeneration;
   releaseMicrophone(); // never transcribe the app's own voice
+
   try {
     const synth = window.speechSynthesis;
-    synth.cancel();
+    // Interrupt active or queued speech only when something is actually playing/queued.
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+    }
+    if (synth.paused) {
+      synth.resume();
+    }
+
     const voices = synth.getVoices();
     const rate = options?.rate ?? getTtsRate();
     const preferredUri = options?.voiceUri ?? getTtsVoiceUri(lang);
-
-    if (lang === "hinglish") {
-      const segments = segmentHinglishText(text);
-      const hiSel = selectIndianVoice(voices, "hi", preferredUri);
-      const enSel = selectIndianVoice(voices, "en", null);
-      options?.onWarning?.(hiSel.warning);
-
-      if (voices.length > 0 && !hiSel.voice && !enSel.voice && !options?.allowGenericFallback) {
-        done(false);
-        return;
-      }
-
-      if (segments.length <= 1 || !hiSel.voice || !enSel.voice) {
-        const utter = new SpeechSynthesisUtterance(text);
-        const sel = hiSel.voice ? hiSel : enSel;
-        utter.lang = sel.bcp47 || "hi-IN";
-        if (sel.voice) utter.voice = sel.voice;
-        utter.rate = rate;
-        utter.onend = () => done(true);
-        utter.onerror = () => done(false);
-        synth.speak(utter);
-        return;
-      }
-
-      let idx = 0;
-      const speakNext = () => {
-        if (idx >= segments.length) {
-          done(true);
-          return;
-        }
-        const seg = segments[idx++];
-        const sel = seg.lang === "en-IN" && enSel.voice ? enSel : hiSel;
-        const utter = new SpeechSynthesisUtterance(seg.text);
-        utter.lang = sel.bcp47;
-        if (sel.voice) utter.voice = sel.voice;
-        utter.rate = rate;
-        utter.onend = speakNext;
-        utter.onerror = () => done(false);
-        synth.speak(utter);
-      };
-      speakNext();
-      return;
-    }
-
     const selection = selectIndianVoice(voices, lang, preferredUri);
     options?.onWarning?.(selection.warning);
 
-    // Do not silently use a foreign voice if browser has voices loaded and none match
+    // Do not silently pick a foreign-sounding voice when browser voices are loaded and none match
     if (voices.length > 0 && !selection.voice && !options?.allowGenericFallback) {
       done(false);
       return;
     }
 
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = selection.bcp47 || SPEECH_LANG_MAP[lang];
-    if (selection.voice) utter.voice = selection.voice;
-    utter.rate = rate;
-    utter.onend = () => done(true);
-    utter.onerror = () => done(false);
-    synth.speak(utter);
+    const spokenText = selection.voice
+      ? prepareSpeechText(trimmed, lang, selection.voice.lang)
+      : trimmed;
+
+    const chunks = splitIntoSentences(spokenText);
+    const utterLang = selection.voice?.lang || selection.bcp47 || SPEECH_LANG_MAP[lang];
+
+    chunks.forEach((chunk, index) => {
+      const utter = new SpeechSynthesisUtterance(chunk);
+      utter.lang = utterLang;
+      if (selection.voice) utter.voice = selection.voice;
+      utter.rate = rate;
+      utter.pitch = 1.0;
+
+      const isLast = index === chunks.length - 1;
+      utter.onend = () => {
+        if (myGen !== speechGeneration) return;
+        if (isLast) done(true);
+      };
+      utter.onerror = () => {
+        if (myGen !== speechGeneration) return;
+        done(false);
+      };
+      // Enqueue natively into browser SpeechSynthesis queue (no artificial onend delays or cancel() calls!)
+      synth.speak(utter);
+    });
   } catch {
     done(false);
   }

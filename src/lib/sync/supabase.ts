@@ -20,7 +20,7 @@ export function isSecretKey(key: string): boolean {
 /** null = cloud sync not configured. Only the publishable (anon) key is accepted. */
 export function readCloudConfig(
   url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-  key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 ): { url: string; key: string } | null {
   if (!url?.trim() || !key?.trim()) return null;
   if (isSecretKey(key.trim())) {
@@ -30,16 +30,31 @@ export function readCloudConfig(
   return { url: url.trim(), key: key.trim() };
 }
 
+export function isSupabaseConfigured(): boolean {
+  return readCloudConfig() !== null;
+}
+
 let client: Promise<SupabaseClient> | null = null;
+let clientConfigKey: string | null = null;
+
 export function getSupabase(): Promise<SupabaseClient> | null {
   const config = readCloudConfig();
-  if (!config) return null;
-  client ??= import("@supabase/supabase-js")
-    .then(({ createClient }) => createClient(config.url, config.key))
-    .catch((err) => {
-      client = null; // offline before the library was cached: try again later
-      throw err;
-    });
+  if (!config) {
+    client = null;
+    clientConfigKey = null;
+    return null;
+  }
+  const key = `${config.url}::${config.key}`;
+  if (!client || clientConfigKey !== key) {
+    clientConfigKey = key;
+    client = import("@supabase/supabase-js")
+      .then(({ createClient }) => createClient(config.url, config.key))
+      .catch((err) => {
+        client = null;
+        clientConfigKey = null; // offline before the library was cached: try again later
+        throw err;
+      });
+  }
   return client;
 }
 
