@@ -60,5 +60,26 @@
     "synced": "Sync ho gaya",
     "failedRetry": "Sync fail; phir koshish hogi",
     "conflictReview": "Antar check karein"
+  },
+  "login": {
+    "chooseLang": "Apni bhasha chunein",
+    "welcomeTitle": "ASHA Saathi mein swagat hai",
+    "welcomeSub": "Aapka kaam, aapka samuday, hamesha saath.",
+    "signInTab": "Sign in",
+    "signUpTab": "Naya account banayein",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "signInBtn": "Sign in karein",
+    "signUpBtn": "Account banayein",
+    "signingIn": "Sign in ho raha hai…",
+    "continueLocalBtn": "Bina login ke is phone par shuru karein",
+    "continueLocalHint": "Cloud account ke bina bhi poora app isi phone par chalta hai.",
+    "offlineTitle": "Aap offline hain",
+    "offlineOpening": "Is phone par aapka workspace khul raha hai…",
+    "offlineNeedNet": "Cloud login ke liye internet chahiye. Neeche button se aap bina internet app use kar sakti hain.",
+    "errEmpty": "Kripya email aur password dono daalein.",
+    "errOffline": "Cloud sign-in ke liye internet zaroori hai.",
+    "errInvalid": "Email ya password galat hai, ya abhi account nahi bana hai.",
+    "footerNote": "Internet na hone par bhi saara record isi phone mein save rehta hai."
   }
 }

@@ -60,5 +60,26 @@
     "synced": "Synced",
     "failedRetry": "Sync failed; will retry",
     "conflictReview": "Conflict needs review"
+  },
+  "login": {
+    "chooseLang": "Choose your language",
+    "welcomeTitle": "Welcome to ASHA Saathi",
+    "welcomeSub": "Your work, your community, always connected.",
+    "signInTab": "Sign in",
+    "signUpTab": "Create account",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "signInBtn": "Sign in",
+    "signUpBtn": "Create account",
+    "signingIn": "Signing in…",
+    "continueLocalBtn": "Continue on this device (Offline / No account)",
+    "continueLocalHint": "Use the full app locally on this phone without cloud sign-in.",
+    "offlineTitle": "You are offline",
+    "offlineOpening": "Opening your locally saved workspace…",
+    "offlineNeedNet": "Internet connection is needed for cloud sign-in. You can still use this device offline below.",
+    "errEmpty": "Please enter both email and password.",
+    "errOffline": "Internet connection is required for cloud sign-in.",
+    "errInvalid": "Incorrect email or password, or account does not exist yet.",
+    "footerNote": "Records stay saved on this device even when offline."
   }
 }

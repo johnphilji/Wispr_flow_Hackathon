@@ -194,12 +194,38 @@ export async function signIn(email: string, password: string): Promise<AuthError
   try {
     const sb = await pending;
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) return error.status === 400 ? "bad_login" : error.status ? "unknown" : "network";
+    if (error) {
+      if (error.status === 400 || error.status === 422 || /invalid|credentials/i.test(error.message ?? "")) {
+        return "bad_login";
+      }
+      return error.status ? "unknown" : "network";
+    }
     if (!(await claimDevice(d, data.user.id))) {
       await sb.auth.signOut({ scope: "local" });
       return "other_worker";
     }
     await onSession(sb, data.user);
+    return null;
+  } catch {
+    return "network";
+  }
+}
+
+/** Create account when Email Auth is enabled on Supabase. null = created/signed in. */
+export async function signUp(email: string, password: string): Promise<AuthErrorCode | null> {
+  const d = getDb();
+  const pending = getSupabase();
+  if (!d || !pending) return "unknown";
+  try {
+    const sb = await pending;
+    const { data, error } = await sb.auth.signUp({ email, password });
+    if (error) {
+      if (error.status === 400 || error.status === 422) return "bad_login";
+      return error.status ? "unknown" : "network";
+    }
+    if (data.user && data.session) {
+      await onSession(sb, data.user);
+    }
     return null;
   } catch {
     return "network";

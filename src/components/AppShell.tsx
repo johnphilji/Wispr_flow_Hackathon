@@ -395,6 +395,11 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
                     type="button"
                     onClick={async () => {
                       setProfileOpen(false);
+                      try {
+                        localStorage.removeItem("asha.local_access");
+                      } catch {
+                        // ignore
+                      }
                       if (sync.user) await signOut();
                       router.replace("/login");
                     }}
@@ -454,16 +459,8 @@ function SidebarLogoutButton() {
 // ── Main AppShell wrapper ─────────────────────────────────────────────────────
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const sync = useSync();
   const hideBottomNav = pathname.startsWith("/visit");
   useAppBootstrap();
-
-  React.useEffect(() => {
-    if (sync.configured && sync.authKnown && !sync.user) {
-      router.replace("/login");
-    }
-  }, [sync.configured, sync.authKnown, sync.user, router]);
 
   return (
     <div className="app-layout">

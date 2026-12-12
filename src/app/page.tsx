@@ -33,8 +33,15 @@ export default function RootLaunchPage() {
 
   useEffect(() => {
     if (!splashDone) return;
-    if (sync.authKnown) {
-      router.replace(sync.user ? "/dashboard" : "/login");
+    let hasLocalAccess = false;
+    try {
+      hasLocalAccess = localStorage.getItem("asha.local_access") === "1";
+    } catch {
+      // ignore
+    }
+    const target = sync.user || hasLocalAccess ? "/dashboard" : "/login";
+    if (sync.authKnown || hasLocalAccess) {
+      router.replace(target);
       return;
     }
     // Never get stuck if authKnown is slow (e.g. offline/init delay)
