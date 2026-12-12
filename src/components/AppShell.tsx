@@ -21,6 +21,7 @@ import {
   HeartPulse,
   Home,
   LayoutGrid,
+  LogOut,
   Mic,
   NotebookPen,
   Plus,
@@ -44,6 +45,7 @@ import { ConnectivityBanner } from "@/components/ConnectivityBanner";
 import { SyncAttention } from "@/components/SyncStatus";
 import { VoiceGuideButton } from "@/components/VoiceGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { signOut, useSync } from "@/lib/sync/manager";
 
 let bootstrapped = false;
 /** One-time client bootstrap: schema migrations, offline service worker, persistent storage. */
@@ -176,12 +178,15 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="mx-3 pt-3 border-t border-[var(--hairline)] flex items-center gap-2.5 justify-center min-[1100px]:justify-start px-1">
-        <div className="avatar avatar-sm bg-bg-deep text-ink-soft shrink-0">U</div>
-        <div className="min-w-0 rail-hide">
-          <p className="text-[13px] font-semibold text-ink truncate">{t.nav.userLabel}</p>
-          <p className="text-[11.5px] text-ink-faint truncate">{today}</p>
+      <div className="mx-3 pt-3 border-t border-[var(--hairline)] flex items-center gap-2.5 justify-center min-[1100px]:justify-between px-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="avatar avatar-sm bg-bg-deep text-ink-soft shrink-0">U</div>
+          <div className="min-w-0 rail-hide">
+            <p className="text-[13px] font-semibold text-ink truncate">{t.nav.userLabel}</p>
+            <p className="text-[11.5px] text-ink-faint truncate">{today}</p>
+          </div>
         </div>
+        <SidebarLogoutButton />
       </div>
     </aside>
   );
@@ -389,11 +394,40 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
   );
 }
 
+function SidebarLogoutButton() {
+  const router = useRouter();
+  const sync = useSync();
+  if (!sync.configured || !sync.user) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        await signOut();
+        router.replace("/login");
+      }}
+      title="Log out"
+      aria-label="Log out"
+      className="btn-ghost p-2 text-ink-soft hover:text-ink shrink-0 min-h-[36px] min-w-[36px]"
+    >
+      <LogOut size={16} />
+    </button>
+  );
+}
+
 // ── Main AppShell wrapper ─────────────────────────────────────────────────────
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const sync = useSync();
   const hideBottomNav = pathname.startsWith("/visit");
   useAppBootstrap();
+
+  React.useEffect(() => {
+    if (sync.configured && sync.authKnown && !sync.user) {
+      router.replace("/login");
+    }
+  }, [sync.configured, sync.authKnown, sync.user, router]);
 
   return (
     <div className="app-layout">
