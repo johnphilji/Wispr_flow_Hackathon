@@ -1,10 +1,12 @@
 /** The Voice Guide: which phrase means what, whole conversations, and what it refuses to do. */
 
 import { describe, expect, test } from "vitest";
-import { exactControl, parseGuideCommand } from "../guide/commands";
+import { exactControl, isNavigation, parseGuideCommand, parseMisheard } from "../guide/commands";
 import { GUIDE_COPY } from "../guide/guideCopy";
 import { isEcho, respond, type GuideContext, type GuideReply, type Pending } from "../guide/guide";
 import type { HouseholdProfile } from "../types";
+import { safetyCopy } from "../clinical/copy";
+import type { DueItem } from "../dueList";
 
 const c = GUIDE_COPY.hi;
 const home = (id: string, name: string, village?: string): HouseholdProfile => ({
@@ -21,12 +23,15 @@ const ctx = (over: Partial<GuideContext> = {}): GuideContext => ({
   lastSaid: "",
   describePrevious: (h) => (h.id === "h1" ? "Sunita Sharma, pichhli visit 12 Nov 2026." : null),
   itemLine: (i) => i.household_name,
+  safety: safetyCopy("hi"),
+  referSummary: null,
   draft: null,
   onVisitPage: false,
   canSave: false,
   saveBlocked: null,
   canNext: false,
   canCorrect: false,
+  formName: (f) => `[${f}]`,
   canRepeat: false,
   ...over,
 });
@@ -188,5 +193,100 @@ describe("limits", () => {
   test("its own voice is not an answer", () => {
     expect(isEcho("kya pichhli visit ki jaankari sunni hai", c.found("Sunita Sharma"))).toBe(true);
     expect(isEcho("haan", c.found("Sunita Sharma"))).toBe(false);
+  });
+});
+
+describe("voice forms, going back and slips of the recogniser", () => {
+  test("opens the right form from ordinary sentences", () => {
+    const cases: Array<[string, string]> = [
+      ["teekakaran kholo", "child"], ["bacche ka checkup", "child"], ["open immunisation", "child"], ["टीकाकरण खोलो", "child"], ["लसीकरण उघडा", "child"],
+      ["navjat ka checkup karna hai", "newborn"], ["open newborn", "newborn"], ["NCD kholo", "ncd"], ["BP form kholo", "ncd"],
+      ["bukhar ka form bharo", "general"],
+    ];
+    for (const [said, form] of cases) expect(parseGuideCommand(said), said).toEqual({ kind: "form", form, name: "" });
+    expect(parseGuideCommand("Sunita ke bacche ka checkup")).toEqual({ kind: "form", form: "child", name: "sunita" });
+    expect(parseGuideCommand("pregnancy checkup kholo")).toMatchObject({ kind: "start_visit", name: "" });
+  });
+
+  test("a household called Baby is still a household", () => {
+    expect(parseGuideCommand("Baby Devi ka ghar kholo")).toMatchObject({ kind: "open_household", name: "baby devi" });
+  });
+
+  test("forgives a misheard screen name, and only ever opens something", () => {
+    expect(parseMisheard("imunization kholo")).toMatchObject({ kind: "form", form: "child" });
+    expect(parseMisheard("rejister kholo")).toMatchObject({ kind: "page", page: "registers" });
+    expect(parseMisheard("sab kuch saaf karo")).toBeNull();
+    expect(parseMisheard("Sunita ka ghar kholo")).toBeNull();
+  });
+
+  test("knows a screen change from dictation", () => {
+    expect(isNavigation("teekakaran kholo")).toBe(true);
+    expect(isNavigation("bacche ko teeka lag gaya hai")).toBe(false);
+    expect(isNavigation("bukhar nahi hai")).toBe(false);
+    expect(isNavigation("Sunita ka ghar kholo")).toBe(false);
+  });
+
+  test("works with what the offline model hears", () => {
+    expect(parseGuideCommand("Bukhar ki visit")).toEqual({ kind: "form", form: "general", name: "" });
+    expect(parseGuideCommand("Sunita ke navjat ki visit")).toEqual({ kind: "form", form: "newborn", name: "sunita" });
+    expect(parseGuideCommand("Sunita ki visit").kind).not.toBe("form");
+    expect(parseGuideCommand("टीकाकरण खोलो")).toEqual({ kind: "form", form: "child", name: "" });
+    for (const heard of ["शेर करो", "सेब करो", "सेव करो", "जमा करो"]) expect(parseGuideCommand(heard), heard).toEqual({ kind: "save" });
+    // "चेकअप" heard as "चेक हाथ": still the newborn form, not a household called हाथ
+    expect(parseGuideCommand("नवजात का चेक हाथ")).toMatchObject({ kind: "form", form: "newborn" });
+  });
+
+  test("keeps the household being talked about, finds a named one, and never invents one", () => {
+    expect(talk(["teekakaran kholo"], ctx({ focus: sunita }))[0].effect).toEqual({ kind: "form", form: "child", householdId: "h1" });
+    expect(talk(["Kamla ke bacche ka checkup"])[0].effect).toEqual({ kind: "form", form: "child", householdId: "h2" });
+    expect(talk(["नवजात का चेक हाथ"], ctx({ focus: sunita }))[0].effect).toEqual({ kind: "form", form: "newborn", householdId: null });
+    expect(talk(["imunization kholo"])[0].effect).toMatchObject({ kind: "form", form: "child" });
+  });
+
+  test("goes back and still refuses government portals", () => {
+    expect(parseGuideCommand("wapas jao")).toEqual({ kind: "back" });
+    expect(parseGuideCommand("NCD portal par bhejo")).toEqual({ kind: "refused", why: "government" });
+  });
+});
+
+describe("the morning route, referrals and offline mode", () => {
+  const cases: Array<[string, object]> = [
+    ["Read my schedule", { kind: "list", scope: "today", open: false }],
+    ["Mera schedule batao", { kind: "list", scope: "today", open: false }],
+    ["Open high risk patients", { kind: "list", scope: "priority", open: true }],
+    ["Sabse pehle kahan jana hai", { kind: "list", scope: "priority", open: false }],
+    ["Start Sunita's visit", { kind: "start_visit", name: "sunita" }],
+    ["Start Sunita's checkup", { kind: "start_visit", name: "sunita" }],
+    ["Offline mode on", { kind: "offline", on: true }],
+    ["Turn off offline mode", { kind: "offline", on: false }],
+    ["Gaon offline mode band karo", { kind: "offline", on: false }],
+    ["ऑफलाइन मोड चालू करो", { kind: "offline", on: true }],
+    ["Referral banao", { kind: "refer" }],
+    ["Generate referral", { kind: "refer" }],
+  ];
+  test.each(cases)("%s", (said, expected) => expect(parseGuideCommand(said)).toEqual(expected));
+
+  const due = (over: Partial<DueItem>): DueItem => ({
+    key: "k", household_id: "h1", household_name: "Sunita Sharma", is_demo: false, kind: "followup", bucket: "today", ...over,
+  });
+  const flagged = due({
+    key: "k2", household_id: "h2", household_name: "Kamla Devi", bucket: "week",
+    priority: { level: "refer_now", hits: [{ id: "high_bp", level: "refer_now", evidence: "146/94" }], date: "2026-12-09", referred: false },
+  });
+  test("the household past a limit is read first, even if its visit was planned later", () => {
+    const [r] = talk(["Read my schedule"], ctx({ items: [due({}), flagged] }));
+    expect(r.say).toMatch(/Pehle yahan jayein\. Kamla Devi Sunita Sharma$/);
+    expect(talk(["Open high risk patients"], ctx({ items: [flagged] }))[0].effect).toEqual({ kind: "navigate", href: "/due?tab=priority" });
+    expect(talk(["Open high risk patients"])[0].say).toBe(safetyCopy("hi").noneFirst);
+  });
+  test("a referral is made only after yes", () => {
+    const asked = talk(["Referral banao", "nahi"], ctx({ referSummary: "Abhi refer karein. BP 148/96." }));
+    expect(asked[0]).toMatchObject({ pending: { kind: "confirm_refer" } });
+    expect(asked[0].effect).toBeUndefined();
+    expect(asked[1].effect).toBeUndefined();
+    expect(last(talk(["Referral banao", "haan"], ctx({ referSummary: "BP 148/96." }))).effect).toEqual({ kind: "refer" });
+  });
+  test("with nothing to refer it opens the ordinary form", () => {
+    expect(talk(["Referral banao"])[0].effect).toEqual({ kind: "navigate", href: "/referrals?new=1" });
   });
 });

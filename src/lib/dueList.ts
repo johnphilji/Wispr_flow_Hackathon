@@ -1,9 +1,10 @@
 /**
  * dueList.ts – "Aaj kiske ghar jaana hai?" Builds an ASHA's visit worklist from local data.
  *
- * Sources (all factual, nothing inferred about health):
+ * Sources (all recorded facts):
  *   1. Pending follow-ups (including auto-scheduled HBNC newborn visits).
  *   2. A confirmed record's next-visit date that has no matching follow-up and no later visit.
+ *   0. Households past a referral limit (see clinical/referralRules.ts) with nothing else planned.
  *   3. Households with no visit recorded in the last NO_RECENT_VISIT_DAYS days and nothing pending.
  *
  * Items are bucketed (overdue / today / this week / later / no date) and can be grouped by
@@ -12,10 +13,11 @@
 
 import type { FollowUpAction, HouseholdProfile, VisitRecord } from "./types";
 import { addDaysISO } from "./dates";
+import type { Priority } from "./clinical/referralRules";
 
 export const NO_RECENT_VISIT_DAYS = 30;
 
-export type DueKind = "followup" | "next_visit" | "hbnc" | "no_recent_visit";
+export type DueKind = "followup" | "next_visit" | "hbnc" | "no_recent_visit" | "referral_limit";
 export type DueBucket = "overdue" | "today" | "week" | "later" | "no_date";
 
 export const BUCKET_ORDER: readonly DueBucket[] = ["overdue", "today", "week", "later", "no_date"];
@@ -35,6 +37,8 @@ export interface DueItem {
   hbnc_day?: number;
   /** Most recent recorded visit date for the household, if any. */
   last_visit_date?: string;
+  /** A referral limit was crossed and nobody has confirmed yet that the person was seen. */
+  priority?: Priority;
 }
 
 export interface VillageGroup {
@@ -63,6 +67,7 @@ export function buildDueList(input: {
   records: VisitRecord[];
   followUps: FollowUpAction[];
   todayIso: string;
+  priorities?: Map<string, Priority>;
 }): DueItem[] {
   const { households, records, followUps, todayIso } = input;
   const householdById = new Map(households.map((h) => [h.id, h]));
@@ -90,6 +95,7 @@ export function buildDueList(input: {
       village: h.village?.trim() || undefined,
       is_demo: h.is_demo === true,
       last_visit_date: last ? recordVisitDate(last) : undefined,
+      ...(input.priorities?.has(h.id) ? { priority: input.priorities.get(h.id) } : {}),
     };
   };
 
@@ -131,6 +137,12 @@ export function buildDueList(input: {
     });
   }
 
+  for (const h of households) {
+    if (!input.priorities?.has(h.id) || householdsWithPending.has(h.id)) continue;
+    householdsWithPending.add(h.id);
+    items.push({ ...base(h), key: `limit:${h.id}`, kind: "referral_limit", due_date: todayIso, bucket: "today" });
+  }
+
   // 3. No visit for a long time and nothing scheduled
   const staleCutoff = addDaysISO(todayIso, -NO_RECENT_VISIT_DAYS);
   for (const h of households) {
@@ -153,6 +165,14 @@ export function buildDueList(input: {
     if (da !== 0) return da;
     return a.household_name.localeCompare(b.household_name);
   });
+}
+
+/** One item per household past a referral limit, most urgent first, whenever its visit is due. */
+export function priorityItems(items: DueItem[]): DueItem[] {
+  const seen = new Set<string>();
+  const first = items.filter((i) => i.priority && !seen.has(i.household_id) && seen.add(i.household_id));
+  const rank = (i: DueItem) => (i.priority!.level === "refer_now" ? 0 : 2) + (i.priority!.referred ? 1 : 0);
+  return first.sort((a, b) => rank(a) - rank(b));
 }
 
 export function countByBucket(items: DueItem[]): Record<DueBucket, number> {

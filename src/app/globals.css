@@ -823,6 +823,15 @@ button, a[role="button"] {
 .badge-grey   { background: var(--bg-cream);      color: var(--text-secondary); }
 .badge-amber  { background: var(--amber-soft);    color: var(--amber-dk); }
 
+/* Referral alert: solid edge and plain words; urgency is never colour alone */
+.safety-alert { background: var(--bg-white); border: 1px solid var(--border); border-left: 6px solid var(--amber-dk); border-radius: 18px; padding: 16px; }
+.safety-alert[data-level="refer_now"] { border-color: var(--red-dk); background: var(--red-soft); }
+.safety-alert[data-level="watch"] { border-left-color: var(--slate); }
+.referral-slip { background: var(--bg-white); border: 1px solid var(--border-medium); border-radius: 12px; padding: 18px; }
+.referral-slip dl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 12px; margin: 0; }
+.referral-slip dt { color: var(--text-secondary); font-size: 13px; }
+.referral-slip dd { margin: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+
 .avatar {
   display: inline-flex;
   align-items: center;

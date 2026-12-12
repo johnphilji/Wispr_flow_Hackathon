@@ -47,9 +47,15 @@
     "customTextLabel": "Test a mixed-language or custom sentence",
     "playSample": "Play sample",
     "stopAudio": "Stop",
-    "noNativeVoice": "No native voice installed for this language on your browser/device. Avoids falling back to a foreign voice silently.",
+    "noNativeVoice": "No Indian voice is ready on this device yet, so nothing is read aloud. Everything is on the screen. Download the app's voice above.",
     "usingFallbackHindi": "Marathi voice not installed; using Indian Hindi voice for Devanagari clarity.",
-    "savedNote": "Preferences saved on this device."
+    "savedNote": "Preferences saved on this device.",
+    "ownVoice": "ASHA Saathi's own voice (recommended)",
+    "ownReady": "Ready on this phone. Works without internet.",
+    "ownDownload": "Download the voice ({mb} MB)",
+    "ownDownloading": "Downloading the voice… {done} of {total} MB",
+    "ownFailed": "The download did not finish. Check the internet and try again.",
+    "hearIt": "Hear how it sounds"
   },
   "sync": {
     "online": "Online",

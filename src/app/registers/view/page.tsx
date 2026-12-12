@@ -30,6 +30,10 @@ import { getHouseholdTimeline } from "@/lib/households";
 import { buildContinuity, getVisitBefore } from "@/lib/continuity";
 import { listFollowUps } from "@/lib/followups";
 import { householdHref } from "@/lib/routes";
+import { SafetyAlert } from "@/components/SafetyAlert";
+import { screenRecord } from "@/lib/clinical/referralRules";
+import { visitReadings } from "@/lib/clinical/slip";
+import { getHousehold } from "@/lib/households";
 import type { FieldKey, Status, VisitRecord } from "@/lib/types";
 
 type ViewTab = "register" | "digital";
@@ -187,6 +191,24 @@ function RegisterDetailInner() {
                 </div>
               )}
             </Card>
+
+            <div className="no-print">
+              <SafetyAlert
+                subject={{
+                  household: record.household_id ? getHousehold(record.household_id) : null,
+                  personName: record.values?.woman_name ?? record.beneficiary_name ?? "",
+                  module: "maternal",
+                  readings: visitReadings(
+                    record.values ?? {},
+                    (key) => ["missing", "needs_check", "not_recorded"].includes(record.meta?.[key as FieldKey]?.status ?? "extracted"),
+                    record.raw_narration ?? "",
+                    record.values?.visit_date ?? record.created_at.slice(0, 10)
+                  ),
+                  hits: screenRecord(record),
+                  simulated: record.input_mode === "simulated",
+                }}
+              />
+            </div>
 
             {record.household_id && (
               <div className="no-print">

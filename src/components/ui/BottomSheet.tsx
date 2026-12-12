@@ -6,6 +6,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 
 interface BottomSheetProps {
@@ -26,6 +27,10 @@ export function BottomSheet({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  // Kept in a ref: a new onClose on every render must not move the focus out of a field in use.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -39,7 +44,7 @@ export function BottomSheet({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        closeRef.current();
         return;
       }
       if (e.key === "Tab" && sheetEl) {
@@ -66,13 +71,14 @@ export function BottomSheet({
       document.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
-  return (
+  // On the body: inside an animated card, "fixed" would be fixed to the card, under the mic bar.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -108,7 +114,8 @@ export function BottomSheet({
 
         <div>{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -88,6 +88,10 @@ export function nameFits(spoken: string, name: string): boolean {
   return said.length > 0 && said.every((k) => saved.includes(k));
 }
 
+/** Consonants only, across word breaks, with pairs the recogniser mixes up made the same. */
+const soundOf = (text: string): string =>
+  nameKeys(text).join("").replace(/[aeiouy]/g, "").replace(/d/g, "t").replace(/j/g, "s").replace(/(.)\1+/g, "$1");
+
 export interface NameMatches {
   households: HouseholdProfile[];
   /** False when nothing matched properly and these only sound similar. */
@@ -108,5 +112,14 @@ export function findHouseholdsByName(
       said.every((k) => saved.some((s) => k.length >= 3 && editDistanceAtMostOne(k, s)))
     );
   });
-  return { households: similar, exact: false };
+  if (similar.length > 0) return { households: similar, exact: false };
+  // The English offline model splits names into words it knows: "soon either" for Sunita.
+  const heard = soundOf(spoken);
+  return {
+    households: households.filter((h) => {
+      const first = soundOf(h.name.trim().split(/\s+/)[0]);
+      return first.length >= 3 && heard.includes(first);
+    }),
+    exact: false,
+  };
 }

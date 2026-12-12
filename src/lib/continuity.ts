@@ -95,7 +95,10 @@ export function buildContinuity(
 
   const closedHere = (f: FollowUpAction) => f.closed_by_visit_id === current.id;
   const existedBefore = (f: FollowUpAction) =>
-    f.visit_id !== current.id && f.created_at <= current.created_at;
+    f.visit_id !== current.id &&
+    f.created_at <= current.created_at &&
+    // A referral is made while the visit is still open, a little before it is saved
+    !(f.referral_id && f.created_at.slice(0, 10) === current.created_at.slice(0, 10));
 
   return {
     previous: previous && {

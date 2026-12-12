@@ -6,7 +6,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { exactControl } from "./commands";
+import { exactControl, isNavigation } from "./commands";
 
 export interface PageActions {
   /** Household this screen is about. */
@@ -20,6 +20,8 @@ export interface PageActions {
   /** Apply a spoken correction; returns the reply. */
   correct?: (text: string) => string;
   discard?: () => void;
+  /** A referral limit was crossed here: what to say, and how to make the referral once agreed. */
+  refer?: { summary: string; create: () => Promise<boolean> };
   /** Read this screen's current question again. */
   repeat?: () => void;
 }
@@ -65,10 +67,11 @@ export function openGuide(command: string | null = null): void {
 
 /**
  * For screens with their own microphone: "save karo" said during dictation is an instruction, not
- * part of the visit. Only complete control phrases count, so ordinary sentences are never taken.
+ * part of the visit. Only complete control phrases and "teekakaran kholo" count, so ordinary
+ * sentences are never taken.
  */
 export function handOverControl(heard: string): boolean {
-  if (!listener || !exactControl(heard)) return false;
+  if (!listener || !(exactControl(heard) || isNavigation(heard))) return false;
   const run = listener;
   // After the current recogniser event has finished.
   setTimeout(() => run(heard), 0);

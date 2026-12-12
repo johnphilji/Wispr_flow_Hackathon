@@ -47,9 +47,15 @@
     "customTextLabel": "Mixed-language ya apna sentence test karein",
     "playSample": "Sample sunein",
     "stopAudio": "Rokein",
-    "noNativeVoice": "Is browser/device par is bhasha ki Indian voice available nahi hai. Galat foreign accent se bachne ke liye silently fallback nahi kiya gaya.",
+    "noNativeVoice": "Is phone par abhi Indian awaaz taiyaar nahi hai, isliye kuch bola nahi jayega. Sab kuch screen par hai. Upar se app ki awaaz download karein.",
     "usingFallbackHindi": "Marathi voice nahi mili; Devanagari ke liye Indian Hindi voice use ho rahi hai.",
-    "savedNote": "Settings isi phone par save ho gayi hain."
+    "savedNote": "Settings isi phone par save ho gayi hain.",
+    "ownVoice": "ASHA Saathi ki apni awaaz (behtar)",
+    "ownReady": "Is phone par taiyaar hai. Bina internet chalti hai.",
+    "ownDownload": "Awaaz download karein ({mb} MB)",
+    "ownDownloading": "Awaaz download ho rahi hai… {total} mein se {done} MB",
+    "ownFailed": "Download poora nahi hua. Internet dekhkar phir koshish karein.",
+    "hearIt": "Awaaz sunkar dekhein"
   },
   "sync": {
     "online": "Online",

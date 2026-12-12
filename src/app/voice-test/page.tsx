@@ -19,18 +19,28 @@ import {
   diagnoseTtsSupport,
   getTtsRate,
   getTtsVoiceUri,
-  prepareHinglishForHindiVoice,
   setTtsRate,
   setTtsVoiceUri,
   waitForVoicesReady,
   type TtsWarningCode,
 } from "@/lib/voice/tts";
+import {
+  checkOwnVoice,
+  getOwnVoice,
+  installOwnVoice,
+  ownVoiceSupported,
+  subscribeOwnVoice,
+} from "@/lib/voice/ownVoice";
+import { VOICE_OF } from "@/lib/voice/spoken/spokenText";
+
+/** The four networks, engine and worker of one language; shown before downloading. */
+const OWN_VOICE_MB = 38;
 
 export default function VoiceTestPage() {
   const [appLang, setAppLang] = useAppLang();
   const [inputLang, setInputLangState] = useState<AppLang>(appLang);
   const [outputLang, setOutputLangState] = useState<AppLang>(appLang);
-  const [rate, setRateState] = useState<number>(0.94);
+  const [rate, setRateState] = useState<number>(1);
   const [selectedUri, setSelectedUri] = useState<string>("");
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [warning, setWarning] = useState<TtsWarningCode>(null);
@@ -38,7 +48,18 @@ export default function VoiceTestPage() {
   const [speaking, setSpeaking] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
+  const [own, setOwn] = useState(getOwnVoice);
+  const [ownPossible, setOwnPossible] = useState(false);
+
   const L = getLocaleStrings(appLang).voiceSettings;
+  const voiceId = VOICE_OF[outputLang];
+  const ownReady = own.installed.includes(voiceId);
+
+  useEffect(() => {
+    setOwnPossible(ownVoiceSupported());
+    void checkOwnVoice().then(() => setOwn(getOwnVoice()));
+    return subscribeOwnVoice(() => setOwn(getOwnVoice()));
+  }, []);
 
   useEffect(() => {
     setInputLangState(getVoiceInputLang());
@@ -54,7 +75,7 @@ export default function VoiceTestPage() {
       setVoices(diag.availableVoices);
       setWarning(diag.warning);
       const saved = getTtsVoiceUri(outputLang);
-      setSelectedUri(saved ?? diag.voice?.voiceURI ?? "");
+      setSelectedUri(saved ?? "");
     }
     refreshVoices();
     void waitForVoicesReady().then(() => refreshVoices());
@@ -222,15 +243,12 @@ export default function VoiceTestPage() {
                 }}
                 className="w-full min-h-[44px] rounded-xl border border-line bg-surface px-3 text-[15px] text-ink"
               >
-                {voices.length === 0 ? (
-                  <option value="">— No matching Indian voice detected —</option>
-                ) : (
-                  voices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name} ({v.lang})
-                    </option>
-                  ))
-                )}
+                <option value="">{L.ownVoice}</option>
+                {voices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -256,47 +274,59 @@ export default function VoiceTestPage() {
             </div>
           </div>
 
-          {warning === "no_native_voice" || warning === "no_indian_english_voice" ? (
+          <div className="space-y-2 text-[14px]" role="status">
+            {ownReady ? (
+              <p className="flex items-center gap-2 text-ink">
+                <Check size={16} className="text-[var(--brand)] shrink-0" /> {L.ownReady}
+              </p>
+            ) : own.busy ? (
+              <>
+                <p className="text-ink">
+                  {L.ownDownloading
+                    .replace("{done}", String(Math.round(own.busy.done / 1e6)))
+                    .replace("{total}", String(Math.round(own.busy.total / 1e6)))}
+                </p>
+                <progress className="w-full" max={own.busy.total} value={own.busy.done} aria-label={L.ownVoice} />
+              </>
+            ) : ownPossible ? (
+              <button
+                type="button"
+                onClick={() => void installOwnVoice(voiceId)}
+                className="btn-secondary inline-flex items-center px-4 min-h-[48px] rounded-full font-semibold text-[15px]"
+              >
+                {L.ownDownload.replace("{mb}", String(own.installed.length > 0 ? 10 : OWN_VOICE_MB))}
+              </button>
+            ) : null}
+            {own.failed && !own.busy && !ownReady && <p className="text-[var(--amber-dk)]">{L.ownFailed}</p>}
+          </div>
+
+          {!ownReady && (warning === "no_native_voice" || warning === "no_indian_english_voice") ? (
             <div className="flex items-start gap-2.5 rounded-xl bg-[var(--amber-soft)] text-[var(--amber-dk)] p-3.5 text-[13.5px]">
               <AlertTriangle size={18} className="shrink-0 mt-0.5" />
               <span>{L.noNativeVoice}</span>
             </div>
-          ) : warning === "fallback_hindi" ? (
+          ) : !ownReady && warning === "fallback_hindi" ? (
             <div className="flex items-start gap-2.5 rounded-xl bg-[var(--lavender)] text-[var(--lavender-dk)] p-3.5 text-[13.5px]">
               <AlertTriangle size={18} className="shrink-0 mt-0.5" />
               <span>{L.usingFallbackHindi}</span>
             </div>
-          ) : warning === "fallback_indian_english" ? (
-            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--mint)] text-[var(--accent-text)] p-3.5 text-[13.5px]">
-              <AlertTriangle size={18} className="shrink-0 mt-0.5" />
-              <span>Using Indian English (en-IN) voice continuously for Hinglish because no Hindi voice is installed.</span>
-            </div>
           ) : null}
         </section>
 
-        {/* Continuous Hinglish flow quick test */}
         <section className="surface-card p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-[17px] font-bold text-ink">Continuous Hinglish Flow Test (1 Utterance)</h2>
-            <span className="badge badge-teal">Zero mid-sentence voice switching</span>
-          </div>
+          <h2 className="font-display text-[17px] font-bold text-ink">{L.hearIt}</h2>
           <div className="space-y-2">
             {HINGLISH_FLOW_TEST_PHRASES.map((phrase) => (
               <div
                 key={phrase}
                 className="rounded-xl border border-line bg-bg px-3.5 py-2.5 flex items-center justify-between gap-3"
               >
-                <div className="min-w-0">
-                  <p className="text-[14.5px] font-medium text-ink break-words">{phrase}</p>
-                  <p className="text-[12px] text-ink-soft mt-0.5 break-words">
-                    hi-IN continuous: {prepareHinglishForHindiVoice(phrase)}
-                  </p>
-                </div>
+                <p className="min-w-0 text-[14.5px] font-medium text-ink break-words">{phrase}</p>
                 <button
                   type="button"
                   onClick={() => handlePlay(phrase, "hinglish")}
-                  className="shrink-0 inline-flex items-center justify-center h-10 w-10 rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
-                  aria-label={`Play Hinglish phrase: ${phrase}`}
+                  className="shrink-0 inline-flex items-center justify-center h-11 w-11 rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"
+                  aria-label={`${L.playSample}: ${phrase}`}
                 >
                   <Play size={16} />
                 </button>

@@ -6,7 +6,7 @@
 
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState, useCallback } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { PrivacySheet } from "@/components/PrivacySheet";
@@ -75,6 +75,13 @@ import type {
   VisitRecord,
 } from "@/lib/types";
 import { recordHref } from "@/lib/routes";
+import { SafetyAlert } from "@/components/SafetyAlert";
+import { VillageMode } from "@/components/VillageMode";
+import { PregnancyFacts } from "@/components/PregnancyFacts";
+import { findSigns } from "@/lib/clinical/signs";
+import { monthFromWeeks, readPregnancyDetails } from "@/lib/clinical/pregnancy";
+import { screenVisit } from "@/lib/clinical/referralRules";
+import { visitReadings } from "@/lib/clinical/slip";
 
 function VisitFlowInner() {
   const router = useRouter();
@@ -205,9 +212,9 @@ function VisitFlowInner() {
   const voicePanelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (micState === "listening") {
-      transcriptAreaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      transcriptAreaRef.current?.scrollIntoView({ block: "center" });
     } else if (micState === "error") {
-      voicePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      voicePanelRef.current?.scrollIntoView({ block: "center" });
     }
   }, [micState]);
 
@@ -289,6 +296,13 @@ function VisitFlowInner() {
       };
     }
 
+    // "32 weeks" already gave the month; a last period date gives it too, marked as assumed.
+    const { weeks } = readPregnancyDetails(visitDraft.transcript, refDate);
+    if (weeks !== undefined && weeks >= 4 && visitDraft.meta.pregnancy_month.status === "missing") {
+      visitDraft.values.pregnancy_month = monthFromWeeks(weeks);
+      visitDraft.meta.pregnancy_month = { status: "assumed", note: "From last period date" };
+    }
+
     // Coming back after editing the narration keeps the answers already given.
     const merged =
       dialogueState && baselineDraft
@@ -302,13 +316,21 @@ function VisitFlowInner() {
     setStep(2);
   }
 
-  function handleChatAnswer(utterance: string) {
+  function handleChatAnswer(utterance: string, shown = utterance) {
     if (!dialogueState) return;
     const prevDraft = dialogueState.draft;
     // Questions follow the language chosen now, even if it changed since Step 1.
     const res = handleDialogueAnswer({ ...dialogueState, draft: { ...prevDraft, lang } }, utterance);
-    setDialogueState(res.state);
-    setChatMessages((prev) => [...prev, ...res.messages]);
+    // "Sir dard bhi hai" answers no question, but it must not be lost.
+    const next = findSigns(utterance).length
+      ? { ...res.state, draft: { ...res.state.draft, transcript: `${res.state.draft.transcript}\n${utterance}` } }
+      : res.state;
+    setDialogueState(next);
+    setChatMessages((prev) => [
+      ...prev,
+      // A tapped "Yes" is shown as tapped, not as the "Haan" it stands for
+      ...res.messages.map((m) => (m.text === utterance ? { ...m, text: shown } : m)),
+    ]);
 
     const changed = QUESTION_ORDER.find(
       (k) => res.state.draft.values[k] !== prevDraft.values[k]
@@ -333,6 +355,25 @@ function VisitFlowInner() {
 
   const openLoopItems = deriveOpenLoopItems(pendingFollowUps, previousVisit);
   const loopEval = evaluateLoopClosures(openLoopItems, liveState);
+
+  // Referral limits, checked on settled words only: a flickering "6" must not raise an alarm.
+  const safety = useMemo(() => {
+    const live = activeDraft && step > 1 ? null : liveStateToVisitDraft({ ...liveState, interimText: "" }, "typed", lang);
+    const d = live ?? activeDraft!;
+    const meta = { ...d.meta };
+    if (live) {
+      for (const key of FIELD_ORDER) {
+        if (liveState.fields[key].status === "tentative") meta[key] = { status: "missing" };
+      }
+    }
+    const unsettled = (key: keyof typeof d.values) => ["missing", "needs_check", "not_recorded"].includes(meta[key as FieldKey]?.status ?? "extracted");
+    return {
+      hits: screenVisit(d.values, meta, d.transcript, refDate),
+      readings: visitReadings(d.values, unsettled, d.transcript, refDate),
+      details: readPregnancyDetails(d.transcript, refDate),
+      name: d.values.woman_name,
+    };
+  }, [activeDraft, step, liveState, lang, refDate]);
   // After the questions, an answer given there can close an item too.
   const closableItems = (
     activeDraft ? evaluateDraftClosures(openLoopItems, activeDraft) : loopEval.items
@@ -470,6 +511,88 @@ function VisitFlowInner() {
     return () => clearTimeout(timer);
   }, [listenParam, householdIdParam]);
 
+  const safetyAlert = (
+    <SafetyAlert
+      subject={{
+        household,
+        personName: household?.name ?? safety.name ?? "",
+        module: "maternal",
+        readings: safety.readings,
+        hits: safety.hits,
+        simulated: inputMode === "simulated",
+      }}
+      aloud={step === 1 && inputMode !== null && inputMode !== "typed"}
+      quiet={micState === "idle" && !isReplaying && step === 1}
+    />
+  );
+
+  /** What the last visit left open. In Step 2 it stands below the question being asked. */
+  const lastVisitCards =
+    household && (previousVisit || pendingFollowUps.length > 0) ? (
+    <div className="space-y-3 min-w-0">
+      {previousVisit && (
+        <Card className="bg-surface space-y-1.5">
+          <p className="text-caption font-bold text-primary-ink uppercase tracking-wide">
+            {t.visitExtra.prevVisitPrefix} ·{" "}
+            {formatDisplayDate(
+              previousVisit.values?.visit_date ?? previousVisit.visit_date
+            )}
+          </p>
+          <p className="text-secondary text-ink break-words">
+            {t.fields.pregnancy_month}: {previousVisit.values?.pregnancy_month ?? "—"} ·{" "}
+            {t.fields.weight_kg}:{" "}
+            {previousVisit.values?.weight_kg !== undefined
+              ? `${previousVisit.values.weight_kg} kg`
+              : "—"}{" "}
+            · {t.fields.hemoglobin}:{" "}
+            {previousVisit.values?.hemoglobin === "not_recorded"
+              ? t.values.notChecked
+              : previousVisit.values?.hemoglobin ?? "—"}
+          </p>
+        </Card>
+      )}
+
+      {pendingFollowUps.length > 0 && (
+        <Card className="bg-[var(--amber-soft)] border-[var(--amber-dk)]/30 space-y-2.5">
+          <p className="text-secondary font-bold text-[var(--amber-dk)]">
+            {t.visitExtra.pendingFollowupsPrefix(pendingFollowUps.length)}
+          </p>
+          <div className="space-y-2">
+            {pendingFollowUps.map((f) => (
+              <div
+                key={f.id}
+                className="flex flex-wrap items-center justify-between gap-2 bg-surface rounded-input p-2.5 border border-line"
+              >
+                <span className="text-caption font-semibold text-ink">
+                  {f.title}
+                </span>
+                <div className="flex gap-1.5">
+                  <Chip
+                    onClick={() => {
+                      updateFollowUpStatus(f.id, "completed");
+                      markedDoneRef.current.push(f.id);
+                      setPendingFollowUps(getPendingFollowUps(household.id));
+                    }}
+                  >
+                    {t.visitExtra.completedChip}
+                  </Chip>
+                  <Chip
+                    onClick={() => {
+                      updateFollowUpStatus(f.id, "not_completed");
+                      setPendingFollowUps(getPendingFollowUps(household.id));
+                    }}
+                  >
+                    {t.visitExtra.notDoneChip}
+                  </Chip>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  ) : null;
+
   return (
     <AppShell>
       <TopBar
@@ -519,6 +642,8 @@ function VisitFlowInner() {
             </button>
           </div>
         )}
+
+        {step === 3 && safetyAlert}
 
         {/* Household Selection Card (Step 1) */}
         {step === 1 && (
@@ -585,71 +710,7 @@ function VisitFlowInner() {
           </div>
         )}
 
-        {/* Household Continuity Context Banner */}
-        {household && (previousVisit || pendingFollowUps.length > 0) && step < 3 && (
-          <div className="space-y-3 min-w-0">
-            {previousVisit && (
-              <Card className="bg-surface space-y-1.5">
-                <p className="text-caption font-bold text-primary-ink uppercase tracking-wide">
-                  {t.visitExtra.prevVisitPrefix} ·{" "}
-                  {formatDisplayDate(
-                    previousVisit.values?.visit_date ?? previousVisit.visit_date
-                  )}
-                </p>
-                <p className="text-secondary text-ink break-words">
-                  {t.fields.pregnancy_month}: {previousVisit.values?.pregnancy_month ?? "—"} ·{" "}
-                  {t.fields.weight_kg}:{" "}
-                  {previousVisit.values?.weight_kg !== undefined
-                    ? `${previousVisit.values.weight_kg} kg`
-                    : "—"}{" "}
-                  · {t.fields.hemoglobin}:{" "}
-                  {previousVisit.values?.hemoglobin === "not_recorded"
-                    ? t.values.notChecked
-                    : previousVisit.values?.hemoglobin ?? "—"}
-                </p>
-              </Card>
-            )}
-
-            {pendingFollowUps.length > 0 && (
-              <Card className="bg-[var(--amber-soft)] border-[var(--amber-dk)]/30 space-y-2.5">
-                <p className="text-secondary font-bold text-[var(--amber-dk)]">
-                  {t.visitExtra.pendingFollowupsPrefix(pendingFollowUps.length)}
-                </p>
-                <div className="space-y-2">
-                  {pendingFollowUps.map((f) => (
-                    <div
-                      key={f.id}
-                      className="flex flex-wrap items-center justify-between gap-2 bg-surface rounded-input p-2.5 border border-line"
-                    >
-                      <span className="text-caption font-semibold text-ink">
-                        {f.title}
-                      </span>
-                      <div className="flex gap-1.5">
-                        <Chip
-                          onClick={() => {
-                            updateFollowUpStatus(f.id, "completed");
-                            markedDoneRef.current.push(f.id);
-                            setPendingFollowUps(getPendingFollowUps(household.id));
-                          }}
-                        >
-                          {t.visitExtra.completedChip}
-                        </Chip>
-                        <Chip
-                          onClick={() => {
-                            updateFollowUpStatus(f.id, "not_completed");
-                            setPendingFollowUps(getPendingFollowUps(household.id));
-                          }}
-                        >
-                          {t.visitExtra.notDoneChip}
-                        </Chip>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
+        {step === 1 && lastVisitCards}
 
         {/* ── STEP 1: LIVE REGISTER ──────────────────────────────────────── */}
         {step === 1 && (
@@ -756,6 +817,9 @@ function VisitFlowInner() {
                 </div>
               )}
 
+              {/* Beside the words that caused it, so it is in view while she speaks */}
+              {safetyAlert}
+
               {/* Highlighted Transcript */}
               <div ref={transcriptAreaRef}>
                 <HighlightedTranscript
@@ -765,6 +829,8 @@ function VisitFlowInner() {
                   editRequest={editRequest}
                 />
               </div>
+
+              <PregnancyFacts details={safety.details} />
 
               {noFieldsFound && !isReplaying && (
                 <p
@@ -785,6 +851,8 @@ function VisitFlowInner() {
                   onTypeInstead={() => setEditRequest((n) => n + 1)}
                 />
               </div>
+
+              <VillageMode />
 
               {/* ActionBar (Voice + Continue) – sticky dock on phones/tablets */}
               <div className="card voice-dock p-3.5 sm:p-5 space-y-3 sm:space-y-4">
@@ -987,6 +1055,8 @@ function VisitFlowInner() {
                 ))}
               </div>
             </BottomSheet>
+            {safetyAlert}
+            {lastVisitCards}
           </section>
         )}
 

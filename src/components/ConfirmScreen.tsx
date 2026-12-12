@@ -10,7 +10,7 @@ import { applyCorrectionUtterance, type QuickReplyChip } from "@/lib/dialogue";
 import { formatDisplayDate } from "@/lib/dates";
 import { useGuideActions } from "@/lib/guide/bus";
 import { getTranslations, useAppLang } from "@/lib/i18n";
-import { speak, stopSpeaking } from "@/lib/speak";
+import { canSpeak, speak, stopSpeaking } from "@/lib/speak";
 import {
   BottomSheet,
   Button,
@@ -52,17 +52,7 @@ export function ConfirmScreen({
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      const checkVoices = () => {
-        try {
-          setHasSynthesisVoice(window.speechSynthesis.getVoices().length > 0);
-        } catch {
-          setHasSynthesisVoice(false);
-        }
-      };
-      checkVoices();
-      window.speechSynthesis.onvoiceschanged = checkVoices;
-    }
+    setHasSynthesisVoice(canSpeak());
     return () => {
       stopSpeaking();
     };

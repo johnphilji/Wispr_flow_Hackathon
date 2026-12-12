@@ -173,7 +173,7 @@ describe("hands-free, with the Voice Guide", () => {
     Object.defineProperty(window, "speechSynthesis", {
       configurable: true,
       value: {
-        getVoices: () => [],
+        getVoices: () => [{ name: "Hindi (India)", lang: "hi-IN", voiceURI: "hi", default: false, localService: true }],
         cancel: () => {},
         speak: (u: { onend: (() => void) | null }) => setTimeout(() => u.onend?.(), 5),
       },

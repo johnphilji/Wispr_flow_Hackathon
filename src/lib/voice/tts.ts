@@ -1,20 +1,12 @@
 /**
- * tts.ts – Language-aware Indian Text-to-Speech provider abstraction.
- *
- * Root-cause design fixes for continuous Hinglish speech:
- * - Never split a sentence into per-word or per-token SpeechSynthesisUtterance objects.
- *   Switching voices or calling synth.speak() inside onend callbacks mid-sentence causes
- *   300–800ms engine restart gaps ("Namaste ... aaj aapki ... next visit ...").
- * - Instead, synthesize each sentence as ONE continuous utterance with ONE Indian voice:
- *   - For `hi` or `hinglish` on an `hi-IN` Indian voice, unambiguously Hindi Romanised tokens
- *     are lightly normalized to Devanagari within that SINGLE utterance while English words,
- *     healthcare terms, numbers, and personal/village names stay intact.
- *   - If only an `en-IN` voice is available for Hinglish, keep natural Romanised text intact
- *     and speak as ONE continuous utterance.
- *   - Never silently fall back to foreign (en-US / en-GB) voices or misread Kannada script.
+ * tts.ts – Voices that come with the device or browser, and the speaking speed.
+ * The app's own voice (ownVoice.ts) is used first. These are the fallback, and only when they are
+ * Indian: a foreign voice reading Hindi is worse than silence with the text on screen.
  */
 
 import { SPEECH_TAG, type AppLang } from "../lang";
+import { readSpeedFrom } from "./ownVoice";
+import { spokenChunks, VOICE_OF } from "./spoken/spokenText";
 
 const TTS_RATE_KEY = "asha.tts.rate.v1";
 const TTS_VOICE_URI_KEY = "asha.tts.voice_uri.v1";
@@ -34,11 +26,6 @@ export interface VoiceSelectionResult {
   availableVoices: SpeechSynthesisVoice[];
 }
 
-export interface SpeechSegment {
-  text: string;
-  lang: "hi-IN" | "en-IN" | "mr-IN" | "kn-IN";
-}
-
 export const VOICE_TEST_SAMPLES: Record<AppLang, string> = {
   hi: "नमस्ते, आज आपको किस घर जाना है?",
   en: "Namaste, which household would you like to visit today?",
@@ -48,145 +35,12 @@ export const VOICE_TEST_SAMPLES: Record<AppLang, string> = {
 };
 
 export const HINGLISH_FLOW_TEST_PHRASES: readonly string[] = [
-  "Namaste, aaj aapki next visit kab hai?",
-  "Aaj mujhe Sunita ke ghar jaana hai.",
-  "Your next follow-up is scheduled for kal.",
-  "Namaste ASHA Ji, aaj aapke five follow-ups pending hain.",
-  "Aapka next appointment Monday ko hai.",
+  "Namaste! Aaj aap kya karna chahti hain?",
+  "Aaj aapke paanch follow-up pending hain.",
+  "Sunita Sharma ka ghar mila. Kya pichhli visit ki jaankari sunni hai?",
+  "Wajan: 56.5 kg. BP: 120/80. Agli visit: 15 Jan.",
+  "Screen par jo likha hai, sab sahi hai? Visit save karein?",
 ];
-
-/**
- * Unambiguous Romanised Hindi tokens for natural Hindi voice pronunciation inside a SINGLE
- * Hinglish utterance. English loanwords, numbers, medical terms, and personal names stay untouched.
- */
-const HINGLISH_TTS_PHONETIC: Record<string, string> = {
-  namaste: "नमस्ते",
-  namaskar: "नमस्कार",
-  aaj: "आज",
-  kal: "कल",
-  parso: "परसों",
-  abhi: "अभी",
-  phir: "फिर",
-  pehle: "पहले",
-  baad: "बाद",
-  aap: "आप",
-  aapka: "आपका",
-  aapki: "आपकी",
-  aapke: "आपके",
-  aapko: "आपको",
-  mujhe: "मुझे",
-  humein: "हमें",
-  hum: "हम",
-  main: "मैं",
-  kya: "क्या",
-  kab: "कब",
-  kis: "किस",
-  kisko: "किसको",
-  kaun: "कौन",
-  kaunse: "कौनसे",
-  kaunsi: "कौनसी",
-  kaise: "कैसे",
-  kahan: "कहाँ",
-  kitna: "कितना",
-  kitni: "कितनी",
-  kitne: "कितने",
-  kyon: "क्यों",
-  ghar: "घर",
-  parivar: "परिवार",
-  gaav: "गाँव",
-  gaon: "गाँव",
-  mahila: "महिला",
-  bacha: "बच्चा",
-  baccha: "बच्चा",
-  shishu: "शिशु",
-  kaam: "काम",
-  karna: "करना",
-  karni: "करनी",
-  karein: "करें",
-  karo: "करो",
-  kijiye: "कीजिए",
-  jaana: "जाना",
-  jana: "जाना",
-  jaayein: "जाएँ",
-  jaiye: "जाइए",
-  aana: "आना",
-  hua: "हुआ",
-  hui: "हुई",
-  hue: "हुए",
-  hai: "है",
-  hain: "हैं",
-  tha: "था",
-  thi: "थी",
-  the: "थे",
-  ho: "हो",
-  gaya: "गया",
-  gayi: "गई",
-  gaye: "गए",
-  raha: "रहा",
-  rahi: "रही",
-  hoon: "हूँ",
-  nahi: "नहीं",
-  nahin: "नहीं",
-  nai: "नहीं",
-  haan: "हाँ",
-  ji: "जी",
-  di: "दी",
-  diya: "दिया",
-  diye: "दिए",
-  liya: "लिया",
-  liye: "लिए",
-  ke: "के",
-  ki: "की",
-  ka: "का",
-  ko: "को",
-  se: "से",
-  mein: "में",
-  par: "पर",
-  aur: "और",
-  ya: "या",
-  bhi: "भी",
-  baaki: "बाकी",
-  poora: "पूरा",
-  poore: "पूरे",
-  poori: "पूरी",
-  adhoore: "अधूरे",
-  agla: "अगला",
-  agli: "अगली",
-  pichhla: "पिछला",
-  pichhli: "पिछली",
-  saatva: "सातवाँ",
-  aathva: "आठवाँ",
-  nauva: "नौवाँ",
-  mahina: "महीना",
-  mahine: "महीने",
-  hafte: "हफ्ते",
-  din: "दिन",
-  wajan: "वजन",
-  kilo: "किलो",
-  goli: "गोली",
-  dawai: "दवाई",
-  teeka: "टीका",
-  jaanch: "जाँच",
-  madad: "मदद",
-  karun: "करूँ",
-  dekhein: "देखें",
-  kholo: "खोलो",
-  batao: "बताओ",
-  boliye: "बोलिए",
-  suniye: "सुनिए",
-  pakka: "पक्का",
-  theek: "ठीक",
-  sahi: "सही",
-  galat: "गलत",
-  samajh: "समझ",
-  taiyaar: "तैयार",
-  chahti: "चाहती",
-  chahiye: "चाहिए",
-  yahan: "यहाँ",
-  wahan: "वहाँ",
-  daura: "दौरा",
-  daure: "दौरे",
-};
 
 export function getTtsRate(): number {
   try {
@@ -195,8 +49,10 @@ export function getTtsRate(): number {
   } catch {
     // ignore
   }
-  return 0.96;
+  return 1;
 }
+
+readSpeedFrom(getTtsRate);
 
 export function setTtsRate(rate: number): void {
   const clamped = Math.min(1.3, Math.max(0.7, rate));
@@ -341,47 +197,16 @@ export function selectIndianVoice(
 }
 
 /**
- * Prepares Hinglish text for ONE continuous `hi-IN` Indian voice utterance without breaking
- * the sentence or translating English loanwords, healthcare terms, numbers, or personal names.
+ * What a device voice should read: the same native-script text our own voice gets. Roman letters and
+ * digits are what made Hinglish sound foreign. Without a Hindi voice the text stays as it is.
  */
-export function prepareHinglishForHindiVoice(text: string): string {
-  const cleaned = text.trim();
-  if (!cleaned) return "";
-
-  return cleaned
-    .split(/(\s+)/)
-    .map((part) => {
-      if (/^\s+$/.test(part)) return part;
-      const match = part.match(/^([^a-zA-Z0-9\u0900-\u097F]*)([a-zA-Z0-9\u0900-\u097F]+)([^a-zA-Z0-9\u0900-\u097F]*)$/);
-      if (!match) return part;
-      const [, pre, word, post] = match;
-      // Preserve uppercase acronyms like ASHA, BP, HBNC verbatim
-      if (word.length >= 2 && word === word.toUpperCase() && /[A-Z]/.test(word)) {
-        return part;
-      }
-      const mapped = HINGLISH_TTS_PHONETIC[word.toLowerCase()];
-      return mapped ? `${pre}${mapped}${post}` : part;
-    })
-    .join("");
-}
-
-/**
- * Prepares an utterance text for the target language and chosen Indian voice.
- * Keeps `en-IN` and `kn-IN` untouched; only normalizes unambiguous Romanised Hindi tokens when
- * speaking through a real `hi-IN` voice.
- */
-export function prepareSpeechText(
-  text: string,
-  lang: AppLang,
-  voiceLang?: string
-): string {
+export function prepareSpeechText(text: string, lang: AppLang, voiceLang?: string): string {
   const trimmed = text.trim();
-  if (!trimmed) return "";
-  const vl = (voiceLang ?? "").toLowerCase();
-  if ((lang === "hinglish" || lang === "hi") && vl.startsWith("hi")) {
-    return prepareHinglishForHindiVoice(trimmed);
-  }
-  return trimmed;
+  const vl = (voiceLang ?? "").slice(0, 2).toLowerCase();
+  if (!trimmed || vl !== VOICE_OF[lang] || lang === "en") return trimmed;
+  return spokenChunks(trimmed, lang)
+    .map((c) => c.text)
+    .join(" ");
 }
 
 /**
@@ -414,35 +239,6 @@ export function splitIntoSentences(text: string, maxChunkLength = 240): string[]
   }
   if (buf) chunks.push(buf);
   return chunks;
-}
-
-/** Retained for unit inspection: classifies contiguous language phrases cleanly. */
-export function segmentHinglishText(text: string): SpeechSegment[] {
-  const tokens = text.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return [];
-
-  const isHi = (tok: string) => {
-    const clean = tok.toLowerCase().replace(/^[^a-zA-Z0-9\u0900-\u097F]+|[^a-zA-Z0-9\u0900-\u097F]+$/g, "");
-    return /[\u0900-\u097F]/.test(clean) || clean in HINGLISH_TTS_PHONETIC;
-  };
-
-  const segments: SpeechSegment[] = [];
-  let currentLang: "hi-IN" | "en-IN" = isHi(tokens[0]) ? "hi-IN" : "en-IN";
-  let buffer: string[] = [];
-
-  for (const tok of tokens) {
-    const lang: "hi-IN" | "en-IN" = isHi(tok) ? "hi-IN" : "en-IN";
-    if (lang !== currentLang && buffer.length > 0) {
-      segments.push({ lang: currentLang, text: buffer.join(" ") });
-      buffer = [];
-      currentLang = lang;
-    }
-    buffer.push(tok);
-  }
-  if (buffer.length > 0) {
-    segments.push({ lang: currentLang, text: buffer.join(" ") });
-  }
-  return segments;
 }
 
 export function diagnoseTtsSupport(lang: AppLang): VoiceSelectionResult {

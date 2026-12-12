@@ -12,6 +12,8 @@ export function dueReason(item: DueItem, t: Translations): string {
       return item.hbnc_day !== undefined ? d.kindHbnc(item.hbnc_day) : item.title ?? d.kindFollowup;
     case "next_visit":
       return d.kindNextVisit;
+    case "referral_limit":
+      return d.kindFollowup;
     case "no_recent_visit":
       return d.kindNoRecentVisit(NO_RECENT_VISIT_DAYS);
     default:

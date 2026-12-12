@@ -6,15 +6,17 @@
  * answer "yes" to a question that named the action. Deleting and restoring never happen here.
  */
 
-import type { DueItem } from "../dueList";
+import { priorityItems, type DueItem } from "../dueList";
+import type { SafetyCopy } from "../clinical/copy";
 import { findHouseholdsByName, nameFits } from "../nameMatch";
 import { householdHref } from "../routes";
 import { detectIntent } from "../spokenIntent";
 import type { HouseholdProfile } from "../types";
-import { cleanSpokenName, exactControl, nameIn, parseGuideCommand, type GuideCommand } from "./commands";
+import type { FormId } from "../forms/schemas";
+import { cleanSpokenName, exactControl, nameIn, parseGuideCommand, parseMisheard, type GuideCommand } from "./commands";
 import type { GuideCopy } from "./guideCopy";
 
-type Goal = "open" | "previous" | "visit";
+type Goal = "open" | "previous" | "visit" | `form:${FormId}`;
 
 export type Pending =
   /** Several households fit, or one only sounds similar. */
@@ -29,6 +31,7 @@ export type Pending =
   | { kind: "confirm_date" }
   | { kind: "confirm_save" }
   | { kind: "confirm_discard" }
+  | { kind: "confirm_refer" }
   | { kind: "confirm_leave" }
   | { kind: "change" };
 
@@ -36,8 +39,12 @@ export type Effect =
   | { kind: "navigate"; href: string }
   /** Open the visit for this household and hand the microphone to dictation. */
   | { kind: "dictate"; householdId: string }
+  /** Open a voice form and hand the microphone to it. */
+  | { kind: "form"; form: FormId; householdId: string | null }
+  | { kind: "back" }
   | { kind: "create_household"; name: string; village: string }
-  | { kind: "save" | "next" | "discard" | "confirm_date" | "repeat_page" | "pause" | "manual" }
+  | { kind: "save" | "refer" | "next" | "discard" | "confirm_date" | "repeat_page" | "pause" | "manual" }
+  | { kind: "offline"; on: boolean }
   | { kind: "correct"; text: string };
 
 export interface GuideReply {
@@ -58,6 +65,10 @@ export interface GuideContext {
   /** Spoken summary of the last confirmed visit and open follow-ups; null if there is none. */
   describePrevious: (h: HouseholdProfile) => string | null;
   itemLine: (item: DueItem) => string;
+  safety: SafetyCopy;
+  /** Set while the screen asks for a referral: what was found, in words. */
+  referSummary: string | null;
+  formName: (form: FormId) => string;
   /** An unfinished visit kept in this tab. */
   draft: { householdId: string | null; name: string | null } | null;
   onVisitPage: boolean;
@@ -98,7 +109,9 @@ export function respond(utterance: string, pending: Pending | null, ctx: GuideCo
   // "Visit shuru karo" right after talking about Sunita means Sunita's visit.
   const talkedAbout = pending && "household" in pending ? pending.household.id : null;
   const focus = ctx.households.find((h) => h.id === talkedAbout) ?? ctx.focus;
-  return run(parseGuideCommand(utterance), { ...ctx, focus });
+  const command = parseGuideCommand(utterance);
+  const misheard = command.kind === "unknown" ? parseMisheard(utterance) : null;
+  return run(misheard ?? command, { ...ctx, focus }, utterance);
 }
 
 function ask(say: string, pending: Pending, c: GuideCopy): GuideReply {
@@ -177,6 +190,8 @@ function answerPending(
         return { say: "", pending: null, effect: { kind: "confirm_date" } };
       case "confirm_save":
         return { say: c.saving, pending: null, effect: { kind: "save" } };
+      case "confirm_refer":
+        return { say: "", pending: null, effect: { kind: "refer" } };
       case "confirm_discard":
         return { say: c.discarded, pending: null, effect: { kind: "discard" } };
       case "confirm_leave":
@@ -194,13 +209,36 @@ function answerPending(
   return { say: c.yesNoAgain, pending: p, options: optionsFor(p, c) };
 }
 
-function run(command: GuideCommand, ctx: GuideContext): GuideReply {
+function run(command: GuideCommand, ctx: GuideContext, utterance = ""): GuideReply {
   const c = ctx.copy;
   switch (command.kind) {
     case "new_household":
       return ask(c.newName, { kind: "new_name" }, c);
-    case "open_household":
-      return find(command.name, "open", ctx);
+    case "open_household": {
+      const found = find(command.name, "open", ctx);
+      // No such household: perhaps it was a screen, misheard ("imunizasion kholo").
+      const misheard = found.pending ? null : parseMisheard(utterance);
+      return misheard ? run(misheard, ctx) : found;
+    }
+    case "form":
+      if (command.name) {
+        const found = find(command.name, `form:${command.form}`, ctx);
+        // No such household: more likely a misheard word. The form itself asks for the household.
+        return found.pending || found.effect ? found : openForm(command.form, null, ctx);
+      }
+      return openForm(command.form, ctx.focus, ctx);
+    case "refer":
+      return ctx.referSummary
+        ? ask(`${ctx.referSummary} ${ctx.safety.makeSlip}?`, { kind: "confirm_refer" }, c)
+        : run({ kind: "page", page: "referrals", query: "new=1" }, ctx);
+    case "offline":
+      return {
+        say: command.on ? `${ctx.safety.villageOn}. ${ctx.safety.villageHint}` : ctx.safety.villageIsOff,
+        pending: null,
+        effect: { kind: "offline", on: command.on },
+      };
+    case "back":
+      return { say: c.goingBack, pending: null, effect: { kind: "back" } };
     case "previous_visit":
       if (command.name) return find(command.name, "previous", ctx);
       return ctx.focus ? describe(ctx.focus, ctx) : ask(c.whichHousehold, { kind: "ask_household", goal: "previous" }, c);
@@ -263,10 +301,20 @@ function find(name: string, goal: Goal, ctx: GuideContext): GuideReply {
 function reach(h: HouseholdProfile, goal: Goal, ctx: GuideContext): GuideReply {
   if (goal === "visit") return startVisit(h, ctx);
   if (goal === "previous") return describe(h, ctx);
+  if (goal !== "open") return openForm(goal.slice("form:".length) as FormId, h, ctx);
   const effect: Effect = { kind: "navigate", href: householdHref(h.id) };
   return ctx.describePrevious(h)
     ? { ...ask(ctx.copy.found(h.name), { kind: "offer_previous", household: h }, ctx.copy), effect }
     : { ...ask(ctx.copy.foundNoVisit(h.name), { kind: "confirm_visit", household: h }, ctx.copy), effect };
+}
+
+function openForm(form: FormId, h: HouseholdProfile | null, ctx: GuideContext): GuideReply {
+  const c = ctx.copy;
+  return {
+    say: `${ctx.formName(form)}${h ? `, ${h.name}` : ""}. ${c.beginSpeaking}`,
+    pending: null,
+    effect: { kind: "form", form, householdId: h?.id ?? null },
+  };
 }
 
 function describe(h: HouseholdProfile, ctx: GuideContext): GuideReply {
@@ -286,8 +334,16 @@ function startVisit(h: HouseholdProfile, ctx: GuideContext, askFirst = false): G
   return { say: c.beginSpeaking, pending: null, effect: { kind: "dictate", householdId: h.id } };
 }
 
-function list(scope: "today" | "overdue" | "week", open: boolean, ctx: GuideContext): GuideReply {
+function list(scope: "today" | "overdue" | "week" | "priority", open: boolean, ctx: GuideContext): GuideReply {
   const c = ctx.copy;
+  const first = priorityItems(ctx.items);
+  if (scope === "priority") {
+    return {
+      say: first.length ? [`${ctx.safety.first}.`, ...first.slice(0, 5).map(ctx.itemLine)].join(" ") : ctx.safety.noneFirst,
+      pending: null,
+      effect: open ? { kind: "navigate", href: "/due?tab=priority" } : undefined,
+    };
+  }
   const inBucket = (...b: string[]) => ctx.items.filter((i) => b.includes(i.bucket));
   const items = scope === "today" ? inBucket("today") : scope === "overdue" ? inBucket("overdue") : inBucket("today", "week");
   const head =
@@ -296,8 +352,11 @@ function list(scope: "today" | "overdue" | "week", open: boolean, ctx: GuideCont
       : scope === "overdue"
       ? c.overdue(items.length)
       : c.week(items.length);
+  // Today starts with the households past a referral limit, whatever day their visit was planned.
+  const lead = scope === "today" ? first.slice(0, 3) : [];
+  const rest = items.filter((i) => !lead.some((l) => l.household_id === i.household_id));
   return {
-    say: [head, ...items.slice(0, 5).map(ctx.itemLine)].join(" "),
+    say: [head, ...(lead.length ? [`${ctx.safety.first}.`, ...lead.map(ctx.itemLine)] : []), ...rest.slice(0, 5 - lead.length).map(ctx.itemLine)].join(" "),
     pending: null,
     effect: open ? { kind: "navigate", href: "/due" } : undefined,
   };

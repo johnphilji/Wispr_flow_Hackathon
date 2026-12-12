@@ -29,3 +29,7 @@ Thumbs.db
 
 # ── Offline speech models (npm run speech:models) ───────
 public/models/
+
+# ── Engine of the built-in voice (npm run voice) ─────────
+public/voices/engine*
+public/voices/manifest.json

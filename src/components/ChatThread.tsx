@@ -19,7 +19,7 @@ interface ChatThreadProps {
   messages: ChatMessage[];
   lang: AppLang;
   done: boolean;
-  onSendAnswer: (utterance: string) => void;
+  onSendAnswer: (utterance: string, shown?: string) => void;
   onProceedToConfirm: () => void;
   /** Arrived by voice: read questions aloud without changing the saved preference. */
   handsFree?: boolean;
@@ -150,7 +150,7 @@ export function ChatThread({
               key={chip.label}
               onClick={() => {
                 stopSpeaking();
-                onSendAnswer(chip.value);
+                onSendAnswer(chip.value, chip.label);
               }}
             >
               {chip.label}

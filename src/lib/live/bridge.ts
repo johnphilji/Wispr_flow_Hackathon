@@ -3,6 +3,7 @@
  */
 
 import type { AppLang } from "../lang";
+import { implausible } from "../plausible";
 import type {
   FieldKey,
   FieldMeta,
@@ -41,14 +42,6 @@ function mapStatus(liveStatus: LiveState["fields"][LiveField]["status"], locked:
   }
 }
 
-/** Same limits as the typo check in Step 2, so a hand-entered 540 kg is questioned too. */
-function outsideTypoRange(key: FieldKey, value: unknown): boolean {
-  if (typeof value !== "number") return false;
-  if (key === "weight_kg") return value < 25 || value > 150;
-  if (key === "pregnancy_month") return value < 1 || value > 9;
-  return false;
-}
-
 export function liveStateToVisitDraft(
   state: LiveState,
   inputMode: InputMode,
@@ -73,7 +66,7 @@ export function liveStateToVisitDraft(
 
     (values as Record<string, unknown>)[key] = fs.value;
     meta[key] = {
-      status: outsideTypoRange(key, fs.value) ? "needs_check" : mapStatus(fs.status, fs.locked),
+      status: implausible(key, fs.value) ? "needs_check" : mapStatus(fs.status, fs.locked),
       source_phrase: fs.phrase ?? undefined,
     };
   }

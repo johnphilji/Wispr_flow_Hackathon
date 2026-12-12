@@ -19,6 +19,7 @@ import type {
 } from "./types";
 import { findMentions, NEXT_VISIT_WORDS } from "../extract";
 import { parseHindiNumber, parseHindiOrdinal } from "../hindiNumbers";
+import { implausible } from "../plausible";
 import { groundTemporal, type TemporalDirection } from "./grounder";
 
 export const ALL_LIVE_FIELDS: LiveField[] = [
@@ -49,6 +50,8 @@ const CUE_PHRASES = [
   "mera matlab",
   "i mean",
   "actually",
+  "change",
+  "correction",
   "matlab",
   "nahin",
   "nahi",
@@ -319,7 +322,10 @@ export function reconcile(
   }
 
   const tokens = tokenizeWithSpans(T);
-  const rawMentions = findMentions(T, "hi");
+  // "BP 148" may still become "148 by 96"
+  const rawMentions = findMentions(T, "hi").filter(
+    (m) => !(event.kind === "interim" && m.field === "blood_pressure" && !String(m.value).includes("/"))
+  );
   const cues = findCorrectionCues(T, tokens);
 
   const ambiguities: Ambiguity[] = [];
@@ -447,6 +453,8 @@ export function reconcile(
             candidates.push(prev);
           }
         }
+        // "thirty two weeks … sorry fifty four": 54 was never a month. Next to a weight it is still asked.
+        if (curr.value > 12 && candidates.every((c) => c.field === "pregnancy_month")) candidates.length = 0;
         if (candidates.length >= 2) {
           // Check if two numeric mentions of different fields lie within 3 tokens of each other
           const first = candidates[0];
@@ -631,13 +639,7 @@ export function reconcile(
     }
 
     // Check typo thresholds
-    const isTypo =
-      (field === "weight_kg" &&
-        typeof candidate.value === "number" &&
-        (candidate.value < 25 || candidate.value > 150)) ||
-      (field === "pregnancy_month" &&
-        typeof candidate.value === "number" &&
-        (candidate.value < 1 || candidate.value > 9));
+    const isTypo = implausible(field, candidate.value);
 
     const sameValueAndSpan =
       prev.value === candidate.value &&

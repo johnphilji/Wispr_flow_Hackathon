@@ -16,6 +16,7 @@ import { createRecogniser, currentProvider } from "./voice/providers";
 import type { InputMode } from "./types";
 import type { AsrEvent } from "./live/types";
 import { LocalRecognition } from "./voice/localRecognition";
+import { stopOwnVoice } from "./voice/ownVoice";
 
 /** Pure helper for input_mode transitions when transcript is edited manually */
 export function nextInputModeOnEdit(
@@ -152,6 +153,8 @@ export function releaseMicrophone(): void {
   micOwner = null;
   owner?.yieldMic();
 }
+
+export const microphoneInUse = () => micOwner !== null;
 
 /**
  * One listening session as the worker understands it. Browsers end recognition on their own
@@ -333,7 +336,8 @@ export function createVoiceSession(options: VoiceSessionOptions): VoiceSession {
   function start() {
     if (wanted) return; // double tap
     releaseMicrophone();
-    if (typeof window !== "undefined") window.speechSynthesis?.cancel?.(); // never hear ourselves
+    stopOwnVoice(); // never hear ourselves
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel?.();
     micOwner = session;
     detach();
     wanted = true;

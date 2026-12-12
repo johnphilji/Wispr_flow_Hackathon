@@ -53,7 +53,7 @@ beforeEach(() => {
   Object.defineProperty(window, "speechSynthesis", {
     configurable: true,
     value: {
-      getVoices: () => [],
+      getVoices: () => [{ name: "Hindi (India)", lang: "hi-IN", voiceURI: "hi", default: false, localService: true }],
       cancel: () => {},
       speak: (u: typeof utterance) => {
         utterance = u;
@@ -79,7 +79,7 @@ test("greets, opens the microphone only after speaking, and finds Sunita", async
   render(<><VoiceGuideButton /><VoiceGuide /></>);
   openGuidePanel();
   expect(phase()).toBe("greeting");
-  expect(spoken).toEqual([g.greeting]);
+  expect(spoken).toEqual(["नमस्ते! आज आप क्या करना चाहती हैं?"]); // said in Hindi script, shown as written
   expect(FakeRecognition.instances).toHaveLength(0); // silent while it speaks
   await finishSpeaking();
   expect(phase()).toBe("listening");
@@ -91,11 +91,11 @@ test("greets, opens the microphone only after speaking, and finds Sunita", async
   expect(phase()).toBe("speaking");
   await finishSpeaking();
   await say("haan");
-  expect(spoken[spoken.length - 1]).toContain("pichhli visit");
+  expect(spoken[spoken.length - 1]).toContain("पिछली विज़िट");
   await finishSpeaking();
   expect(phase()).toBe("confirming");
   await say("visit shuru karo");
-  expect(spoken[spoken.length - 1]).toBe(g.beginSpeaking);
+  expect(spoken[spoken.length - 1]).toBe("बोलना शुरू कीजिए।");
   expect(nav.push).toHaveBeenCalledTimes(1); // dictation waits for the last word
   await finishSpeaking();
   expect(nav.push).toHaveBeenLastCalledWith("/visit?householdId=demo-hh-1&listen=1");
@@ -187,7 +187,7 @@ test("offline page changes reload the app: the conversation continues on the new
   expect(screen.getByText(g.found("Sunita Sharma"))).toBeTruthy();
   await finishSpeaking();
   await say("haan");
-  expect(spoken[spoken.length - 1]).toContain("pichhli visit");
+  expect(spoken[spoken.length - 1]).toContain("पिछली विज़िट");
   cleanup();
   render(<VoiceGuide />); // an ordinary reload later does not reopen it
   expect(phase()).toBeUndefined();

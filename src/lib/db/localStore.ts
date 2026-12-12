@@ -79,6 +79,7 @@ let queue: Promise<unknown> = Promise.resolve();
 /** Raised on every failed commit, so commits staged on top of the lost one fail too. */
 let generation = 0;
 let pendingCommits = 0;
+let companionWrite: Promise<void> = Promise.resolve();
 let channel: BroadcastChannel | null = null;
 const changeListeners = new Set<() => void>();
 const failureListeners = new Set<() => void>();
@@ -133,34 +134,58 @@ export function writeCompanionAll<K extends CompanionType>(
     return;
   }
 
+  const before = companionMirror[type];
   const nextMap = new Map<string, CompanionRow>();
+  const changed: CompanionRow[] = [];
   for (const item of next) {
+    const known = before.get(item.id);
+    if (known && (known.data === item || JSON.stringify(known.data) === JSON.stringify(item))) {
+      nextMap.set(item.id, known);
+      continue;
+    }
     const isDemo = Boolean((item as { is_demo?: boolean }).is_demo) || item.id.startsWith("demo-");
-    nextMap.set(item.id, {
+    const row: CompanionRow = {
       id: item.id,
       data: item,
       sync_status: isDemo ? "local_only" : "pending",
       updated_at: (item as { updated_at?: string }).updated_at ?? now,
-    });
+    };
+    nextMap.set(item.id, row);
+    changed.push(row);
   }
+  const removed = Array.from(before.keys()).filter((id) => !nextMap.has(id));
   companionMirror[type] = nextMap;
   changeListeners.forEach((f) => f());
 
   const d = db;
-  const rows = Array.from(nextMap.values());
-  const writePromise = queue.then(async () => {
+  // Only real differences are written, so rows saved by another tab are never cleared. Counted as
+  // pending, so a reload for another save cannot replace the mirror with a list that lacks these.
+  pendingCommits++;
+  companionWrite = queue.then(async () => {
+    let failed = false;
     try {
       await d.transaction("rw", [d.companionRows(type)], async () => {
-        await d.companionRows(type).clear();
-        if (rows.length > 0) await d.companionRows(type).bulkPut(rows);
+        if (removed.length > 0) await d.companionRows(type).bulkDelete(removed);
+        if (changed.length > 0) await d.companionRows(type).bulkPut(changed);
       });
-      channel?.postMessage("changed");
-      commitListeners.forEach((f) => f());
     } catch {
-      failureListeners.forEach((f) => f());
+      failed = true;
     }
+    pendingCommits--;
+    await reloadMirror().catch(() => {});
+    if (failed) {
+      failureListeners.forEach((f) => f());
+      throw new StorageWriteError();
+    }
+    channel?.postMessage("changed");
+    commitListeners.forEach((f) => f());
   });
-  queue = writePromise.catch(() => {});
+  queue = companionWrite.catch(() => {});
+}
+
+/** Resolves once the latest companion write is on this device; rejects if it could not be saved. */
+export function companionSaved(): Promise<void> {
+  return companionWrite;
 }
 
 export function upsertCompanion<K extends CompanionType>(

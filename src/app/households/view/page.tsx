@@ -29,7 +29,7 @@ import { formatDisplayDate } from "@/lib/dates";
 import { useGuideActions } from "@/lib/guide/bus";
 import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
-import { recordHref } from "@/lib/routes";
+import { recordFormHref, recordHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
 import type {
   ActivityModule,
@@ -322,7 +322,7 @@ function HouseholdDetailInner() {
                         )}
                         <div className="pt-1">
                           <Link
-                            href={`/programmes?householdId=${encodeURIComponent(profile.id)}&record=1`}
+                            href={recordFormHref(undefined, profile.id)}
                             className="btn-secondary min-h-[40px] text-[13px]"
                             style={{ textDecoration: "none" }}
                           >

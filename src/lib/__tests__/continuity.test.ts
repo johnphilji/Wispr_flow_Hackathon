@@ -146,7 +146,7 @@ describe("demo reset and restore preview", () => {
     expect(recordIds).not.toContain(demo.id);
     expect(listFollowUps().find((f) => f.id === "demo-fu-1")?.status).toBe("pending");
     expect(listFollowUps().some((f) => f.id === mine.id)).toBe(true);
-    expect(listHouseholds()).toHaveLength(3);
+    expect(listHouseholds()).toHaveLength(5);
   });
 
   test("a failed reset leaves everything as it was", async () => {

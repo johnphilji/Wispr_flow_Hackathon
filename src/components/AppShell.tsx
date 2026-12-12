@@ -41,6 +41,9 @@ import { LANG_OPTIONS } from "@/lib/lang";
 import { getLocaleStrings, getTranslations, useAppLang } from "@/lib/i18n";
 import { registerServiceWorker, requestPersistentStorage } from "@/lib/pwa";
 import { runMigrations } from "@/lib/backup";
+import { microphoneInUse } from "@/lib/speech";
+import { commonLines } from "@/lib/voice/commonLines";
+import { prepareOwnVoice } from "@/lib/voice/ownVoice";
 import { ConnectivityBanner } from "@/components/ConnectivityBanner";
 import { SyncAttention } from "@/components/SyncStatus";
 import { VoiceGuideButton } from "@/components/VoiceGuide";
@@ -57,6 +60,12 @@ function useAppBootstrap() {
     registerServiceWorker();
     void requestPersistentStorage();
   }, []);
+  // Its own Indian voice: found on this device, or fetched on Wi-Fi once the page has settled.
+  const [lang] = useAppLang();
+  React.useEffect(() => {
+    const timer = setTimeout(() => void prepareOwnVoice(lang, commonLines(lang), microphoneInUse), 2500);
+    return () => clearTimeout(timer);
+  }, [lang]);
 }
 
 function LogoTile({ size = 32 }: { size?: number }) {

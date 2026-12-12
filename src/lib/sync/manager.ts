@@ -20,6 +20,7 @@ import {
   type SyncCounts,
   type SyncOutcome,
 } from "./engine";
+import { isVillageMode, subscribeVillageMode } from "../villageMode";
 import { getSupabase, readCloudConfig, supabaseRemote } from "./supabase";
 
 export interface SyncState extends SyncCounts {
@@ -78,7 +79,7 @@ async function exclusively(fn: () => Promise<void>) {
 
 export async function syncNow(options: { force?: boolean; retryFailed?: boolean } = {}): Promise<void> {
   const d = getDb();
-  if (!d || !state.user) return;
+  if (!d || !state.user || isVillageMode()) return;
   if (state.running) {
     again = true;
     return;
@@ -140,6 +141,7 @@ export function startSync(): void {
   if (!state.configured) return;
 
   subscribeCommits(() => void syncNow());
+  subscribeVillageMode(() => void syncNow({ force: true }));
   window.addEventListener("online", () => {
     void connectAuth();
     void syncNow({ force: true });

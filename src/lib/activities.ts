@@ -59,6 +59,7 @@ export function recordActivity(input: {
   confirmed: boolean;
   private_sensitive?: boolean;
   is_demo?: boolean;
+  correction_history?: UniversalActivity["correction_history"];
 }): UniversalActivity {
   if (!input.confirmed) {
     throw new Error("Activity must be explicitly confirmed before saving");
@@ -91,6 +92,7 @@ export function recordActivity(input: {
     confirmed: true,
     private_sensitive: isPrivate || undefined,
     is_demo: input.is_demo || undefined,
+    correction_history: input.correction_history?.length ? input.correction_history : undefined,
     created_at: now,
     updated_at: now,
   };

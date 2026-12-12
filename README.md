@@ -32,11 +32,21 @@ Round 2 proved that voice can fill a visit record. For the finale we focused on 
 | "Whose house today?" | **Smart Due List** (`/due`) – auto-built from follow-ups, scheduled next visits, newborn visits and households not visited for 30+ days; grouped by village for route planning; **read aloud** (low-literacy friendly); **printable** as a monthly due list for the paper register. |
 | Phone lost / browser cleared = register gone | **Backup & Restore** (`/data`) – one-tap backup file, shared straight to WhatsApp/Drive on Android; validated restore on a new phone (merge or replace, all-or-nothing with rollback); dashboard reminder when visits are unbacked; persistent-storage request; schema versioning. |
 | Hands full, small buttons | **Voice Guide on every screen** – "Sunita ka ghar kholo", "pichhli visit batao", "visit shuru karo", "save karo". It asks when a name is unclear and never saves without "Haan". |
+| Pregnancy is only one of many visits | **Voice forms** (`/record`) – newborn, child and immunisation, general illness and NCD visits use the same parser. Each value shows the words it came from; doubtful ones must be checked before saving. Saved on the phone and in backups, not yet in cloud sync. |
 | Two phones, or a lost one | **Optional cloud sync** (Supabase) – changes wait on the phone, upload once, and conflicting edits are shown instead of overwritten ([setup](docs/CLOUD-SETUP.md)). |
 | Newborn visits tracked from memory | **HBNC schedule** – record delivery date + place on the household profile and the home-visit schedule (days 3, 7, 14, 21, 28, 42; plus day 1 for home births) becomes follow-ups that flow into the due list. Dates only, no clinical advice. |
 | "Saved" but actually lost when storage is full | `saveRecord` now **fails loudly** (`StorageWriteError`); the visit screen keeps the draft and tells the worker instead of silently dropping the visit. |
 
 ---
+
+### From a spoken number to a referral
+- **Referral flags.** When a spoken value passes a limit printed in an official ASHA book (BP 140/90, hemoglobin below 7, danger signs, newborn weight and fever), a card shows it with the book and page. It is not a diagnosis: the ANM or doctor decides. No clinician has reviewed the rules yet.
+- **Referral slip** by tap or voice: reasons, readings, time; print or share. It is saved, and the household stays first on the due list until she has been seen.
+- **Morning route.** "Mera schedule batao" reads the households past a limit first.
+- **Village offline mode.** One switch, or "offline mode chalu karo": recognition only on this phone, sync paused.
+- **Pregnancy register** (`/registers/pregnancy`): table, CSV and print for copying by hand. Not connected to RCH or ANMOL.
+
+See `docs/DEMO-SCRIPT.md` and `docs/PITCH.md`.
 
 ## Core Capabilities
 
@@ -117,6 +127,7 @@ More: [architecture, limits and schemas](docs/ARCHITECTURE.md) · [voice command
 - **Rule-based extraction scope**: Deterministic patterns cover common phrasing for name, visit date, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, and next visit date; unusual phrasing may require answering a follow-up prompt or editing a field.
 - **Unencrypted local browser storage**: Records are stored unencrypted in IndexedDB. Clearing browser data or using **Delete all data** erases them unless they were synced or a backup file was kept (`/data`). Backup files are plain JSON – store them somewhere private.
 - **Offline scope**: The app must be opened online once. The service worker only runs in production builds, not `npm run dev`.
+- **Voice forms are phone and backup only**: newborn, child, illness and NCD entries are not uploaded by cloud sync. Their fields are illustrative, with no scoring.
 - **Cloud sync is new**: tested against real PostgreSQL in the test suite, not yet on a live Supabase project. Not for real patient data until the review in `docs/CLOUD-SETUP.md` is done.
 - **Illustrative layouts & no government integration**: Register and digital record views are prototype layouts and are not connected to any government portal or health information system.
 - **No clinical advice & no field validation yet**: The app performs no medical diagnosis or clinical recommendations (only basic typo checks), and has not yet been validated in live field trials with ASHA workers.
@@ -193,7 +204,7 @@ docker-compose.yml              # Single "web" service on 3000:3000 (no .env req
 ```bash
 npx tsc --noEmit               # TypeScript typecheck
 npm run lint                   # ESLint
-npm test                       # Vitest unit & component tests (30 files, 439 tests)
+npm test                       # Vitest unit & component tests (40 files, 619 tests)
 npx tsx scripts/verify-demo.ts # Deterministic Live Register CLI replay
 npm run build                  # Production Next.js build
 ```

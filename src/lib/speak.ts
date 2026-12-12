@@ -1,17 +1,27 @@
 /**
- * speak.ts – Optional spoken read-back through the Indian-language TTS layer.
- * Everything spoken is also on screen; plays complete sentences smoothly with ONE Indian voice
- * and zero artificial per-word pauses or unnecessary cancel() churn.
+ * speak.ts – Reads text aloud with an Indian voice. Everything spoken is also on screen.
  */
 
 import type { AppLang } from "./lang";
-import { releaseMicrophone, SPEECH_LANG_MAP } from "./speech";
+import { releaseMicrophone } from "./speech";
+import {
+  canSayOwn,
+  checkOwnVoice,
+  installOwnVoice,
+  mayDownloadUnasked,
+  ownVoiceSupported,
+  sayOwn,
+  stopOwnVoice,
+  wakeAudio,
+} from "./voice/ownVoice";
+import { VOICE_OF } from "./voice/spoken/spokenText";
 import {
   getTtsRate,
   getTtsVoiceUri,
   prepareSpeechText,
   selectIndianVoice,
   splitIntoSentences,
+  waitForVoicesReady,
   type TtsWarningCode,
 } from "./voice/tts";
 
@@ -19,7 +29,7 @@ const READ_ALOUD_KEY = "asha.read_aloud.v1";
 let speechGeneration = 0;
 
 export function canSpeak(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
+  return typeof window !== "undefined" && ("speechSynthesis" in window || ownVoiceSupported());
 }
 
 export function getReadAloud(): boolean {
@@ -40,7 +50,8 @@ export function setReadAloud(on: boolean): void {
 
 export function stopSpeaking(): void {
   speechGeneration += 1;
-  if (!canSpeak()) return;
+  stopOwnVoice();
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
     const synth = window.speechSynthesis;
     if (synth.speaking || synth.pending || synth.paused) {
@@ -54,15 +65,14 @@ export function stopSpeaking(): void {
 export interface SpeakOptions {
   rate?: number;
   voiceUri?: string | null;
-  allowGenericFallback?: boolean;
   onWarning?: (warning: TtsWarningCode) => void;
 }
 
 /**
- * Speak `text` smoothly in `lang` using a single natural Indian voice.
- * - Normal sentences are synthesized as ONE continuous SpeechSynthesisUtterance (zero word gaps).
- * - Rapid consecutive calls cleanly supersede prior speech via generation guard.
- * - Empty or whitespace-only text exits safely without interrupting/restarting the engine.
+ * Say `text` in `lang`, with one Indian voice and no gaps inside a sentence.
+ * The app's own voice comes first, then an Indian voice of the device. With neither, nothing is said
+ * (`onDone(false)`): the text is on screen, and a foreign voice would only confuse.
+ * A newer call always replaces an older one, whose `onDone` is then never called.
  */
 export function speak(
   text: string,
@@ -71,75 +81,86 @@ export function speak(
   options?: SpeakOptions
 ): void {
   const trimmed = text?.trim() ?? "";
+  if (!trimmed || !canSpeak()) {
+    if (trimmed) options?.onWarning?.("unsupported_browser");
+    onDone?.(false);
+    return;
+  }
+  stopSpeaking();
+  const mine = ++speechGeneration;
   let called = false;
   const done = (finished: boolean) => {
-    if (called) return;
+    if (called || mine !== speechGeneration) return;
     called = true;
     onDone?.(finished);
   };
+  releaseMicrophone(); // never transcribe the app's own voice
+  wakeAudio();
 
-  if (!trimmed) {
-    done(false);
+  const chosen = options?.voiceUri ?? getTtsVoiceUri(lang);
+  const rate = options?.rate ?? getTtsRate();
+  const device = () => deviceSpeak(trimmed, lang, rate, chosen, done, () => mine === speechGeneration, options);
+  if (chosen || !ownVoiceSupported()) {
+    device();
     return;
   }
+  void checkOwnVoice().then(async () => {
+    if (mine !== speechGeneration) return;
+    if (!canSayOwn(trimmed, lang)) {
+      if (mayDownloadUnasked()) void installOwnVoice(VOICE_OF[lang]); // ready for the next line
+      device();
+      return;
+    }
+    options?.onWarning?.(null);
+    try {
+      done(await sayOwn(trimmed, lang, rate));
+    } catch {
+      if (mine === speechGeneration) device();
+    }
+  });
+}
 
-  if (!canSpeak()) {
+function deviceSpeak(
+  text: string,
+  lang: AppLang,
+  rate: number,
+  chosen: string | null,
+  done: (finished: boolean) => void,
+  current: () => boolean,
+  options?: SpeakOptions
+): void {
+  if (!("speechSynthesis" in window)) {
     options?.onWarning?.("unsupported_browser");
     done(false);
     return;
   }
-
-  const myGen = ++speechGeneration;
-  releaseMicrophone(); // never transcribe the app's own voice
-
-  try {
-    const synth = window.speechSynthesis;
-    // Interrupt active or queued speech only when something is actually playing/queued.
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-    }
-    if (synth.paused) {
-      synth.resume();
-    }
-
-    const voices = synth.getVoices();
-    const rate = options?.rate ?? getTtsRate();
-    const preferredUri = options?.voiceUri ?? getTtsVoiceUri(lang);
-    const selection = selectIndianVoice(voices, lang, preferredUri);
-    options?.onWarning?.(selection.warning);
-
-    // Do not silently pick a foreign-sounding voice when browser voices are loaded and none match
-    if (voices.length > 0 && !selection.voice && !options?.allowGenericFallback) {
+  const synth = window.speechSynthesis;
+  const run = (voices: SpeechSynthesisVoice[]) => {
+    if (!current()) return;
+    const { voice, warning } = selectIndianVoice(voices, lang, chosen);
+    options?.onWarning?.(warning);
+    if (!voice) {
       done(false);
       return;
     }
-
-    const spokenText = selection.voice
-      ? prepareSpeechText(trimmed, lang, selection.voice.lang)
-      : trimmed;
-
-    const chunks = splitIntoSentences(spokenText);
-    const utterLang = selection.voice?.lang || selection.bcp47 || SPEECH_LANG_MAP[lang];
-
-    chunks.forEach((chunk, index) => {
+    const chunks = splitIntoSentences(prepareSpeechText(text, lang, voice.lang));
+    chunks.forEach((chunk, i) => {
       const utter = new SpeechSynthesisUtterance(chunk);
-      utter.lang = utterLang;
-      if (selection.voice) utter.voice = selection.voice;
+      utter.lang = voice.lang;
+      utter.voice = voice;
       utter.rate = rate;
-      utter.pitch = 1.0;
-
-      const isLast = index === chunks.length - 1;
-      utter.onend = () => {
-        if (myGen !== speechGeneration) return;
-        if (isLast) done(true);
-      };
-      utter.onerror = () => {
-        if (myGen !== speechGeneration) return;
-        done(false);
-      };
-      // Enqueue natively into browser SpeechSynthesis queue (no artificial onend delays or cancel() calls!)
-      synth.speak(utter);
+      utter.onend = () => i === chunks.length - 1 && done(true);
+      utter.onerror = () => done(false);
+      synth.speak(utter); // the browser's own queue: no pause between sentences
     });
+  };
+  try {
+    if (synth.paused) synth.resume();
+    // The list is empty until the browser has loaded it. Speaking then uses the system voice,
+    // which is usually American, so wait for the list instead.
+    const voices = synth.getVoices();
+    if (voices.length > 0) run(voices);
+    else void waitForVoicesReady().then(run);
   } catch {
     done(false);
   }

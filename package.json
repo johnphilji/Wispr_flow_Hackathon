@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "voice": "node scripts/prepare-voice.mjs",
+    "predev": "npm run voice",
+    "prebuild": "npm run voice",
     "dev": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start -H 0.0.0.0",
@@ -19,6 +22,7 @@
     "dexie": "^4.4.7",
     "lucide-react": "^1.83.0",
     "next": "14.2.29",
+    "onnxruntime-web": "^1.31.1",
     "react": "^18",
     "react-dom": "^18"
   },
@@ -30,6 +34,7 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "autoprefixer": "^10",
+    "esbuild": "^0.28.2",
     "eslint": "^8",
     "eslint-config-next": "14.2.29",
     "fake-indexeddb": "^6.2.9",

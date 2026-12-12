@@ -13,7 +13,9 @@ import { Chip } from "@/components/ui";
 import { transact } from "@/lib/db/localStore";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
 import { dueReason } from "@/lib/dueLabels";
-import { buildDueList } from "@/lib/dueList";
+import { currentWorklist } from "@/lib/worklist";
+import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
+import { setVillageMode } from "@/lib/villageMode";
 import { getPendingFollowUps, listFollowUps } from "@/lib/followups";
 import { connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
 import { afterCreated, isEcho, respond, type GuideContext, type GuideReply, type Pending } from "@/lib/guide/guide";
@@ -25,6 +27,7 @@ import { listRecords } from "@/lib/storage";
 import type { FieldKey, HouseholdProfile } from "@/lib/types";
 import { useVoiceSession } from "@/lib/useVoiceSession";
 import { loadVisitSession } from "@/lib/visitSession";
+import { getForm, pick } from "@/lib/forms/schemas";
 
 /** Lets the loudspeaker fall silent before the microphone opens. */
 const MIC_DELAY_MS = 300;
@@ -61,7 +64,7 @@ function describePrevious(h: HouseholdProfile, t: Translations): string | null {
   if (!visit) return null;
   const v = visit.values ?? {};
   const parts: string[] = [];
-  const add = (key: FieldKey, value: string | undefined) => value && parts.push(`${t.fields[key]}: ${value}.`);
+  const add = (key: FieldKey, value: string | undefined) => value && parts.push(`${t.fields[key]} ${value}`);
   add("pregnancy_month", v.pregnancy_month?.toString());
   add("weight_kg", v.weight_kg === undefined ? undefined : `${v.weight_kg} kg`);
   add("iron_given", v.iron_given === undefined ? undefined : v.iron_given ? t.values.yes : t.values.no);
@@ -70,7 +73,7 @@ function describePrevious(h: HouseholdProfile, t: Translations): string | null {
   const open = getPendingFollowUps(h.id).map((f) => f.title);
   return [
     t.guide.previous(h.name, formatDisplayDate(v.visit_date ?? visit.visit_date ?? visit.created_at.slice(0, 10))),
-    ...parts,
+    parts.length > 0 ? `${parts.join(", ")}.` : "", // one sentence, not a list of fragments
     open.length > 0 ? t.guide.previousOpen(open.slice(0, 3)) : "",
   ]
     .filter(Boolean)
@@ -140,7 +143,7 @@ export function VoiceGuide() {
     if (!text) return done();
     setPhase(as);
     // Some browsers never report the end of speech.
-    timerRef.current = setTimeout(done, 4000 + text.length * 120);
+    timerRef.current = setTimeout(done, 9000 + text.length * 150);
     speak(text, lang, done);
   }
 
@@ -149,14 +152,21 @@ export function VoiceGuide() {
     const households = listHouseholds();
     const focusId = actions.householdId ?? focusRef.current;
     const draft = loadVisitSession();
+    const safety = safetyCopy(lang);
     return {
       copy: g,
       households,
-      items: buildDueList({ households, records: listRecords(), followUps: listFollowUps(), todayIso: todayISO() }),
+      items: currentWorklist(),
       focus: focusId ? getHousehold(focusId) : null,
       lastSaid: lastSaidRef.current,
       describePrevious: (h) => describePrevious(h, t),
-      itemLine: (i) => `${i.household_name}: ${dueReason(i, t)}.`,
+      formName: (id) => pick(getForm(id)!.label, lang),
+      itemLine: (i) =>
+        i.priority
+          ? `${i.household_name}: ${spokenReasons(i.priority.hits, lang)}. ${i.priority.referred ? safety.notSeen : safety.notReferred}.`
+          : `${i.household_name}: ${dueReason(i, t)}.`,
+      safety,
+      referSummary: actions.refer?.summary ?? null,
       draft: draft && {
         householdId: draft.householdId,
         name: draft.householdId ? getHousehold(draft.householdId)?.name ?? null : null,
@@ -213,6 +223,20 @@ export function VoiceGuide() {
           else router.push(`/visit?householdId=${encodeURIComponent(e.householdId)}&listen=1`);
         });
         return;
+      case "form": {
+        if (e.householdId) focusRef.current = e.householdId;
+        const query = new URLSearchParams({ form: e.form, listen: "1" });
+        if (e.householdId) query.set("householdId", e.householdId);
+        say(r.say, "speaking", () => {
+          close();
+          router.push(`/record?${query}`);
+        });
+        return;
+      }
+      case "back":
+        keepForNextPage(r);
+        router.back();
+        break;
       case "create_household": {
         setPhase("executing");
         try {
@@ -232,10 +256,25 @@ export function VoiceGuide() {
         const saved = (await actions.save?.()) ?? false;
         const line = saved ? t.off.sync.savedHere : g.notSaved;
         show({ say: line, pending: null });
-        if (saved) keepForNextPage({ say: line, pending: null }); // the record page opens next
+        if (saved && pathname.startsWith("/visit")) keepForNextPage({ say: line, pending: null }); // the record page opens next
         say(line, "speaking", saved ? close : listen);
         return;
       }
+      case "refer": {
+        setPhase("executing");
+        const made = (await actions.refer?.create()) ?? false;
+        const line = made ? safetyCopy(lang).made : safetyCopy(lang).failed;
+        show({ say: line, pending: null });
+        say(line, "speaking", made ? close : listen); // the slip is on screen now
+        return;
+      }
+      case "offline":
+        if (!setVillageMode(e.on)) {
+          show({ say: t.off.store.writeFailed, pending: null });
+          say(t.off.store.writeFailed, "speaking");
+          return;
+        }
+        break;
       case "confirm_date":
         actions.saveBlocked?.confirm?.();
         // The screen updates first; then ask about saving (or the next open point).

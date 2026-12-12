@@ -7,7 +7,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Plus, Table2 } from "lucide-react";
+import { safetyCopy } from "@/lib/clinical/copy";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { InputModeTag } from "@/components/InputModeTag";
 import { listRecords } from "@/lib/storage";
@@ -81,6 +82,10 @@ export default function RegistersPage() {
             <h1 className="page-title">{t.registerList.title}</h1>
             <p className="page-meta">{t.registerList.showing(filtered.length)}</p>
           </div>
+          <Link href="/registers/pregnancy" className="btn-secondary gap-2 !min-h-[48px] !mt-3" style={{ textDecoration: "none" }}>
+            <Table2 size={17} aria-hidden="true" />
+            {safetyCopy(lang).registerTitle} · CSV
+          </Link>
         </div>
 
         <div className="seg" role="group" aria-label={t.registerList.title}>

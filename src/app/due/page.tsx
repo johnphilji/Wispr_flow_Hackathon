@@ -6,20 +6,23 @@
 
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Check, ClipboardList, MapPin, Mic, Printer, Square, Volume2 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { WorklistVoice } from "@/components/WorklistVoice";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { listHouseholds } from "@/lib/households";
-import { listRecords } from "@/lib/storage";
-import { listFollowUps, updateFollowUpStatus } from "@/lib/followups";
+import { updateFollowUpStatus } from "@/lib/followups";
+import { currentWorklist } from "@/lib/worklist";
+import { PriorityStrip } from "@/components/PriorityStrip";
+import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
 import {
-  buildDueList,
   countByBucket,
   groupByVillage,
+  priorityItems,
   type DueBucket,
   type DueItem,
 } from "@/lib/dueList";
@@ -28,7 +31,7 @@ import { householdHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
 import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
-import type { AppLang } from "@/lib/lang";
+import { canSpeak as speechAvailable, speak, stopSpeaking } from "@/lib/speak";
 import type { HouseholdProfile } from "@/lib/types";
 
 type Tab = "today" | "week" | "all";
@@ -39,9 +42,16 @@ const TAB_BUCKETS: Record<Tab, readonly DueBucket[]> = {
   all: ["overdue", "today", "week", "later", "no_date"],
 };
 
-const SPEECH_LANG: Record<AppLang, string> = { hi: "hi-IN", hinglish: "hi-IN", en: "en-IN", mr: "mr-IN", kn: "kn-IN" };
-
 export default function DueListPage() {
+  return (
+    <Suspense fallback={null}>
+      <DueListInner />
+    </Suspense>
+  );
+}
+
+function DueListInner() {
+  const onlyFirst = useSearchParams()?.get("tab") === "priority";
   const [lang] = useAppLang();
   const t = getTranslations(lang);
   const d = t.ops.due;
@@ -61,23 +71,14 @@ export default function DueListPage() {
     setToday(now);
     const all = listHouseholds();
     setHouseholds(all);
-    setItems(
-      buildDueList({
-        households: all,
-        records: listRecords(),
-        followUps: listFollowUps(),
-        todayIso: now,
-      })
-    );
+    setItems(currentWorklist());
     setLoaded(true);
   }, []);
 
   useLocalData(refresh);
   useEffect(() => {
-    setCanSpeak("speechSynthesis" in window);
-    return () => {
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    };
+    setCanSpeak(speechAvailable());
+    return stopSpeaking;
   }, []);
 
   const counts = useMemo(() => countByBucket(items), [items]);
@@ -99,27 +100,25 @@ export default function DueListPage() {
   }
 
   function handleReadAloud() {
-    if (!canSpeak) return;
-    const synth = window.speechSynthesis;
     if (speaking) {
-      synth.cancel();
+      stopSpeaking();
       setSpeaking(false);
       return;
     }
     const todays = items.filter((it) => it.bucket === "overdue" || it.bucket === "today");
+    const c = safetyCopy(lang);
+    const first = priorityItems(items);
     const lines = [d.readAloudIntro(todays.length)];
+    if (first.length) lines.push(`${c.first}.`);
+    for (const it of first) {
+      lines.push(`${it.household_name}: ${spokenReasons(it.priority!.hits, lang)}. ${it.priority!.referred ? c.notSeen : c.notReferred}.`);
+    }
     for (const g of groupByVillage(todays)) {
       if (g.village) lines.push(g.village + ".");
       for (const it of g.items) lines.push(`${it.household_name}: ${dueReason(it, t)}.`);
     }
-    const utter = new SpeechSynthesisUtterance(lines.join(" "));
-    utter.lang = SPEECH_LANG[lang];
-    utter.rate = 0.9;
-    utter.onend = () => setSpeaking(false);
-    utter.onerror = () => setSpeaking(false);
-    synth.cancel();
-    synth.speak(utter);
     setSpeaking(true);
+    speak(lines.join(" "), lang, () => setSpeaking(false));
   }
 
   const monthLabel = today ? formatDisplayDate(today).slice(3) : "";
@@ -162,6 +161,8 @@ export default function DueListPage() {
         </section>
 
         {loaded && <WorklistVoice items={items} households={households} />}
+
+        {loaded && <PriorityStrip items={items} showEmpty={onlyFirst} />}
 
         <div className="no-print flex flex-wrap items-center gap-2">
           <div className="seg" role="group">

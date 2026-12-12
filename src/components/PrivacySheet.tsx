@@ -10,6 +10,7 @@ import { useSync, wipeDevice } from "@/lib/sync/manager";
 import { DEMO_SEEDED_KEY } from "@/lib/demo-seed";
 import { clearVisitSession } from "@/lib/visitSession";
 import { getTranslations, useAppLang } from "@/lib/i18n";
+import { forgetWorker } from "@/lib/worker";
 
 interface PrivacySheetProps {
   open: boolean;
@@ -31,6 +32,7 @@ export function PrivacySheet({ open, onClose, onDataDeleted }: PrivacySheetProps
     try {
       await wipeDevice();
       clearVisitSession();
+      forgetWorker();
       localStorage.setItem(DEMO_SEEDED_KEY, "1");
     } catch {
       setDeleteFailed(true);

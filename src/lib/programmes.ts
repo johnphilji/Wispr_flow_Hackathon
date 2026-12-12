@@ -31,6 +31,7 @@ const KN_LABELS: Partial<Record<ActivityModule, string>> = {
   communicable: "ಸಾಂಕ್ರಾಮಿಕ ರೋಗ (TB/ಮಲೇರಿಯಾ)",
   adolescent_social: "ಕಿಶೋರ ಮತ್ತು ಸಾಮಾಜಿಕ ಆರೋಗ್ಯ",
   nutrition_wash: "ಪೋಷಣೆ ಮತ್ತು ಸ್ವಚ್ಛತೆ",
+  general: "ಸಾಮಾನ್ಯ ಕಾಯಿಲೆ",
 };
 
 interface RawProgrammeDef {
@@ -113,6 +114,7 @@ const RAW_PROGRAMMES: RawProgrammeDef[] = [
       mr: "लसीची पात्रता व अधिकृत नोंद ANM व MCP कार्ड / U-WIN नुसार राहते.",
     },
     subtypes: [
+      { id: "child_checkup", label: { hi: "Baccha aur teekakaran visit", en: "Child and immunisation visit", mr: "बालक व लसीकरण भेट" } },
       { id: "due_reminder", label: { hi: "Due dose mobilization", en: "Due-dose mobilisation", mr: "लसीकरण बोलावणे" } },
       { id: "session_attended", label: { hi: "Session upasthiti", en: "VHSND session attended", mr: "सत्रास उपस्थिती" } },
       { id: "missed_followup", label: { hi: "Chhoota teeka follow-up", en: "Missed-dose follow-up", mr: "राहिला डोस पाठपुरावा" } },
@@ -218,6 +220,21 @@ const RAW_PROGRAMMES: RawProgrammeDef[] = [
       { id: "growth_referral", label: { hi: "AWW growth concern referral", en: "Growth concern referral", mr: "वाढ चिंता संदर्भ" } },
       { id: "wash_hygiene", label: { hi: "Paani & safai (WASH)", en: "Safe water & WASH awareness", mr: "पाणी व स्वच्छता जनजागृती" } },
     ],
+  },
+  {
+    module: "general",
+    label: { hi: "Aam bimari", en: "General illness", mr: "सामान्य आजार" },
+    subtitles: {
+      hi: "Bukhar, khansi, dast aur ulti – jo bataya gaya wahi likha jata hai",
+      en: "Fever, cough, loose motion and vomiting, recorded as reported",
+      mr: "ताप, खोकला, जुलाब आणि उलटी – जसे सांगितले तसे नोंदवले जाते",
+    },
+    boundaryNote: {
+      hi: "App koi bimari ya dawai nahi batata. Faisla ANM/CHO/MO ka hai.",
+      en: "The app names no illness and no medicine. That stays with ANM/CHO/MO.",
+      mr: "ॲप आजार किंवा औषध सांगत नाही. निर्णय ANM/CHO/MO घेतात.",
+    },
+    subtypes: [{ id: "illness_visit", label: { hi: "Bimari ki visit", en: "Illness visit", mr: "आजार भेट" } }],
   },
 ];
 

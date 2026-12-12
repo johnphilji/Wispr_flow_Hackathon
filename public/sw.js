@@ -9,7 +9,7 @@
  * - Offline speech models live in their own cache and are only removed by the worker.
  */
 
-const CACHE_VERSION = "v11";
+const CACHE_VERSION = "v14";
 const CACHE_NAME = `asha-saathi-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const MAX_RUNTIME_ENTRIES = 350;
@@ -24,7 +24,9 @@ const PRECACHE_PAGES = [
   "/households",
   "/households/view",
   "/programmes",
+  "/record",
   "/referrals",
+  "/referrals/slip",
   "/community",
   "/worklog",
   "/more",
@@ -32,6 +34,7 @@ const PRECACHE_PAGES = [
   "/followups",
   "/registers",
   "/registers/view",
+  "/registers/pregnancy",
   "/due",
   "/data",
   "/stress-test",
@@ -223,7 +226,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/models/")) return; // large; the app keeps its own verified copy
+  if (/^\/(?:models|voices)\//.test(url.pathname)) return; // large; the app keeps its own verified copy
   if (isRscRequest(request, url)) return; // let Next.js fall back cleanly to a full navigation
 
   if (request.mode === "navigate") {

@@ -12,7 +12,11 @@ import type { FieldKey, FieldMeta, VisitDraft, VisitValues } from "./types";
 import type { Mention } from "./live/types";
 import { todayISO, addDaysISO } from "./dates";
 import { groundTemporal } from "./live/grounder";
+import { implausible } from "./plausible";
+import { lmpSpans, monthFromWeeks, weeksMentions } from "./clinical/pregnancy";
 import {
+  COMPOUND_NUMBER,
+  repairHeard,
   convertDevanagariDigits,
   DECIMAL_WORDS,
   HINDI_NUMBER_WORDS,
@@ -45,7 +49,7 @@ function buildSearchString(orig: string): string {
     const low = ch.toLowerCase();
     out += low.length === 1 ? low : ch;
   }
-  return out;
+  return repairHeard(out);
 }
 
 function isRoman(word: string): boolean {
@@ -83,7 +87,7 @@ const ORDINAL_WORDS_PATTERN = Object.keys(HINDI_ORDINALS)
 
 const FRAC_PREFIX = "(?:sawa|सवा|saadhe|sadhe|साढ़े|साढे|paune|पौने)";
 const FRAC_STANDALONE = "(?:dhai|ढाई|dedh|डेढ़|डेढ)";
-const PLAIN_NUMBER = `(?:\\d+(?:\\.\\d+)?|${NUMBER_WORDS_PATTERN})`;
+const PLAIN_NUMBER = `(?:\\d+(?:\\.\\d+)?|${COMPOUND_NUMBER}|${NUMBER_WORDS_PATTERN})`;
 /** Any spoken or written number, including fractions and "10 point 5". No capture groups. */
 const NUM_EXPR = `(?:${PLAIN_NUMBER}\\s+(?:${DECIMAL_WORDS})\\s+${PLAIN_NUMBER}|${FRAC_PREFIX}\\s+${PLAIN_NUMBER}|${FRAC_STANDALONE}|${PLAIN_NUMBER})`;
 
@@ -97,23 +101,83 @@ const MONTH_EXPR =
   `(?!\\s+(?:baad|bad|pehle|pahle|ago|later|बाद|पहले|नंतर|पूर्वी))`;
 
 const WEIGHT_WORDS = "wajan|vajan|vazan|weight|wt|वजन|वज़न";
-const HB_WORDS = "hb|hemoglobin|haemoglobin|हीमोग्लोबिन|हिमोग्लोबिन|एचबी";
+const HB_WORDS = "hb|hemoglobin|haemoglobin|हीमोग्लोबिन|हिमोग्लोबिन|हीमोग्लोबीन|हेमोग्लोबिन|एचबी";
 const IRON_WORDS = "iron|आयरन|folic|ifa|goli|गोली|tablets?|लोहाच्या|गोळ्या|गोळी";
 /** Small words that may sit between a field name and its number ("wajan aaj 54"). */
-const FIELD_FILLER = "(?:\\s*(?:hai|है|is|was|aahe|आहे|का|ab|abhi|aaj|अब|आज|:|-)(?=[\\s:\\d-]))*";
+const FIELD_FILLER = "(?:\\s*(?:hai|है|is|was|to|aahe|आहे|का|ab|abhi|aaj|अब|आज|:|-)(?=[\\s:\\d-]))*";
+
+/**
+ * What the offline recogniser writes for "weight" and "hemoglobin" (heard by playing real sound to
+ * it). Read only directly before a number, and never "wait 30 minutes".
+ */
+const WEIGHT_HEARD = `wait(?=${FIELD_FILLER}\\s*${NUM_EXPR}${WORD_END}(?!\\s*(?:minutes?|mins?|hours?|days?|weeks?|seconds?)))`;
+const HB_HEARD = "he\\s+(?:may|more|mow|mo)\\s+(?:globe|glob|globin)(?:\\s+(?:and|in|an)(?=\\s))?";
 
 const WEIGHT_PATTERNS = [
-  `(${NUM_EXPR})\\s*(?:kilo|kg|किलो|किग्रा)(?=\\s|,|।|\\.|$)`,
-  `(?:${WEIGHT_WORDS})${FIELD_FILLER}\\s*(${NUM_EXPR})${WORD_END}`,
+  `(${NUM_EXPR})\\s*(?:kilos?|kilograms?|k\\s?g|किलो|किलोग्राम|किग्रा)(?=\\s|,|।|\\.|$)`,
+  `(?:${WEIGHT_WORDS}|${WEIGHT_HEARD})${FIELD_FILLER}\\s*(${NUM_EXPR})${WORD_END}`,
 ];
-const HB_NUMBER_PATTERN = `(?:${HB_WORDS})${FIELD_FILLER}\\s*(${NUM_EXPR})${WORD_END}`;
+const HB_NUMBER_PATTERN = `(?:${HB_WORDS}|${HB_HEARD})${FIELD_FILLER}\\s*(${NUM_EXPR})${WORD_END}`;
 
 const IRON_PATTERN =
-  `(?:${IRON_WORDS})(?:[^।.\\n]{0,45}?\\s)(?:diye|diya|di|दिए|दिया|दी|given|दिल्या|दिली|दिले)${WORD_END}` +
-  `(?:\\s+(?:nahin|nahi|नहीं|नाहीत|नाही)${WORD_END})?(?:\\s+(?:hain|hai|हैं|है|आहेत|आहे))?`;
-const IRON_NEGATION = /(?:^|\s)(?:nahi|nahin|na|not|नहीं|न|नाही|नाहीत)(?:\s|$)/i;
+  `(?:${IRON_WORDS})(?:[^।.\\n]{0,45}?\\s)(?:diye|diya|di|दिए|दिया|दी|given|दिल्या|दिली|दिले|le\\s+rahi|kha\\s+rahi|leti|khati|ले\\s+रही|खा\\s+रही|लेती|खाती|घेते|घेत)${WORD_END}` +
+  `(?:\\s+(?:nahin|nahi|नहीं|नाहीत|नाही)${WORD_END})?(?:\\s+(?:hain|hai|हैं|है|आहेत|आहे))?` +
+  // English puts the verb first: "taking iron tablets", "is not taking her iron"
+  `|(?:(?:not|stopped)\\s+)?(?:taking|takes)\\s+(?:(?:her|the)\\s+)?(?:iron|ifa|folic)(?:\\s+(?:and\\s+folic\\s+acid|tablets?))*`;
+const IRON_NEGATION = /(?:^|\s)(?:nahi|nahin|na|not|stopped|नहीं|न|नाही|नाहीत)(?:\s|$)/i;
 
-const BP_PATTERN = "(?:^|[^\\d/])((\\d{2,3})\\s*(?:\\/|by|bata|बाय|बटा)\\s*(\\d{2,3}))(?![\\d/])";
+const BP_WORDS = "b\\s?\\.?p|blood\\s+pressure|बीपी|बी\\s+पी|ब्लड\\s+प्रेशर|रक्तदाब";
+/** Also "one forty eight", as people read a BP machine. */
+const BP_NUMBER = `(?:\\d{2,3}|one\\s+(?:${NUMBER_WORDS_PATTERN})(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?${WORD_END}|(?:${COMPOUND_NUMBER})|(?:${NUMBER_WORDS_PATTERN})${WORD_END})`;
+const BP_SEPARATOR = "\\/|by|bata|batta|upon|over|slash|par|pe|बाय|बटा|बट्टा|बाई|पर|ओवर|अपॉन|बता|पता";
+const BP_PAIR = `(?:^|[^\\d/a-z\\u0900-\\u0963])((${BP_NUMBER})\\s*(${BP_SEPARATOR})\\s*(${BP_NUMBER}))(?![\\d/])`;
+/** "BP 148 96", and "BP 400" on its own, which has to be asked about. */
+const BP_NAMED = `(?:^|[\\s,।.])(?:${BP_WORDS})${FIELD_FILLER}(?:\\s+(?:to|ko|को))?\\s*((${BP_NUMBER})(?:(?:\\s+(?:and|aur|और))?\\s+(${BP_NUMBER}))?)(?![\\d/])`;
+
+function bpNumber(raw: string): number | null {
+  const text = raw.trim();
+  const spoken = /^one\s+(.+)$/.exec(text);
+  const rest = spoken && !/^(?:hundred|sau)/.test(spoken[1]) ? parseHindiNumber(spoken[1]) : null;
+  return rest !== null && rest >= 10 && rest < 100 ? 100 + rest : parseHindiNumber(text);
+}
+
+/** "Sunita Devi, 32 weeks": a first name with Devi / Kumari / Bai … needs no "ke ghar" after it. */
+const TITLED_NAME = /(?:^|[\s,।.])([a-z]{3,}\s+(?:devi|kumari|bai|begum|khatoon|khatun|bibi)|[\u0900-\u0963]{2,}\s+(?:देवी|कुमारी|बाई|बेगम|खातून|बीबी))(?![a-z\u0900-\u0963])/;
+function titledName(norm: string): { start: number; end: number } | null {
+  const m = TITLED_NAME.exec(norm);
+  if (!m || NAME_STOPWORDS.has(m[1].split(/\s+/)[0]) || /^(?:i\s+am|asha)/.test(m[1])) return null;
+  const end = m.index + m[0].length;
+  const start = end - m[1].length;
+  // The worker saying who she is
+  return /(?:^|\s)(?:main|mai|i\s+am|asha|मैं|आशा|मी)\s+$/.test(norm.slice(0, start)) ? null : { start, end };
+}
+const titleCase = (name: string) => name.split(/\s+/).map(capitaliseRomanName).join(" ");
+
+/** Every blood pressure said, written "148/96"; a single number stays "400" and is asked about. */
+function findBloodPressure(norm: string): Array<{ value: string; start: number; end: number }> {
+  const out: Array<{ value: string; start: number; end: number }> = [];
+  for (const m of Array.from(norm.matchAll(new RegExp(BP_PAIR, "gi")))) {
+    const [upper, lower] = [bpNumber(m[2]), bpNumber(m[4])];
+    if (upper === null || lower === null || lower < 10) continue;
+    const value = `${upper}/${lower}`;
+    // "par" joins other things too ("120 par 80 log"), so it needs the words "BP" before it.
+    if (/^(?:par|pe|पर)$/.test(m[3]) && !new RegExp(`(?:${BP_WORDS})[^।.]{0,25}$`).test(norm.slice(0, m.index! + 1))) continue;
+    if (!/^(?:\/|by|bata|बाय|बटा)$/.test(m[3]) && implausible("blood_pressure", value)) continue;
+    const end = m.index! + m[0].length;
+    out.push({ value, start: end - m[1].length, end });
+  }
+  for (const m of Array.from(norm.matchAll(new RegExp(BP_NAMED, "gi")))) {
+    const end = m.index! + m[0].length;
+    const start = end - m[1].length;
+    if (out.some((o) => start < o.end && o.start < end)) continue;
+    const [upper, lower] = [bpNumber(m[2]), m[3] ? bpNumber(m[3]) : null];
+    if (upper === null) continue;
+    const pair = `${upper}/${lower}`;
+    if (lower !== null && !implausible("blood_pressure", pair)) out.push({ value: pair, start, end });
+    else if (upper >= 50) out.push({ value: String(upper), start, end: start + m[2].length });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
 
 /** Words that name the next visit, so a nearby date can be read as the future. */
 export const NEXT_VISIT_WORDS =
@@ -129,7 +193,7 @@ export const UNKNOWN_PATTERN =
 const UNKNOWN_FIELDS: Array<{ field: FieldKey; words: string }> = [
   { field: "weight_kg", words: WEIGHT_WORDS },
   { field: "hemoglobin", words: HB_WORDS },
-  { field: "blood_pressure", words: "bp|blood\\s+pressure|बीपी|रक्तदाब" },
+  { field: "blood_pressure", words: BP_WORDS },
   { field: "pregnancy_month", words: "mahina|month|महीना|महिना" },
   { field: "iron_given", words: IRON_WORDS },
   {
@@ -234,6 +298,12 @@ export function extractDraft(
     }
     if (values.woman_name) break;
   }
+  const titled = values.woman_name ? null : titledName(norm);
+  if (titled) {
+    const phrase = orig.slice(titled.start, titled.end);
+    values.woman_name = titleCase(phrase);
+    meta.woman_name = { status: "extracted", source_phrase: phrase };
+  }
 
   // 3. pregnancy_month (use last match to honour self-corrections like "saatva mahina nahi, aathva mahina")
   const monthRegex = new RegExp(MONTH_EXPR, "gi");
@@ -255,6 +325,12 @@ export function extractDraft(
         note: parsed < 1 || parsed > 9 ? "Typo check: month outside 1–9" : undefined,
       };
     }
+  }
+
+  const weeks = weeksMentions(norm).pop();
+  if (values.pregnancy_month === undefined && weeks) {
+    values.pregnancy_month = monthFromWeeks(weeks.weeks);
+    meta.pregnancy_month = { status: "extracted", source_phrase: orig.slice(weeks.start, weeks.end) };
   }
 
   // 4. weight_kg (use last match to honour self-corrections)
@@ -297,7 +373,7 @@ export function extractDraft(
 
   // 6. hemoglobin
   const hbNotCheckedRegex =
-    /(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन)[^।.\n]{0,40}?(?:(?:check|jaanch)\s+nahi(?:\s+(?:hua|hui|kiya|ki))?|nahi\s+(?:hua|hui|kiya)|not\s+(?:checked|done)|(?:जांच\s+)?नहीं\s+(?:हुआ|हुई|किया))/i;
+    /(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन|हिमोग्लोबिन|हीमोग्लोबीन|हेमोग्लोबिन)[^।.\n]{0,40}?(?:(?:check|jaanch)\s+nahi(?:\s+(?:hua|hui|kiya|ki))?|nahi\s+(?:hua|hui|kiya)|not\s+(?:checked|done)|(?:जांच\s+)?नहीं\s+(?:हुआ|हुई|किया))/i;
   const hbNotCheckedMatch = hbNotCheckedRegex.exec(norm);
   if (hbNotCheckedMatch) {
     values.hemoglobin = "not_recorded";
@@ -316,7 +392,7 @@ export function extractDraft(
       if (val !== null) {
         values.hemoglobin = val;
         meta.hemoglobin = {
-          status: "extracted",
+          status: implausible("hemoglobin", val) ? "needs_check" : "extracted",
           source_phrase: orig.slice(hbMatch.index, hbMatch.index + hbMatch[0].length),
         };
       }
@@ -387,13 +463,13 @@ export function extractDraft(
   }
 
   // 8. blood_pressure (optional NNN/NN)
-  const bpMatch = new RegExp(BP_PATTERN, "i").exec(norm);
-  if (bpMatch) {
-    const bpStart = bpMatch.index + bpMatch[0].length - bpMatch[1].length;
-    values.blood_pressure = `${bpMatch[2]}/${bpMatch[3]}`;
+  const readings = findBloodPressure(norm);
+  const reading = readings[readings.length - 1];
+  if (reading) {
+    values.blood_pressure = reading.value;
     meta.blood_pressure = {
-      status: "extracted",
-      source_phrase: orig.slice(bpStart, bpStart + bpMatch[1].length),
+      status: implausible("blood_pressure", reading.value) ? "needs_check" : "extracted",
+      source_phrase: orig.slice(reading.start, reading.end),
     };
   }
 
@@ -417,7 +493,11 @@ export function extractDraft(
 export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   void lang;
   const orig = text;
-  const norm = buildSearchString(orig);
+  // The date of the last period is neither the last visit nor the next one.
+  const norm = lmpSpans(buildSearchString(orig)).reduce(
+    (text, [start, end]) => text.slice(0, start) + " ".repeat(end - start) + text.slice(end),
+    buildSearchString(orig)
+  );
   const mentions: Mention[] = [];
 
   // 1. woman_name mentions
@@ -464,6 +544,12 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
     }
   }
 
+  const titled = mentions.length === 0 ? titledName(norm) : null;
+  if (titled) {
+    const phrase = orig.slice(titled.start, titled.end);
+    mentions.push({ field: "woman_name", kind: "typed", value: titleCase(phrase), ...titled, phrase });
+  }
+
   // 2. pregnancy_month mentions
   const monthRegex = new RegExp(MONTH_EXPR, "gi");
   let mm: RegExpExecArray | null;
@@ -477,6 +563,20 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
         start: mm.index,
         end: mm.index + mm[0].length,
         phrase: orig.slice(mm.index, mm.index + mm[0].length),
+      });
+    }
+  }
+
+  // "32 weeks" gives the month, unless the month itself was said
+  if (!mentions.some((m) => m.field === "pregnancy_month")) {
+    for (const w of weeksMentions(norm)) {
+      mentions.push({
+        field: "pregnancy_month",
+        kind: "typed",
+        value: monthFromWeeks(w.weeks),
+        start: w.start,
+        end: w.end,
+        phrase: orig.slice(w.start, w.end),
       });
     }
   }
@@ -521,7 +621,7 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
 
   // 5. hemoglobin mentions
   const hbNotCheckedRe =
-    /(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन)[^।.\n]{0,40}?(?:(?:check|jaanch)\s+nahi(?:\s+(?:hua|hui|kiya|ki))?|nahi\s+(?:hua|hui|kiya)|not\s+(?:checked|done)|(?:जांच\s+)?नहीं\s+(?:हुआ|हुई|किया))/gi;
+    /(?:hb|hemoglobin|haemoglobin|हीमोग्लोबिन|हिमोग्लोबिन|हीमोग्लोबीन|हेमोग्लोबिन)[^।.\n]{0,40}?(?:(?:check|jaanch)\s+nahi(?:\s+(?:hua|hui|kiya|ki))?|nahi\s+(?:hua|hui|kiya)|not\s+(?:checked|done)|(?:जांच\s+)?नहीं\s+(?:हुआ|हुई|किया))/gi;
   let hbn: RegExpExecArray | null;
   while ((hbn = hbNotCheckedRe.exec(norm)) !== null) {
     mentions.push({
@@ -550,19 +650,8 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
   }
 
   // 6. blood_pressure mentions
-  const bpRe = new RegExp(BP_PATTERN, "gi");
-  let bpm: RegExpExecArray | null;
-  while ((bpm = bpRe.exec(norm)) !== null) {
-    const end = bpm.index + bpm[0].length;
-    const start = end - bpm[1].length;
-    mentions.push({
-      field: "blood_pressure",
-      kind: "typed",
-      value: `${bpm[2]}/${bpm[3]}`,
-      start,
-      end,
-      phrase: orig.slice(start, end),
-    });
+  for (const { value, start, end } of findBloodPressure(norm)) {
+    mentions.push({ field: "blood_pressure", kind: "typed", value, start, end, phrase: orig.slice(start, end) });
   }
 
   // 6b. Explicit "<field> nahi pata" (the hemoglobin rule above already covers "check nahi hua")

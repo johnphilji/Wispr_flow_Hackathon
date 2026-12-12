@@ -32,6 +32,9 @@ import {
   UIP_REFERENCE_MILESTONES,
 } from "@/lib/programmes";
 import { createReferral } from "@/lib/referrals";
+import { describeFields, formCopy } from "@/lib/forms/copy";
+import { FORMS } from "@/lib/forms/schemas";
+import { recordFormHref } from "@/lib/routes";
 import { useVoiceSession } from "@/lib/useVoiceSession";
 import type { ActivityModule, HouseholdProfile, InputMode, MemberProfile, UniversalActivity } from "@/lib/types";
 
@@ -94,6 +97,7 @@ function ProgrammesInner() {
   }, [searchParams]);
 
   const def = getProgrammeDef(activeMod);
+  const voiceForm = FORMS.find((f) => f.module === activeMod);
   useEffect(() => {
     setSubtype(def.subtypes[0]?.id ?? "general");
     setPrivateSensitive(Boolean(def.sensitiveByDefault));
@@ -200,7 +204,13 @@ function ProgrammesInner() {
               {revealPrivate ? <EyeOff size={15} /> : <Eye size={15} />}
               <span>{revealPrivate ? "Hide private" : "Reveal private"}</span>
             </button>
-            <button type="button" onClick={() => setSheetOpen(true)} className="btn-accent min-h-[48px]">
+            {voiceForm && (
+              <Link href={recordFormHref(voiceForm.id)} className="btn-accent min-h-[48px]" style={{ textDecoration: "none" }}>
+                <Mic size={17} aria-hidden="true" />
+                <span>{formCopy(lang).title}</span>
+              </Link>
+            )}
+            <button type="button" onClick={() => setSheetOpen(true)} className={`${voiceForm ? "btn-secondary" : "btn-accent"} min-h-[48px]`}>
               <Plus size={17} />
               <span>{lang === "en" ? "Record Activity" : "Activity Darj Karein"}</span>
             </button>
@@ -273,6 +283,7 @@ function ProgrammesInner() {
                 act.private_sensitive,
                 revealPrivate
               );
+              const described = describeFields(act, lang);
               const flaggedKeys = Object.entries(act.fields).filter(([, v]) => Boolean(v));
               return (
                 <div key={act.id} className="card p-4 sm:p-5 space-y-2.5">
@@ -293,7 +304,17 @@ function ProgrammesInner() {
                     )}
                   </div>
 
-                  {flaggedKeys.length > 0 && (
+                  {described && (
+                    <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 m-0">
+                      {described.map((d) => (
+                        <div key={d.id} className="min-w-0">
+                          <dt className="text-[12px] text-ink-soft break-words">{d.label}</dt>
+                          <dd className="m-0 text-[14.5px] font-semibold text-ink break-words">{d.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {!described && flaggedKeys.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {flaggedKeys.map(([k, v]) => (
                         <span key={k} className="badge badge-grey">

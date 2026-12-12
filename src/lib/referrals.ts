@@ -66,6 +66,8 @@ export function createReferral(input: {
   status?: ReferralStatus;
   follow_up_date?: string;
   private_sensitive?: boolean;
+  flags?: ReferralRecord["flags"];
+  readings?: ReferralRecord["readings"];
   is_demo?: boolean;
 }): ReferralRecord {
   const now = new Date().toISOString();
@@ -89,6 +91,8 @@ export function createReferral(input: {
     status: safeStatus,
     follow_up_date: input.follow_up_date || undefined,
     private_sensitive: isPrivate || undefined,
+    flags: input.flags?.length ? input.flags : undefined,
+    readings: input.readings?.length ? input.readings : undefined,
     is_demo: input.is_demo || undefined,
     created_at: now,
     updated_at: now,

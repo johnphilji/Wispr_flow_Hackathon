@@ -53,6 +53,7 @@ export interface GuideCopy {
   overdue: (n: number) => string;
   week: (n: number) => string;
   opening: (what: string) => string;
+  goingBack: string;
   pages: Record<
     | "dashboard"
     | "followups"
@@ -113,11 +114,11 @@ const GUIDE_BASE = {
     typeHere: "Ya yahan likhein",
     send: "Bhejein",
     examplesTitle: "Aise bol sakti hain",
-    examples: ["Aaj ke pending kaam batao", "Sunita ka ghar kholo", "Visit shuru karo", "Naya ghar shuru karo"],
+    examples: ["Mera schedule batao", "Sabse pehle kahan jana hai", "Sunita ka ghar kholo", "Visit shuru karo", "Offline mode chalu karo"],
     yes: "Haan",
     no: "Nahi",
     greeting: "Namaste! Aaj aap kya karna chahti hain?",
-    help: "Aap bol sakti hain: aaj ke pending kaam batao, Sunita ka ghar kholo, pichhli visit batao, visit shuru karo, ya naya ghar shuru karo.",
+    help: "Aap bol sakti hain: aaj ke pending kaam batao, Sunita ka ghar kholo, pichhli visit batao, visit shuru karo, teekakaran kholo, navjat ka checkup, ya naya ghar shuru karo.",
     notUnderstood: "Yeh samajh nahi aaya. Jaise boliye: aaj ke pending kaam batao, ya Sunita ka ghar kholo.",
     nothingHeard: "Kuch sunai nahi diya. Mic dabakar boliye, ya likhiye.",
     paused: "Theek hai, ruk gayi.",
@@ -140,6 +141,7 @@ const GUIDE_BASE = {
     overdue: (n) => (n === 0 ? "Koi purana kaam baaki nahi hai." : n === 1 ? "1 purana kaam baaki hai." : `${n} purane kaam baaki hain.`),
     week: (n) => (n === 0 ? "Is hafte koi kaam nahi hai." : `Is hafte ${n} kaam ${n === 1 ? "hai" : "hain"}.`),
     opening: (w) => `${w} khol rahi hoon.`,
+    goingBack: "Wapas ja rahi hoon.",
     pages: {
       dashboard: "Dashboard",
       followups: "Follow-ups",
@@ -197,7 +199,7 @@ const GUIDE_BASE = {
     typeHere: "Or type here",
     send: "Send",
     examplesTitle: "You can say",
-    examples: ["What is due today", "Open Sunita's house", "Start visit", "New household"],
+    examples: ["Read my schedule", "Open high risk patients", "Start Sunita's checkup", "Offline mode on"],
     yes: "Yes",
     no: "No",
     greeting: "Hello! What would you like to do today?",
@@ -224,6 +226,7 @@ const GUIDE_BASE = {
     overdue: (n) => (n === 0 ? "Nothing is overdue." : `${n} overdue.`),
     week: (n) => (n === 0 ? "Nothing is due this week." : `${n} due this week.`),
     opening: (w) => `Opening ${w}.`,
+    goingBack: "Going back.",
     pages: {
       dashboard: "the dashboard",
       followups: "follow-ups",
@@ -281,7 +284,7 @@ const GUIDE_BASE = {
     typeHere: "किंवा इथे लिहा",
     send: "पाठवा",
     examplesTitle: "असे सांगू शकता",
-    examples: ["आजची कामे सांगा", "सुनीताचे घर उघडा", "भेट सुरू करा", "नवीन घर सुरू करा"],
+    examples: ["आजची कामे सांगा", "सुनीताचे घर उघडा", "भेट सुरू करा", "ऑफलाइन मोड सुरू करा"],
     yes: "हो",
     no: "नाही",
     greeting: "नमस्कार! आज तुम्हाला काय करायचे आहे?",
@@ -308,6 +311,7 @@ const GUIDE_BASE = {
     overdue: (n) => (n === 0 ? "एकही जुने काम बाकी नाही." : n === 1 ? "1 जुने काम बाकी आहे." : `${n} जुनी कामे बाकी आहेत.`),
     week: (n) => (n === 0 ? "या आठवड्यात एकही काम नाही." : `या आठवड्यात ${n} ${n === 1 ? "काम आहे" : "कामे आहेत"}.`),
     opening: (w) => `${w} उघडत आहे.`,
+    goingBack: "मागे जात आहे.",
     pages: {
       dashboard: "डॅशबोर्ड",
       followups: "फॉलो-अप",
@@ -399,6 +403,7 @@ const GUIDE_BASE = {
     overdue: (n) => (n === 0 ? "ಯಾವುದೇ ಹಳೆಯ ಕೆಲಸ ಬಾಕಿ ಇಲ್ಲ." : `${n} ಹಳೆಯ ಕೆಲಸ ಬಾಕಿ ಇದೆ.`),
     week: (n) => (n === 0 ? "ಈ ವಾರ ಯಾವುದೇ ಕೆಲಸ ಇಲ್ಲ." : `ಈ ವಾರ ${n} ಕೆಲಸಗಳಿವೆ.`),
     opening: (w) => `${w} ತೆರೆಯಲಾಗುತ್ತಿದೆ.`,
+    goingBack: "ಹಿಂದಕ್ಕೆ ಹೋಗುತ್ತಿದ್ದೇನೆ.",
     pages: {
       dashboard: "ಮುಖಪುಟ",
       followups: "ಫಾಲೋ-ಅಪ್",

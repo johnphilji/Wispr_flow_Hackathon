@@ -33,9 +33,12 @@ import { listHouseholds } from "@/lib/households";
 import { listFollowUps } from "@/lib/followups";
 import { listActivities } from "@/lib/activities";
 import { getOpenReferrals } from "@/lib/referrals";
+import { formCopy } from "@/lib/forms/copy";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
-import { buildDueList, countByBucket, type DueItem } from "@/lib/dueList";
+import { countByBucket, type DueItem } from "@/lib/dueList";
+import { currentWorklist } from "@/lib/worklist";
+import { PriorityStrip } from "@/components/PriorityStrip";
 import { bucketBadge, dueReason } from "@/lib/dueLabels";
 import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
 import { avatarTone, initials } from "@/lib/avatarTone";
@@ -147,7 +150,7 @@ export default function DashboardPage() {
     })
     .slice(0, 5);
 
-  const dueItems: DueItem[] = today ? buildDueList({ households, records, followUps, todayIso: today }) : [];
+  const dueItems: DueItem[] = today ? currentWorklist() : [];
   const dueCounts = countByBucket(dueItems);
   const agenda = dueItems.filter((it) => it.bucket === "overdue" || it.bucket === "today").slice(0, 5);
   const dueNow = dueCounts.today + dueCounts.overdue;
@@ -200,6 +203,7 @@ export default function DashboardPage() {
     { href: "/households", label: loc.dashboard.findPerson, icon: <Users size={18} />, tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]" },
     { href: "/followups", label: loc.dashboard.viewFollowups, icon: <CheckCircle2 size={18} />, tone: "bg-[var(--peach)] text-[var(--peach-dk)]" },
     { href: "/referrals", label: loc.dashboard.createReferral, icon: <ArrowRightLeft size={18} />, tone: "bg-[var(--bg-cream)] text-ink" },
+    { href: "/record", label: formCopy(lang).title, icon: <Mic size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
     { href: "/programmes", label: loc.dashboard.immunisationTasks, icon: <HeartPulse size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
     { href: "/community", label: loc.dashboard.communityActivities, icon: <CalendarDays size={18} />, tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]" },
     { href: "/voice-test", label: loc.dashboard.voiceSettings, icon: <Volume2 size={18} />, tone: "bg-[var(--bg-cream)] text-ink" },
@@ -237,6 +241,8 @@ export default function DashboardPage() {
             </Link>
           </div>
         )}
+
+        <PriorityStrip items={dueItems} />
 
         {/* Welcome + Prominent Voice Assistant Card + Today's Work */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

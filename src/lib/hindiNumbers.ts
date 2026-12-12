@@ -142,6 +142,13 @@ export const HINDI_NUMBER_WORDS: Record<string, number> = {
   atthanbe: 98, athanbe: 98, "अट्ठानबे": 98,
   ninyanbe: 99, ninyanave: 99, "निन्यानबे": 99,
   sau: 100, "सौ": 100, hundred: 100,
+
+  // Spellings the offline Hindi model writes ("…नवे" for 91–99), checked against its vocabulary
+  "इक्यानवे": 91, "इक्यानवें": 91, "इकानवे": 91, "बानवे": 92, "बानवें": 92, "बयानवे": 92, baanve: 92, "तिरानवे": 93,
+  "चौरानवे": 94, "पंचानवे": 95, "पंचानबे": 95, "पचानवे": 95, "पिचानवे": 95, pachanve: 95, panchanve: 95,
+  "छियानवे": 96, "छियानवें": 96, "छानवे": 96, chhiyanve: 96, "सत्तानवे": 97, "सत्तानवें": 97, "सतानवे": 97, sattanve: 97,
+  "अट्ठानवे": 98, "अठानवे": 98, "अंठानवे": 98, atthanve: 98, "निन्यानवे": 99, "निन्यानवें": 99, "निन्यान्वे": 99, ninyanve: 99,
+  "छे": 6, "अठाईस": 28, "चौवालीस": 44, "पैसठ": 65, "छाछठ": 66, "सरसठ": 67,
 };
 
 /** Ordinals 1–9 in Roman, Devanagari, and English */
@@ -164,8 +171,28 @@ export const HINDI_ORDINALS: Record<string, number> = {
   "नौवा": 9, "नौवां": 9, "नौवाँ": 9, ninth: 9, "9th": 9, "9va": 9,
 };
 
+/** "fifty four", "one hundred twenty", "ek sau chaalis": regex alternation, no capture groups. */
+const TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
+const ONES = "one|two|three|four|five|six|seven|eight|nine";
+const BELOW_100 = Object.keys(HINDI_NUMBER_WORDS)
+  .filter((w) => HINDI_NUMBER_WORDS[w] < 100)
+  .sort((a, b) => b.length - a.length)
+  .join("|");
+const LETTER_END = "(?![a-z\\u0900-\\u0963])";
+export const COMPOUND_NUMBER =
+  `(?:(?:ek|one|एक)\\s+)?(?:sau|hundred|सौ|एकशे)\\s+(?:and\\s+)?(?:(?:${TENS})[\\s-]+(?:${ONES})|${BELOW_100}|\\d{1,2})${LETTER_END}` +
+  `|(?:${TENS})[\\s-]+(?:${ONES})${LETTER_END}`;
+
+function parseCompound(text: string): number | null {
+  const pair = new RegExp(`^(${TENS})[\\s-]+(${ONES})$`).exec(text);
+  if (pair) return HINDI_NUMBER_WORDS[pair[1]] + HINDI_NUMBER_WORDS[pair[2]];
+  const hundred = /^(?:(?:ek|one|एक)\s+)?(?:sau|hundred|सौ|एकशे)\s+(?:and\s+)?(.+)$/.exec(text);
+  const rest = hundred && parseHindiNumber(hundred[1]);
+  return typeof rest === "number" && rest < 100 ? 100 + rest : null;
+}
+
 /** Words spoken for a decimal point ("das point paanch"). Regex alternation source. */
-export const DECIMAL_WORDS = "point|poynt|dashamlav|dashmlav|पॉइंट|पॉईंट|पॉइन्ट|प्वाइंट|दशमलव|दशांश";
+export const DECIMAL_WORDS = "point|poynt|dashamlav|dashmlav|पॉइंट|पॉईंट|पॉइन्ट|प्वाइंट|प्वाइन्ट|प्वांइट|प्वायंट|प्वाईंट|दशमलव|दशांश";
 
 /** Parse a number token or fraction phrase (digits, Devanagari digits, Hindi words, or sawa/saadhe/paune/dhai/dedh). */
 export function parseHindiNumber(token: string): number | null {
@@ -177,9 +204,12 @@ export function parseHindiNumber(token: string): number | null {
   if (cleaned in HINDI_NUMBER_WORDS) {
     return HINDI_NUMBER_WORDS[cleaned];
   }
+  if (/^(?:(?:ek|one|एक)\s+)(?:sau|hundred|सौ)$/.test(cleaned)) return 100;
+  const compound = parseCompound(cleaned);
+  if (compound !== null) return compound;
 
   // Spoken decimals: "10 point 5", "das dashamlav paanch", "10 पॉइंट 5"
-  const decM = new RegExp(`^(\\S+)\\s+(?:${DECIMAL_WORDS})\\s+(\\S+)$`, "i").exec(cleaned);
+  const decM = new RegExp(`^(.+?)\\s+(?:${DECIMAL_WORDS})\\s+(\\S+)$`, "i").exec(cleaned);
   if (decM) {
     const whole = parseHindiNumber(decM[1]);
     const frac = parseHindiNumber(decM[2]);
@@ -221,3 +251,7 @@ export function parseHindiOrdinal(token: string): number | null {
   return null;
 }
 
+
+/** The offline recogniser writes "surrey two" for "thirty two". Same length, so positions still fit. */
+export const repairHeard = (lower: string): string =>
+  lower.replace(/(^|\s)surrey(?=\s+(?:one|two|three|four|five|six|seven|eight|nine)(?:\s|$))/g, "$1thirty");

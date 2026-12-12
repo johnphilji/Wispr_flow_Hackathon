@@ -8,7 +8,10 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowRightLeft, CheckCircle2, Eye, EyeOff, Plus, ShieldAlert } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Eye, EyeOff, FileText, Plus, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { safetyCopy } from "@/lib/clinical/copy";
+import { referralSlipHref } from "@/lib/routes";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { BottomSheet } from "@/components/ui";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
@@ -225,6 +228,10 @@ function ReferralsInner() {
                     <CheckCircle2 size={15} />
                     <span>Update / Confirm Attendance</span>
                   </button>
+                  <Link href={referralSlipHref(r.id)} className="btn-secondary min-h-[44px] text-[13.5px] gap-1.5" style={{ textDecoration: "none" }}>
+                    <FileText size={15} />
+                    <span>{safetyCopy(lang).slipTitle}</span>
+                  </Link>
                 </div>
               </div>
             ))}

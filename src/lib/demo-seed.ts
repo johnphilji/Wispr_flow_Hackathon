@@ -82,6 +82,26 @@ function buildDemoData(): DemoData {
       created_at: nowIso,
       updated_at: nowIso,
     },
+    {
+      id: "demo-hh-4",
+      name: "Kavita Yadav",
+      normalized_name: "kavita yadav",
+      village: "Rampur",
+      household_code: "RMP-021",
+      is_demo: true,
+      created_at: nowIso,
+      updated_at: nowIso,
+    },
+    {
+      id: "demo-hh-5",
+      name: "Meena Patil",
+      normalized_name: "meena patil",
+      village: "Kishanpur",
+      household_code: "KSP-012",
+      is_demo: true,
+      created_at: nowIso,
+      updated_at: nowIso,
+    },
   ];
 
   const monthAgo = addDaysISO(today, -29);
@@ -168,7 +188,7 @@ function buildDemoData(): DemoData {
       pregnancy_month: 6,
       next_visit_date: tomorrow,
       raw_narration:
-        "Kamla Devi se mili, chhatha mahina, wajan 51 kilo, iron ki goli baaki hai.",
+        "Kamla Devi se mili, chhatha mahina, wajan 51 kilo, BP 146 by 94, iron ki goli baaki hai.",
       confirmed: true,
       values: {
         woman_name: "Kamla Devi",
@@ -178,6 +198,7 @@ function buildDemoData(): DemoData {
         iron_given: false,
         hemoglobin: "not_recorded",
         next_visit: tomorrow,
+        blood_pressure: "146/94",
       },
       meta: {
         woman_name: { status: "confirmed", source_phrase: "Kamla Devi" },
@@ -187,7 +208,7 @@ function buildDemoData(): DemoData {
         iron_given: { status: "confirmed", source_phrase: "iron ki goli baaki" },
         hemoglobin: { status: "not_recorded" },
         next_visit: { status: "confirmed" },
-        blood_pressure: { status: "not_recorded" },
+        blood_pressure: { status: "confirmed", source_phrase: "BP 146 by 94" },
       },
     },
     {
@@ -253,6 +274,26 @@ function buildDemoData(): DemoData {
       visit_id: "demo-rec-3",
       title: "Routine weight & Hb check",
       due_date: nextWeek,
+      status: "pending",
+      created_at: nowIso,
+      updated_at: nowIso,
+    },
+    {
+      id: "demo-fu-4",
+      household_id: "demo-hh-4",
+      title: "HBNC day 3",
+      kind: "hbnc",
+      hbnc_day: 3,
+      due_date: today,
+      status: "pending",
+      created_at: nowIso,
+      updated_at: nowIso,
+    },
+    {
+      id: "demo-fu-5",
+      household_id: "demo-hh-5",
+      title: "Child vaccine, 9 months (check MCP card)",
+      due_date: addDaysISO(today, 4),
       status: "pending",
       created_at: nowIso,
       updated_at: nowIso,
@@ -408,11 +449,13 @@ export function countAddedDemoVisits(): number {
 }
 
 /**
- * Put the three demo households back to their starting state. Everything belonging to other
+ * Put the demo households back to their starting state. Everything belonging to other
  * households is kept. All or nothing: rejects with the old data intact.
  */
 export function resetDemoData(): Promise<void> {
   const demo = buildDemoData();
+  // Also what was made during a demo, such as a referral: the next run must start clean.
+  const ofDemo = (x: { id: string; household_id: string }) => x.id.startsWith("demo-") || isDemoHousehold(x.household_id);
   return transact(() => {
     const records = listRecords().filter((r) => !isDemoHousehold(r.household_id));
     const followUps = listFollowUps().filter((f) => !isDemoHousehold(f.household_id));
@@ -422,8 +465,8 @@ export function resetDemoData(): Promise<void> {
     writeAll("followup", [...followUps, ...demo.followUps]);
 
     writeCompanionAll("member", [...listMembers().filter((m) => !m.id.startsWith("demo-")), ...demo.members]);
-    writeCompanionAll("activity", [...listActivities().filter((a) => !a.id.startsWith("demo-")), ...demo.activities]);
-    writeCompanionAll("referral", [...listReferrals().filter((r) => !r.id.startsWith("demo-")), ...demo.referrals]);
+    writeCompanionAll("activity", [...listActivities().filter((a) => !ofDemo(a)), ...demo.activities]);
+    writeCompanionAll("referral", [...listReferrals().filter((r) => !ofDemo(r)), ...demo.referrals]);
     writeCompanionAll("community", [...listCommunityEvents().filter((c) => !c.id.startsWith("demo-")), ...demo.community]);
     writeCompanionAll("worklog", [...listWorkEntries().filter((w) => !w.id.startsWith("demo-")), ...demo.worklog]);
 

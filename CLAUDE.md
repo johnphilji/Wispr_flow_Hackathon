@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 30 files, 439 tests)
+npm test                        # Vitest suite (currently 40 files, 619 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -88,7 +88,21 @@ npm run build                   # Production Next.js build
 - **`sync/`**: `engine.ts` (outbox, conflicts), `manager.ts` (UI state, login), `integrations.ts` (empty on purpose). Server rules are in `supabase/migrations`; `src/test/pgRemote.ts` runs them in tests. Demo households and simulated visits never sync. Never call a cloud upload a government submission.
 - **`guide/`** + **`VoiceGuide.tsx`**: app-wide voice. `respond()` is pure; screens offer actions with `useGuideActions()`. Offline page changes are full reloads, so conversation state must survive one (`asha.guide.resume`).
 - **`voice/providers.ts`**: picks the recogniser. "Only on this phone" must never fall back to the online service. `voice/models.ts` downloads only on a tap and checks SHA-256. `npm run speech:models` fills the git-ignored `public/models`.
+- **`forms/`** + `/record`: schema-driven voice forms (`schemas.ts` fields, `parse.ts` one parser for all, `copy.ts`). Add a form in `FORMS`. A verdict must never cross a misheard word; keep those tests. Not in the cloud outbox.
+- **`db/localStore.ts`** `writeCompanionAll()` writes differences only (never clear the table: overlapping saves lost rows); await `companionSaved()` before saying "saved".
+- Guide: `parseMisheard()` may only open screens, lists and forms, never save or change. Spellings the offline model really writes are in the tests.
+- **`voice/ownVoice.ts`** + `voice/tts-engine/`: the app's own Indian voices (ONNX in a worker, files in `public/voices`, engine copied by `npm run voice`, which runs before `dev` and `build`). `speak()` is the only way to say something: own voice, then an Indian device voice, then silence with the text on screen. Never a foreign voice. Only lines in `commonLines.ts` are kept as sound: no names or values there.
+- **`voice/spoken/`**: screen text to Hindi/Marathi/Kannada script for the voice (dates, units, BP, names). A new Roman word in Hindi copy must be added to `words.ts`; a test lists the missing ones.
+- `docs/DEMO-SCRIPT.md`: stage script and what not to claim.
 - `speak()` closes the microphone first; a starting session cancels speech. Keep it that way.
+
+### Referral flags, morning route and offline switch
+- **`clinical/`**: `referralRules.ts` (limits + sources, `householdPriorities`), `signs.ts` (danger signs with negation), `pregnancy.ts` (weeks, LMP, EDD), `copy.ts`, `slip.ts`. UI: `SafetyAlert` (offers `refer` to the voice guide), `ReferralSlip`, `/referrals/slip?id=`.
+- A household past a limit stays first in `currentWorklist()` (`worklist.ts`) until the value is measured again or the referral is marked attended. Always use `currentWorklist()`, not `buildDueList()`, in screens.
+- **`villageMode.ts`**: one switch for "voice only on this phone" + sync paused; it restores the earlier voice setting.
+- **`pregnancyRegister.ts`** + `/registers/pregnancy`: table and CSV for copying by hand. Keep the formula guard.
+- **`offlineHeard.test.ts`**: text the offline recognisers really wrote ("wait fifty four kilos"). When changing number or command parsing, play real audio to the models and add what they write; typed guesses miss these.
+- `BottomSheet` renders on `document.body`: inside an animated card, `position: fixed` is trapped.
 
 ### 3. UI & App Router Pages (`src/app/`, `src/components/`)
 - **`src/components/AppShell.tsx`**: Responsive shell with `Sidebar` (`>= 768px`), `BottomNav` (`< 768px`, hidden on `/visit` to preserve mobile thumb/keyboard space), and `TopBar` with global `HI / EN / MR` switcher and flex search bar.
@@ -100,7 +114,7 @@ npm run build                   # Production Next.js build
   - `/households` & `/households/view?id=`: Household list and profile (`Overview`, `Visit History`, `Follow-ups` tabs).
   - `/followups`: Pending/All/Completed management (`md+` table, `< md` stacked cards).
   - `/registers` & `/registers/view?id=`: Search/filter register (`md+` table, `< md` cards) and dual-view printable/editable record detail (`RegisterView`, `DigitalRecordView`, `VisitComparisonCard`).
-  - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speechSynthesis`, print-only monthly table).
+  - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speak()`, print-only monthly table).
   - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; linked from `/data`).
   - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.
   - Household profile overview includes `DeliveryCard` (HBNC scheduling).
@@ -112,7 +126,7 @@ npm run build                   # Production Next.js build
 1. **Honesty & Data Integrity**:
    - Never present `simulated`, replayed, or `typed` input as live microphone input.
    - Never invent missing health values (`missing` / `not_recorded` stay explicit).
-   - Never generate clinical diagnoses, medical advice, or good/bad health judgements.
+   - Never generate clinical diagnoses, medical advice, or good/bad health judgements. The one exception is a **referral flag** from `clinical/referralRules.ts`: a limit printed in an official ASHA book, with book and page, always saying the ANM or doctor decides. No limit without a cited page, no medicine or dose, and values still `needs_check` never raise one.
    - Make no government integration claims (all register layouts are illustrative).
 2. **UI & CSS Rules**:
    - Keep custom component classes (`.card`, `.btn-*`, `.input-field`, `.badge`, `.nav-item`, etc.) inside `@layer components` in `src/app/globals.css` so Tailwind utilities always take precedence cleanly.

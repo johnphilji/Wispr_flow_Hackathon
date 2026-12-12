@@ -3,6 +3,7 @@
  * All fields are explicitly optional – missing = missing; we never invent values.
  */
 
+import type { RuleHit } from "./clinical/referralRules";
 import type { AppLang } from "./lang";
 import type { Correction as LiveCorrection, FieldEvent as LiveFieldEvent } from "./live/types";
 
@@ -73,6 +74,8 @@ export interface FollowUpAction {
   /** Set for auto-scheduled newborn home visits (HBNC); `hbnc_day` is days after delivery. */
   kind?: "hbnc";
   hbnc_day?: number;
+  /** Asks whether the person in this referral was seen. */
+  referral_id?: string;
   due_date?: string;
   due_date_raw?: string;
   date_ambiguous?: boolean;
@@ -196,9 +199,17 @@ export interface ReferralRecord {
   outcome_notes?: string;
   follow_up_date?: string;
   private_sensitive?: boolean;
+  /** Limits that were crossed, and the readings as the worker confirmed them (see clinical/). */
+  flags?: RuleHit[];
+  readings?: ReferralReading[];
   is_demo?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ReferralReading {
+  key: "age" | "weeks" | "month" | "weight" | "bp" | "hb" | "temperature" | "sugar" | "edd";
+  value: string;
 }
 
 export type CommunityEventKind =

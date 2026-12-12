@@ -50,6 +50,7 @@ export function createFollowUp(input: {
   note?: string;
   kind?: "hbnc";
   hbnc_day?: number;
+  referral_id?: string;
 }): FollowUpAction {
   const now = new Date().toISOString();
   const trimmedTitle = input.title.trim();
@@ -79,6 +80,7 @@ export function createFollowUp(input: {
     status: "pending",
     note: input.note,
     ...(input.kind ? { kind: input.kind, hbnc_day: input.hbnc_day } : {}),
+    ...(input.referral_id ? { referral_id: input.referral_id } : {}),
     created_at: now,
     updated_at: now,
   };

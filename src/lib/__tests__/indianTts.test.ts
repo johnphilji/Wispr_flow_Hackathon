@@ -15,8 +15,6 @@ import { getLocaleStrings, getTranslations } from "../i18n";
 import { speak, stopSpeaking } from "../speak";
 import {
   HINGLISH_FLOW_TEST_PHRASES,
-  prepareHinglishForHindiVoice,
-  segmentHinglishText,
   selectIndianVoice,
 } from "../voice/tts";
 
@@ -125,12 +123,8 @@ describe("5-language preferences & Indian TTS continuous playback", () => {
       expect(spokenUtterances[0].lang).toBe("hi-IN");
       expect(spokenUtterances[0].voice?.name).toContain("Swara");
 
-      // Preserves English loanwords and personal names intact while normalizing Hindi words
-      const prepared = spokenUtterances[0].text;
-      if (phrase.includes("Sunita")) expect(prepared).toContain("Sunita");
-      if (phrase.includes("next visit")) expect(prepared).toContain("next visit");
-      if (phrase.includes("Monday")) expect(prepared).toContain("Monday");
-      if (phrase.includes("ASHA")) expect(prepared).toContain("ASHA");
+      // Roman letters and digits are what a Hindi voice reads with a foreign accent
+      expect(spokenUtterances[0].text).not.toMatch(/[A-Za-z0-9]/);
 
       spokenUtterances[0].onend?.();
       expect(finished).toBe(true);
@@ -220,15 +214,24 @@ describe("5-language preferences & Indian TTS continuous playback", () => {
     expect(mrRes.warning).toBe("fallback_hindi");
   });
 
-  it("prepares Hinglish text for Hindi voice accurately without translating names or English terms", () => {
-    expect(prepareHinglishForHindiVoice("Namaste, aaj aapki next visit kab hai?")).toBe(
-      "नमस्ते, आज आपकी next visit कब है?"
-    );
-    expect(prepareHinglishForHindiVoice("Aaj mujhe Sunita ke ghar jaana hai.")).toBe(
-      "आज मुझे Sunita के घर जाना है."
-    );
-    const segs = segmentHinglishText("Namaste Sunita, aaj aapki next visit kab hai?");
-    expect(segs.some((s) => s.lang === "hi-IN")).toBe(true);
-    expect(segs.some((s) => s.lang === "en-IN" && s.text.includes("Sunita"))).toBe(true);
+  it("never speaks with a foreign voice, not even before the browser has loaded its list", async () => {
+    vi.useFakeTimers();
+    const synth = window.speechSynthesis as unknown as { getVoices: () => unknown[] };
+    let result: boolean | null = null;
+
+    synth.getVoices = () => []; // what Chrome answers at first
+    speak("Aaj aapki visit hai", "hi", (ok) => (result = ok));
+    expect(spokenUtterances).toHaveLength(0); // used to be read by the system's American voice
+    synth.getVoices = () => [fakeVoice("Microsoft David", "en-US")];
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(spokenUtterances).toHaveLength(0);
+    expect(result).toBe(false); // the conversation goes on, with the text on screen
+
+    synth.getVoices = () => [];
+    speak("Aaj aapki visit hai", "hi");
+    synth.getVoices = () => [fakeVoice("Google हिन्दी", "hi-IN")];
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(spokenUtterances.map((u) => u.voice?.lang)).toEqual(["hi-IN"]);
+    vi.useRealTimers();
   });
 });

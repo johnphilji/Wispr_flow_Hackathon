@@ -32,7 +32,7 @@ test("replace stays blocked until it is ticked; choosing a file changes nothing"
   render(<BackupPanel />);
   await choose(backup);
   await waitFor(() => screen.getByText(k.valid, { exact: false }));
-  expect(listHouseholds()).toHaveLength(4);
+  expect(listHouseholds()).toHaveLength(6);
 
   fireEvent.click(screen.getByLabelText(b.modeReplace));
   const restore = screen.getByRole("button", { name: b.restoreBtn }) as HTMLButtonElement;
@@ -46,14 +46,14 @@ test("replace stays blocked until it is ticked; choosing a file changes nothing"
 
   fireEvent.click(screen.getByLabelText(k.confirmReplace));
   fireEvent.click(restore);
-  expect(listHouseholds()).toHaveLength(3);
+  expect(listHouseholds()).toHaveLength(5);
 });
 
 test("a file that is not a backup is refused with a plain message", async () => {
   render(<BackupPanel />);
   await choose("{ not json");
   await waitFor(() => screen.getByText(b.errInvalidJson));
-  expect(listHouseholds()).toHaveLength(3);
+  expect(listHouseholds()).toHaveLength(5);
 });
 
 test("demo reset asks first", async () => {

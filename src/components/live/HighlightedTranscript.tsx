@@ -11,6 +11,7 @@ import type { LiveField, LiveState } from "@/lib/live/types";
 import type { InputMode } from "@/lib/types";
 import { Card, Icon } from "@/components/ui";
 import { getTranslations, useAppLang } from "@/lib/i18n";
+import { presentSigns } from "@/lib/clinical/signs";
 
 interface HighlightedTranscriptProps {
   state: LiveState;
@@ -20,7 +21,10 @@ interface HighlightedTranscriptProps {
   editRequest?: number;
 }
 
-const FIELD_SPAN_STYLE: Record<LiveField, string> = {
+type Marked = LiveField | "sign";
+
+const FIELD_SPAN_STYLE: Record<Marked, string> = {
+  sign: "bg-[var(--red-soft)] text-[var(--red-dk)] underline decoration-2 underline-offset-4",
   woman_name: "bg-[var(--slate-soft)] text-[var(--slate)]",
   pregnancy_month: "bg-[var(--amber-soft)] text-[var(--amber-dk)]",
   weight_kg: "bg-[var(--green-soft)] text-[var(--green-dk)]",
@@ -34,7 +38,7 @@ const FIELD_SPAN_STYLE: Record<LiveField, string> = {
 
 interface SpanSegment {
   text: string;
-  field?: LiveField;
+  field?: Marked;
   isInterim?: boolean;
 }
 
@@ -45,7 +49,7 @@ function buildHighlightedSegments(state: LiveState): SpanSegment[] {
   const finalLen = state.finalText.length;
 
   // Collect active spans sorted by start ascending (longer/settled first on tie)
-  const spans: Array<{ field: LiveField; start: number; end: number }> = [];
+  const spans: Array<{ field: Marked; start: number; end: number }> = [];
   for (const [field, fs] of Object.entries(state.fields) as Array<
     [LiveField, LiveState["fields"][LiveField]]
   >) {
@@ -56,6 +60,7 @@ function buildHighlightedSegments(state: LiveState): SpanSegment[] {
       }
     }
   }
+  for (const sign of presentSigns(full)) spans.push({ field: "sign", start: sign.start, end: sign.end });
   spans.sort((a, b) => a.start - b.start || b.end - a.end);
 
   // Resolve overlaps by priority (earlier/first-sorted wins)

@@ -6,6 +6,7 @@
  * cross-field extraction, and gibberish retries without blocking.
  */
 
+import { implausible, slipSuggestion } from "./plausible";
 import type { FieldKey, VisitDraft } from "./types";
 import type { AppLang } from "./lang";
 import { extractDraft, findMentions } from "./extract";
@@ -138,6 +139,7 @@ interface DialogueText {
   yesNoOnly: string;
   markNotRecorded: (field: string) => string;
   isThisRight: (field: string, value: string) => string;
+  orThis: (value: string) => string;
   nameRequired: string;
   notUnderstood: (question: string) => string;
   chooseBelow: (question: string) => string;
@@ -158,6 +160,7 @@ const TEXT: Partial<Record<AppLang, DialogueText>> & Record<"hi" | "en" | "mr", 
     yesNoOnly: "Kripaya Haan ya Nahi bolein.",
     markNotRecorded: (f) => `${f} ko 'not recorded' likh doon?`,
     isThisRight: (f, v) => `${f} ${v} — Ye sahi hai?`,
+    orThis: (v) => `Ya ${v}?`,
     nameRequired: "Naam zaroori hai, 'not recorded' nahi ho sakta. Naam bataiye.",
     notUnderstood: (q) => `Samajh nahi aaya. ${q}`,
     chooseBelow: (q) => `Neeche diye gaye options me se chunein ya dobara likhein: ${q}`,
@@ -176,6 +179,7 @@ const TEXT: Partial<Record<AppLang, DialogueText>> & Record<"hi" | "en" | "mr", 
     yesNoOnly: "Please say yes or no.",
     markNotRecorded: (f) => `Mark ${f.toLowerCase()} as 'not recorded'?`,
     isThisRight: (f, v) => `${f} ${v} — is this right?`,
+    orThis: (v) => `Did you mean ${v}?`,
     nameRequired: "The name is required and cannot be 'not recorded'. Please say her name.",
     notUnderstood: (q) => `Sorry, I did not understand. ${q}`,
     chooseBelow: (q) => `Choose one of the options below or type it: ${q}`,
@@ -194,6 +198,7 @@ const TEXT: Partial<Record<AppLang, DialogueText>> & Record<"hi" | "en" | "mr", 
     yesNoOnly: "कृपया हो किंवा नाही म्हणा.",
     markNotRecorded: (f) => `${f} 'नोंद नाही' म्हणून ठेवू का?`,
     isThisRight: (f, v) => `${f} ${v} — हे बरोबर आहे का?`,
+    orThis: (v) => `की ${v}?`,
     nameRequired: "नाव आवश्यक आहे, ते 'नोंद नाही' ठेवता येत नाही. नाव सांगा.",
     notUnderstood: (q) => `समजले नाही. ${q}`,
     chooseBelow: (q) => `खालील पर्याय निवडा किंवा लिहा: ${q}`,
@@ -370,7 +375,7 @@ function cloneDraft(draft: VisitDraft): VisitDraft {
 }
 
 function findNextNeedsCheck(draft: VisitDraft): FieldKey | undefined {
-  return QUESTION_ORDER.find((f) => draft.meta[f]?.status === "needs_check");
+  return [...QUESTION_ORDER, "blood_pressure" as const].find((f) => draft.meta[f]?.status === "needs_check");
 }
 
 function findMissingFields(draft: VisitDraft): FieldKey[] {
@@ -395,6 +400,15 @@ function finishState(state: DialogueState): {
   };
 }
 
+/** "Hemoglobin 45 – is this right?", with 4.5 offered when a decimal point was probably lost. */
+function typoQuestion(lang: AppLang, field: FieldKey, value: unknown): { text: string; chips: QuickReplyChip[] } {
+  const guess = slipSuggestion(field, value);
+  return {
+    text: copyFor(lang).isThisRight(shortName(lang, field), String(value)) + (guess === null ? "" : ` ${copyFor(lang).orThis(String(guess))}`),
+    chips: [...(guess === null ? [] : [{ label: String(guess), value: String(guess) }]), ...getYesNoChips(lang)],
+  };
+}
+
 function advanceToNextQuestion(state: DialogueState): {
   state: DialogueState;
   messages: ChatMessage[];
@@ -403,8 +417,7 @@ function advanceToNextQuestion(state: DialogueState): {
   // 1. Check any pending typo-check field first
   const typoField = findNextNeedsCheck(state.draft);
   if (typoField) {
-    const val = state.draft.values[typoField];
-    const typoText = copyFor(lang).isThisRight(shortName(lang, typoField), String(val));
+    const typo = typoQuestion(lang, typoField, state.draft.values[typoField]);
     return {
       state: {
         ...state,
@@ -412,7 +425,7 @@ function advanceToNextQuestion(state: DialogueState): {
         currentField: typoField,
         retryCount: 0,
       },
-      messages: [makeMsg("assistant", typoText, getYesNoChips(lang))],
+      messages: [makeMsg("assistant", typo.text, typo.chips)],
     };
   }
 
@@ -616,24 +629,25 @@ function parseDirectFieldAnswer(
 
     case "hemoglobin": {
       const ext = extractDraft(trimmed, draft.lang, now);
-      if (ext.values.hemoglobin !== undefined) {
-        draft.values.hemoglobin = ext.values.hemoglobin;
-        draft.meta.hemoglobin = {
-          status:
-            ext.values.hemoglobin === "not_recorded"
-              ? "not_recorded"
-              : "confirmed",
-          source_phrase: trimmed,
-        };
-        return { matched: true };
-      }
-      const num = soleNumber(trimmed);
-      if (num !== null && num > 0 && num < 30) {
-        draft.values.hemoglobin = num;
-        draft.meta.hemoglobin = { status: "confirmed", source_phrase: trimmed };
-        return { matched: true };
-      }
-      return { matched: false };
+      const num = ext.values.hemoglobin ?? soleNumber(trimmed);
+      if (num === null || num === undefined || (typeof num === "number" && (num <= 0 || num >= 200))) return { matched: false };
+      draft.values.hemoglobin = num;
+      const needsCheck = implausible("hemoglobin", num);
+      draft.meta.hemoglobin = {
+        status: num === "not_recorded" ? "not_recorded" : needsCheck ? "needs_check" : "confirmed",
+        source_phrase: trimmed,
+      };
+      return { matched: true, needsTypoCheck: needsCheck };
+    }
+
+    case "blood_pressure": {
+      // "140 by 90" names itself; "140 90" needs the field name in front
+      const ext = [trimmed, `bp ${trimmed}`].map((x) => extractDraft(x, draft.lang, now)).find((x) => x.values.blood_pressure);
+      if (!ext) return { matched: false };
+      draft.values.blood_pressure = ext.values.blood_pressure;
+      const needsCheck = implausible("blood_pressure", ext.values.blood_pressure);
+      draft.meta.blood_pressure = { status: needsCheck ? "needs_check" : "confirmed", source_phrase: trimmed };
+      return { matched: true, needsTypoCheck: needsCheck };
     }
 
     default:
@@ -755,15 +769,12 @@ function answerField(
   const parsed = parseDirectFieldAnswer(field, utterance, draft);
   if (!parsed.matched) return null;
   if (parsed.needsTypoCheck) {
+    const typo = typoQuestion(lang, field, draft.values[field]);
     return {
       state: { ...working, currentField: field, pending: { field, kind: "confirm_typo" }, retryCount: 0 },
       messages: [
         userMsg,
-        makeMsg(
-          "assistant",
-          copyFor(lang).isThisRight(shortName(lang, field), String(draft.values[field])),
-          getYesNoChips(lang)
-        ),
+        makeMsg("assistant", typo.text, typo.chips),
       ],
     };
   }
