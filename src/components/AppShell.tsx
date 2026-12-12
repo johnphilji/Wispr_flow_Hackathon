@@ -5,6 +5,7 @@
 
 "use client";
 
+import { setLocalAccess } from "@/lib/localAccess";
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -404,13 +405,9 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
                     type="button"
                     onClick={async () => {
                       setProfileOpen(false);
-                      try {
-                        localStorage.removeItem("asha.local_access");
-                      } catch {
-                        // ignore
-                      }
+                      setLocalAccess(false);
                       if (sync.user) await signOut();
-                      router.replace("/login");
+                      router.replace("/");
                     }}
                     className="w-full text-left px-3 py-2 rounded-xl text-[14px] font-semibold text-[var(--red-dk)] hover:bg-[var(--red-soft)] transition-colors flex items-center gap-2 min-h-[40px]"
                   >
@@ -453,8 +450,9 @@ function SidebarLogoutButton() {
     <button
       type="button"
       onClick={async () => {
+        setLocalAccess(false);
         await signOut();
-        router.replace("/login");
+        router.replace("/");
       }}
       title="Log out"
       aria-label="Log out"

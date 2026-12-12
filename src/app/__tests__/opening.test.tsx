@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+/** Opening: logo and Get started → language → login → work. */
+
+import React from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav }));
+const sync = vi.hoisted(() => ({ state: { configured: true, authKnown: true, user: null as string | null } }));
+vi.mock("@/lib/sync/manager", () => ({ useSync: () => sync.state, signIn: vi.fn(), signUp: vi.fn() }));
+const voice = vi.hoisted(() => ({ speak: vi.fn(), stopSpeaking: vi.fn() }));
+vi.mock("@/lib/speak", () => voice);
+
+import OpeningPage from "../page";
+import LanguagePage from "../language/page";
+import LoginPage from "../login/page";
+import { getLang, setLang } from "@/lib/lang";
+import { LANGUAGE_CARD, welcomeCopy } from "@/lib/welcomeCopy";
+
+beforeEach(() => {
+  localStorage.clear();
+  sync.state = { configured: true, authKnown: true, user: null };
+  Object.values(nav).forEach((f) => f.mockClear());
+  voice.speak.mockClear();
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+describe("first screen", () => {
+  test("waits for Get started, then asks the language", () => {
+    render(<OpeningPage />);
+    pass(20000);
+    expect(nav.replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(nav.push).toHaveBeenCalledWith("/language");
+  });
+  test("a network that never answers does not hold it back", () => {
+    sync.state = { configured: true, authKnown: false, user: null };
+    render(<OpeningPage />);
+    expect(screen.queryByText("Get started")).toBeNull();
+    pass(1000);
+    expect(screen.getByText("Get started")).toBeTruthy();
+  });
+  test.each(["account", "no account"])("someone already using the app goes straight to work (%s)", (how) => {
+    if (how === "account") sync.state.user = "worker";
+    else localStorage.setItem("asha.local_access", "1");
+    render(<OpeningPage />);
+    expect(screen.queryByText("Get started")).toBeNull();
+    pass(2000);
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+});
+
+describe("language", () => {
+  test("nothing is chosen for her; the choice is saved, spoken and leads to login", () => {
+    render(<LanguagePage />);
+    const go = screen.getByRole("button", { name: /Continue/ }) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("radio", { name: /मराठी/ }));
+    expect(getLang()).toBe("mr");
+    expect(voice.speak).toHaveBeenCalledWith(LANGUAGE_CARD.mr.greeting, "mr");
+    fireEvent.click(screen.getByRole("button", { name: welcomeCopy("mr").continue }));
+    expect(nav.push).toHaveBeenCalledWith("/login");
+  });
+  test("coming back keeps the earlier choice", () => {
+    setLang("kn");
+    render(<LanguagePage />);
+    expect((screen.getByRole("radio", { name: /ಕನ್ನಡ/ }) as HTMLInputElement).checked).toBe(true);
+  });
+});
+
+describe("login", () => {
+  test("works without an account, and the next opening skips all this", () => {
+    setLang("en");
+    render(<LoginPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Start without an account" }));
+    expect(localStorage.getItem("asha.local_access")).toBe("1");
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+  test("an empty form says so, and the password can be shown", () => {
+    setLang("en");
+    render(<LoginPage />);
+    fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(screen.getByLabelText("Password").getAttribute("type")).toBe("text");
+  });
+});

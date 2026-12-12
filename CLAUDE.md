@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 40 files, 619 tests)
+npm test                        # Vitest suite (currently 41 files, 627 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -108,8 +108,8 @@ npm run build                   # Production Next.js build
 - **`src/components/AppShell.tsx`**: Responsive shell with `Sidebar` (`>= 768px`), `BottomNav` (`< 768px`, hidden on `/visit` to preserve mobile thumb/keyboard space), and `TopBar` with global `HI / EN / MR` switcher and flex search bar.
 - **`src/components/PrivacySheet.tsx`**: Honest privacy & limitations notice + 2-step **"Delete all data"** confirmation.
 - **Routes**:
-  - `/` ([src/app/page.tsx](src/app/page.tsx)): Public landing page (no `AppShell`). Its "Log in" links go to `LOGIN_HREF` = `/dashboard`; real sign-in is not built yet, so swap `LOGIN_HREF` when it is. Copy lives in `LANDING` in `src/lib/i18n.ts` (`t.landing.*`).
-  - `/dashboard` ([src/app/dashboard/page.tsx](src/app/dashboard/page.tsx)): Dashboard (black "today" panel with greeting + voice CTA, agenda, 4 stats, follow-ups, recent visits). The app's Home nav item, brand links and the PWA `start_url` point here.
+  - Opening flow (no `AppShell`): `/` (`WelcomeScreen`: animated logo, "Get started") → `/language` → `/login` → `/dashboard`. Anyone signed in or with `localAccess.ts` set sees the logo briefly and goes to `/dashboard`; a slow network never holds it. Logging out returns to `/`. Copy in `src/lib/welcomeCopy.ts`; tests in `src/app/__tests__/opening.test.tsx`. All three pages are precached for offline use. The PWA `start_url` is `/`.
+  - `/dashboard` ([src/app/dashboard/page.tsx](src/app/dashboard/page.tsx)): Dashboard (black "today" panel with greeting + voice CTA, agenda, 4 stats, follow-ups, recent visits). The app's Home nav item, and brand links point here.
   - `/visit` ([src/app/visit/page.tsx](src/app/visit/page.tsx)): 3-step flow — Step 1 Live Register (`HighlightedTranscript` + `LiveRecord` + loop-closing checklist), Step 2 Follow-up Chat (`ChatThread`), Step 3 Review & Confirm (`ConfirmScreen` + `"Band karein?"`).
   - `/households` & `/households/view?id=`: Household list and profile (`Overview`, `Visit History`, `Follow-ups` tabs).
   - `/followups`: Pending/All/Completed management (`md+` table, `< md` stacked cards).

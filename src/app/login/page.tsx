@@ -1,39 +1,31 @@
+/** /login – Last opening screen: an account for cloud copies, or straight to work without one. */
+
 "use client";
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Globe,
-  History,
-  Loader2,
-  Lock,
-  Mail,
-  Mic,
-  Smartphone,
-  WifiOff,
-} from "lucide-react";
-import { Ribbon } from "@/components/Ribbon";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Globe, Loader2, Smartphone, WifiOff } from "lucide-react";
+import { LogoMark } from "@/components/WelcomeScreen";
 import { signIn, signUp, useSync } from "@/lib/sync/manager";
 import { isSupabaseConfigured } from "@/lib/sync/supabase";
-import { LANG_OPTIONS } from "@/lib/lang";
+import { getLangOption } from "@/lib/lang";
+import { setLocalAccess } from "@/lib/localAccess";
+import { PROMISE, welcomeCopy } from "@/lib/welcomeCopy";
 import { getLocaleStrings, getTranslations, useAppLang } from "@/lib/i18n";
-
-const LOCAL_ACCESS_KEY = "asha.local_access";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [lang, setLang] = useAppLang();
+  const [lang] = useAppLang();
+  const c = welcomeCopy(lang);
   const t = getTranslations(lang);
   const L = getLocaleStrings(lang).login;
-  const loc = getLocaleStrings(lang);
   const sync = useSync();
 
   const [cloudReady, setCloudReady] = useState(false);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
@@ -62,11 +54,7 @@ export default function LoginPage() {
   }, [sync.authKnown, sync.user, router]);
 
   function enterLocalWorkspace() {
-    try {
-      localStorage.setItem(LOCAL_ACCESS_KEY, "1");
-    } catch {
-      // ignore
-    }
+    setLocalAccess(true);
     router.replace("/dashboard");
   }
 
@@ -102,286 +90,135 @@ export default function LoginPage() {
     router.replace("/dashboard");
   }
 
-  const featurePills = [
-    {
-      label: loc.nav.voice,
-      sub: t.landing.features[0]?.title ?? "Live register",
-      icon: <Mic size={16} />,
-      tone: "bg-[var(--mint)] text-[var(--accent-text)]",
-    },
-    {
-      label: loc.nav.people,
-      sub: t.landing.features[1]?.title ?? "Household continuity",
-      icon: <History size={16} />,
-      tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]",
-    },
-    {
-      label: loc.sync.savedOnDevice,
-      sub: t.landing.features[4]?.title ?? "Offline ready",
-      icon: <Smartphone size={16} />,
-      tone: "bg-[var(--peach)] text-[var(--peach-dk)]",
-    },
-  ];
+  const tab = (value: "signin" | "signup", label: string) => (
+    <button
+      type="button"
+      aria-pressed={mode === value}
+      onClick={() => {
+        setMode(value);
+        setError(null);
+      }}
+      className={`min-h-[48px] px-2 rounded-full text-[15px] font-semibold transition-colors ${
+        mode === value ? "bg-[var(--brand)] text-[var(--brand-text)]" : "text-ink-soft hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
+  );
 
   return (
-    <div className="min-h-dvh bg-bg text-ink flex flex-col relative isolate overflow-hidden">
-      <Ribbon className="opacity-35 pointer-events-none" />
-
-      {/* Top Header */}
-      <header className="relative z-10 mx-auto w-full max-w-[1160px] px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="rounded-2xl bg-surface p-1.5 border border-line shadow-xs shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="ASHA Saathi logo"
-              width={32}
-              height={32}
-              className="h-8 w-8 object-contain"
-            />
-          </div>
-          <span className="font-display font-bold uppercase text-[17px] sm:text-[19px] tracking-[-0.03em] text-ink truncate">
-            ASHA Saathi
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <ThemeToggle variant="pill" />
-        </div>
+    <div className="login-split">
+    <aside className="login-side" aria-hidden="true">
+      <LogoMark className="w-[min(34vw,460px)]" />
+      <p>{PROMISE.find((p) => p.lang === (lang === "hinglish" ? "hi" : lang))?.text}</p>
+    </aside>
+    <main className="opening">
+      <header className="opening-bar">
+        <button type="button" onClick={() => router.push("/language")} aria-label={c.back} className="opening-icon">
+          <ArrowLeft size={22} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push("/language")}
+          aria-label={`${c.changeLang}: ${getLangOption(lang).label}`}
+          className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-full border border-line bg-surface text-[15px] font-semibold"
+        >
+          <Globe size={17} aria-hidden="true" />
+          {getLangOption(lang).label}
+        </button>
       </header>
 
-      {/* Main Split Editorial Layout */}
-      <main className="relative z-10 flex-1 mx-auto w-full max-w-[1160px] px-4 sm:px-8 py-6 sm:py-10 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Left Hero Story */}
-          <section className="lg:col-span-6 space-y-5 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-ink-soft shadow-xs">
-              <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-              {t.landing.eyebrow}
+      <div className="opening-body justify-center !gap-5 !pb-6">
+        <div className="space-y-2">
+          <LogoMark className="w-[104px] mb-3 lg:hidden" />
+          <h1 className="opening-title !text-[clamp(26px,7.5vw,36px)]">{L.welcomeTitle}</h1>
+          <p className="text-[16px] leading-relaxed text-ink-soft">{L.welcomeSub}</p>
+        </div>
+
+        {cloudReady && !online && (
+          <div role="status" className="flex items-start gap-3 rounded-2xl bg-[var(--amber-soft)] px-4 py-3.5 text-[14.5px] text-[var(--amber-dk)]">
+            <WifiOff size={19} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">{L.offlineTitle}</p>
+              <p className="mt-0.5">{sync.user ? L.offlineOpening : L.offlineNeedNet}</p>
+            </div>
+          </div>
+        )}
+
+        {cloudReady && (
+          <form onSubmit={handleSubmit} className="space-y-4 min-w-0" noValidate>
+            <div className="grid grid-cols-2 gap-1 rounded-full bg-bg-deep p-1">
+              {tab("signin", L.signInTab)}
+              {tab("signup", L.signUpTab)}
             </div>
 
-            <div className="flex lg:hidden justify-center">
-              <div className="rounded-[26px] bg-surface p-2.5 shadow-sm border border-line">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/logo.png"
-                  alt="ASHA Saathi logo"
-                  width={80}
-                  height={80}
-                  className="h-20 w-20 object-contain"
+            <div className="space-y-1.5">
+              <label htmlFor="login-email" className="block text-[15px] font-semibold">{L.emailLabel}</label>
+              <input
+                id="login-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="login-password" className="block text-[15px] font-semibold">{L.passwordLabel}</label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={visible ? "text" : "password"}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl !pr-14"
                 />
-              </div>
-            </div>
-
-            <h1 className="font-display text-[32px] sm:text-[44px] lg:text-[50px] font-bold tracking-[-0.03em] leading-[1.08] text-ink">
-              {L.welcomeTitle}
-            </h1>
-            <p className="text-[16px] sm:text-[18px] text-ink-soft max-w-lg mx-auto lg:mx-0 leading-relaxed">
-              {L.welcomeSub}
-            </p>
-
-            {/* Supporting pastel feature cards */}
-            <div className="hidden sm:grid grid-cols-3 gap-3 pt-2 max-w-xl mx-auto lg:mx-0">
-              {featurePills.map((fp) => (
-                <div
-                  key={fp.label}
-                  className="rounded-2xl border border-line bg-surface p-3.5 text-left space-y-2 shadow-xs"
-                >
-                  <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${fp.tone}`}>
-                    {fp.icon}
-                  </span>
-                  <div className="text-[13px] font-bold text-ink leading-tight">{fp.sub}</div>
-                  <div className="text-[11.5px] text-ink-soft truncate">{fp.label}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Right Auth & Language Card */}
-          <section className="lg:col-span-6 w-full max-w-[460px] mx-auto lg:ml-auto space-y-4">
-            {/* Language Picker */}
-            <div className="rounded-[22px] bg-surface border border-line p-3.5 shadow-xs space-y-2.5">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-soft">
-                  <Globe size={14} className="text-[var(--accent-text)]" />
-                  {L.chooseLang}
-                </span>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
-                  {LANG_OPTIONS.find((o) => o.code === lang)?.bcp47}
-                </span>
-              </div>
-              <div
-                className="flex flex-wrap gap-1.5"
-                role="group"
-                aria-label={L.chooseLang}
-              >
-                {LANG_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => {
-                      setLang(opt.code);
-                      setError(null);
-                    }}
-                    aria-pressed={lang === opt.code}
-                    className={`px-3 py-1.5 min-h-[38px] rounded-full text-[13px] font-semibold transition-all ${
-                      lang === opt.code
-                        ? "bg-[var(--brand)] text-[var(--brand-text)] shadow-xs"
-                        : "bg-bg-deep text-ink hover:border-line border border-transparent"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Offline indicator */}
-            {!online && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-2xl border border-[var(--amber-dk)]/25 bg-[var(--amber-soft)] px-4 py-3 text-[13.5px] text-[var(--amber-dk)]"
-              >
-                <WifiOff size={18} className="shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">{L.offlineTitle}</p>
-                  <p className="mt-0.5">{sync.user ? L.offlineOpening : L.offlineNeedNet}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Main Surface Card */}
-            <div className="rounded-[26px] bg-surface border border-line p-5 sm:p-6 shadow-md space-y-5">
-              {cloudReady && (
-                <>
-                  <div className="grid grid-cols-2 rounded-full bg-bg-deep p-1 border border-line">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("signin");
-                        setError(null);
-                      }}
-                      className={`min-h-[40px] rounded-full text-[13.5px] font-semibold transition-all ${
-                        mode === "signin"
-                          ? "bg-surface text-ink shadow-xs"
-                          : "text-ink-soft hover:text-ink"
-                      }`}
-                    >
-                      {L.signInTab}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("signup");
-                        setError(null);
-                      }}
-                      className={`min-h-[40px] rounded-full text-[13.5px] font-semibold transition-all ${
-                        mode === "signup"
-                          ? "bg-surface text-ink shadow-xs"
-                          : "text-ink-soft hover:text-ink"
-                      }`}
-                    >
-                      {L.signUpTab}
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
-                    <div className="space-y-1.5">
-                      <label htmlFor="login-email" className="block text-[13.5px] font-semibold text-ink">
-                        {L.emailLabel}
-                      </label>
-                      <div className="relative flex items-center">
-                        <Mail size={17} className="absolute left-3.5 text-ink-faint pointer-events-none" />
-                        <input
-                          id="login-email"
-                          type="email"
-                          autoComplete="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="asha@example.org"
-                          className="w-full min-h-[48px] rounded-xl border border-[var(--border-medium)] bg-bg pl-10 pr-3.5 text-[16px] text-ink placeholder:text-ink-faint focus:border-[var(--accent-text)] focus:bg-surface outline-none transition-colors"
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor="login-password" className="block text-[13.5px] font-semibold text-ink">
-                        {L.passwordLabel}
-                      </label>
-                      <div className="relative flex items-center">
-                        <Lock size={17} className="absolute left-3.5 text-ink-faint pointer-events-none" />
-                        <input
-                          id="login-password"
-                          type="password"
-                          autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="w-full min-h-[48px] rounded-xl border border-[var(--border-medium)] bg-bg pl-10 pr-3.5 text-[16px] text-ink placeholder:text-ink-faint focus:border-[var(--accent-text)] focus:bg-surface outline-none transition-colors"
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    {error && (
-                      <div
-                        role="alert"
-                        className="rounded-xl bg-[var(--red-soft)] px-3.5 py-2.5 text-[13.5px] font-medium text-[var(--red-dk)]"
-                      >
-                        {error}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={submitting || !online}
-                      className="btn-accent w-full !min-h-[50px] text-[15.5px] disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 size={18} className="animate-spin" />
-                          {L.signingIn}
-                        </>
-                      ) : (
-                        <>
-                          {mode === "signup" ? L.signUpBtn : L.signInBtn}
-                          <ArrowRight size={17} />
-                        </>
-                      )}
-                    </button>
-                  </form>
-
-                  <div className="relative py-0.5 flex items-center">
-                    <div className="flex-1 border-t border-line" />
-                  </div>
-                </>
-              )}
-
-              {/* Direct Local Workspace Entry */}
-              <div className="space-y-2 text-center">
                 <button
                   type="button"
-                  onClick={enterLocalWorkspace}
-                  className={
-                    cloudReady
-                      ? "btn-secondary w-full !min-h-[48px] text-[14.5px] px-4"
-                      : "btn-accent w-full !min-h-[50px] text-[15.5px] px-4"
-                  }
+                  onClick={() => setVisible((v) => !v)}
+                  aria-label={visible ? c.hidePassword : c.showPassword}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-soft hover:text-ink"
                 >
-                  <Smartphone size={17} />
-                  <span>{L.continueLocalBtn}</span>
+                  {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
                 </button>
-                <p className="text-[12.5px] text-ink-soft leading-snug">{L.continueLocalHint}</p>
               </div>
             </div>
 
-            <p className="text-center text-[12.5px] text-ink-faint">
-              {L.footerNote}
-            </p>
-          </section>
+            {error && (
+              <p role="alert" className="rounded-2xl bg-[var(--red-soft)] px-4 py-3 text-[14.5px] font-medium text-[var(--red-dk)]">{error}</p>
+            )}
+
+            <button type="submit" disabled={submitting || !online} className="btn-accent w-full !min-h-[60px] !text-[18px]">
+              {submitting ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : null}
+              {submitting ? L.signingIn : mode === "signup" ? L.signUpBtn : L.signInBtn}
+              {!submitting && <ArrowRight size={20} aria-hidden="true" />}
+            </button>
+
+            <div className="flex items-center gap-3 text-[14px] text-ink-soft" aria-hidden="true">
+              <span className="flex-1 border-t border-line" />
+              {c.or}
+              <span className="flex-1 border-t border-line" />
+            </div>
+          </form>
+        )}
+
+        <div className="space-y-2.5 text-center">
+          <button
+            type="button"
+            onClick={enterLocalWorkspace}
+            className={`${cloudReady && online ? "btn-secondary" : "btn-accent"} w-full !min-h-[60px] !text-[17px]`}
+          >
+            <Smartphone size={19} className="shrink-0" aria-hidden="true" />
+            {c.noAccount}
+          </button>
+          <p className="text-[14px] leading-relaxed text-ink-soft">{c.noAccountHint}</p>
         </div>
-      </main>
+      </div>
+    </main>
     </div>
   );
 }

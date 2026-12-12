@@ -1,55 +1,50 @@
 /**
- * Root launch route (/) – Animated Splash Screen -> Welcome/Login (/login) or Dashboard (/dashboard).
- *
- * - Plays the branded ASHA Saathi splash animation once per browser session.
- * - Returning authenticated users (with a valid local/Supabase session) go straight to /dashboard,
- *   even when offline.
- * - Unauthenticated users go to /login.
+ * / – How the app opens: animated logo and "Get started" → /language → /login.
+ * Someone already signed in, or using the app without an account, sees the logo and then their work,
+ * also with no network.
  */
 
 "use client";
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SplashScreen } from "@/components/SplashScreen";
+import { WelcomeScreen } from "@/components/WelcomeScreen";
+import { useAppLang } from "@/lib/i18n";
+import { hasLocalAccess } from "@/lib/localAccess";
 import { registerServiceWorker } from "@/lib/pwa";
 import { useSync } from "@/lib/sync/manager";
+import { welcomeCopy } from "@/lib/welcomeCopy";
 
-export default function RootLaunchPage() {
+/** A slow or missing network must never hold the first screen. */
+const AUTH_WAIT_MS = 900;
+
+export default function OpeningPage() {
   const router = useRouter();
   const sync = useSync();
-  const [splashDone, setSplashDone] = useState<boolean>(false);
+  const [lang] = useAppLang();
+  const [returning, setReturning] = useState<boolean | null>(null);
 
   useEffect(() => {
     registerServiceWorker();
-    try {
-      if (sessionStorage.getItem("asha.splash.shown") === "1") {
-        setSplashDone(true);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!splashDone) return;
-    let hasLocalAccess = false;
-    try {
-      hasLocalAccess = localStorage.getItem("asha.local_access") === "1";
-    } catch {
-      // ignore
-    }
-    const target = sync.user || hasLocalAccess ? "/dashboard" : "/login";
-    if (sync.authKnown || hasLocalAccess) {
-      router.replace(target);
+    router.prefetch("/language");
+    if (hasLocalAccess()) {
+      setReturning(true);
       return;
     }
-    // Never get stuck if authKnown is slow (e.g. offline/init delay)
-    const fallback = window.setTimeout(() => {
-      router.replace(sync.user ? "/dashboard" : "/login");
-    }, 600);
-    return () => window.clearTimeout(fallback);
-  }, [splashDone, sync.authKnown, sync.user, router]);
+    const timer = window.setTimeout(() => setReturning((r) => r ?? false), AUTH_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [router]);
 
-  return <SplashScreen onComplete={() => setSplashDone(true)} />;
+  useEffect(() => {
+    if (sync.user) setReturning(true);
+    else if (sync.authKnown) setReturning((r) => r ?? false);
+  }, [sync.user, sync.authKnown]);
+
+  return (
+    <WelcomeScreen
+      returning={returning}
+      greeting={welcomeCopy(lang).welcomeBack}
+      onStart={() => (returning ? router.replace("/dashboard") : router.push("/language"))}
+    />
+  );
 }
