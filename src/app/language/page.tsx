@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Volume2 } from "lucide-react";
+import { stopIntro } from "@/lib/introVoice";
 import { getLocaleStrings, useAppLang } from "@/lib/i18n";
 import { getLang, LANG_OPTIONS, type AppLang } from "@/lib/lang";
 import { speak, stopSpeaking } from "@/lib/speak";
@@ -31,6 +32,7 @@ export default function LanguagePage() {
   function choose(code: AppLang) {
     setPicked(code);
     setLang(code);
+    stopIntro();
     speak(LANGUAGE_CARD[code].greeting, code);
   }
 

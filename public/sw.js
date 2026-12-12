@@ -9,7 +9,7 @@
  * - Offline speech models live in their own cache and are only removed by the worker.
  */
 
-const CACHE_VERSION = "v15";
+const CACHE_VERSION = "v16";
 const CACHE_NAME = `asha-saathi-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const MAX_RUNTIME_ENTRIES = 350;
@@ -21,6 +21,10 @@ const PRECACHE_PAGES = [
   "/login",
   "/logo.png",
   "/logo-mark.webp",
+  "/intro/hi.mp3",
+  "/intro/en.mp3",
+  "/intro/mr.mp3",
+  "/intro/kn.mp3",
   "/dashboard",
   "/visit",
   "/households",

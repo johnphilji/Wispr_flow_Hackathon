@@ -43,6 +43,7 @@ export default function OpeningPage() {
   return (
     <WelcomeScreen
       returning={returning}
+      lang={lang}
       greeting={welcomeCopy(lang).welcomeBack}
       onStart={() => (returning ? router.replace("/dashboard") : router.push("/language"))}
     />

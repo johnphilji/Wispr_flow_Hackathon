@@ -7,6 +7,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, WifiOff } from "lucide-react";
+import { playIntro } from "@/lib/introVoice";
+import type { AppLang } from "@/lib/lang";
 import { PROMISE } from "@/lib/welcomeCopy";
 
 const WAVE = [10, 18, 30, 22, 40, 28, 14, 34, 46, 30, 20, 38, 26, 12, 24, 36, 18, 10];
@@ -31,19 +33,54 @@ interface WelcomeScreenProps {
   /** null while it is not known yet whether someone already uses the app here. */
   returning: boolean | null;
   greeting: string;
+  lang: AppLang;
   onStart: () => void;
 }
 
-export function WelcomeScreen({ returning, greeting, onStart }: WelcomeScreenProps) {
+export function WelcomeScreen({ returning, greeting, lang, onStart }: WelcomeScreenProps) {
   const [line, setLine] = useState(0);
   const startRef = useRef(onStart);
   startRef.current = onStart;
 
   useEffect(() => {
     if (!returning) return;
-    const timer = window.setTimeout(() => startRef.current(), reducedMotion() ? 500 : 1900);
-    return () => window.clearTimeout(timer);
-  }, [returning]);
+    // Let her finish speaking; with no sound, only the animation plays.
+    let live = true;
+    let timer = 0;
+    const goIn = (ms: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => live && startRef.current(), ms);
+    };
+    goIn(5000);
+    void playIntro(lang).then((said) => live && goIn(said ? 150 : reducedMotion() ? 500 : 1900));
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [returning, lang]);
+
+  // Browsers may refuse sound before the first touch: then the first touch, or Get started, says it.
+  useEffect(() => {
+    if (returning !== false) return;
+    const onTouch = () => {
+      off();
+      void playIntro(lang);
+    };
+    const off = () => {
+      window.removeEventListener("click", onTouch, true);
+      window.removeEventListener("keydown", onTouch, true);
+    };
+    let live = true;
+    void playIntro(lang).then((said) => {
+      if (said || !live) return;
+      window.addEventListener("click", onTouch, true);
+      window.addEventListener("keydown", onTouch, true);
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [returning, lang]);
 
   useEffect(() => {
     if (returning || reducedMotion()) return;

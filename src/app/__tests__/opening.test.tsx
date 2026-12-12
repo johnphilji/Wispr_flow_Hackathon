@@ -12,6 +12,9 @@ vi.mock("@/lib/sync/manager", () => ({ useSync: () => sync.state, signIn: vi.fn(
 const voice = vi.hoisted(() => ({ speak: vi.fn(), stopSpeaking: vi.fn() }));
 vi.mock("@/lib/speak", () => voice);
 
+const intro = vi.hoisted(() => ({ playIntro: vi.fn(async () => false), stopIntro: vi.fn() }));
+vi.mock("@/lib/introVoice", () => intro);
+
 import OpeningPage from "../page";
 import LanguagePage from "../language/page";
 import LoginPage from "../login/page";
@@ -39,6 +42,14 @@ describe("first screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     expect(nav.push).toHaveBeenCalledWith("/language");
   });
+  test("when the browser blocks sound, the first tap says the name", async () => {
+    intro.playIntro.mockClear();
+    render(<OpeningPage />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(intro.playIntro).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(intro.playIntro).toHaveBeenCalledTimes(2);
+  });
   test("a network that never answers does not hold it back", () => {
     sync.state = { configured: true, authKnown: false, user: null };
     render(<OpeningPage />);
@@ -46,12 +57,13 @@ describe("first screen", () => {
     pass(1000);
     expect(screen.getByText("Get started")).toBeTruthy();
   });
-  test.each(["account", "no account"])("someone already using the app goes straight to work (%s)", (how) => {
+  test.each(["account", "no account"])("someone already using the app goes straight to work (%s)", async (how) => {
     if (how === "account") sync.state.user = "worker";
     else localStorage.setItem("asha.local_access", "1");
     render(<OpeningPage />);
     expect(screen.queryByText("Get started")).toBeNull();
-    pass(2000);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
+    expect(intro.playIntro).toHaveBeenCalled();
     expect(nav.replace).toHaveBeenCalledWith("/dashboard");
   });
 });
