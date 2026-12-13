@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 45 files, 733 tests)
+npm test                        # Vitest suite (currently 49 files, 777 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -85,10 +85,10 @@ npm run build                   # Production Next.js build
 
 ### Offline-first layer (see `docs/ARCHITECTURE.md`, `docs/VOICE.md`)
 - **`db/localStore.ts`**: `readAll` is synchronous; wrap multi-record changes in `await transact(() => …)` (atomic, durable, rolls back). Pages render behind `LocalDataProvider` and use `useLocalData(refresh)`.
-- **`sync/`**: `engine.ts` (outbox, conflicts), `manager.ts` (UI state, login), `integrations.ts` (empty on purpose). Server rules are in `supabase/migrations`; `src/test/pgRemote.ts` runs them in tests. Demo households and simulated visits never sync. Never call a cloud upload a government submission.
+- **`sync/`**: `engine.ts` (outbox, conflicts), `manager.ts` (UI state, login), `integrations.ts` (empty on purpose). Server rules are in `supabase/migrations`; `src/test/pgRemote.ts` runs them in tests. All eight kinds in `SYNC_TYPES` sync (households, visits, follow-ups, members, activities, referrals, community, worklog); a new kind needs a table, a line in `apply_change` and `sync_pull_all`, and a Dexie version. `remote.everything()` holds the five newer kinds back while the cloud lacks `20261213000100_sync_everything.sql`. Demo households, simulated visits and `idScans` never sync. Never call a cloud upload a government submission.
 - **`guide/`** + **`VoiceGuide.tsx`**: app-wide voice. `respond()` is pure; screens offer actions with `useGuideActions()`. Offline page changes are full reloads, so conversation state must survive one (`asha.guide.resume`).
-- **`voice/providers.ts`**: picks the recogniser. "Only on this phone" must never fall back to the online service. `voice/models.ts` downloads only on a tap and checks SHA-256. `npm run speech:models` fills the git-ignored `public/models`.
-- **`forms/`** + `/record`: schema-driven voice forms (`schemas.ts` fields, `parse.ts` one parser for all, `copy.ts`). Add a form in `FORMS`. A verdict must never cross a misheard word; keep those tests. Not in the cloud outbox.
+- **`voice/providers.ts`**: picks the recogniser. "Only on this phone" must never fall back to the online service. `voice/models.ts` downloads only on a tap and checks SHA-256. `npm run speech:models` fills the git-ignored `public/models`. On Vercel `vercel.json` runs it before the build. Hinglish uses the Hindi model (`modelLang()`). `offline_voice_missing` (a setting) is not `unsupported_browser`.
+- **`forms/`** + `/record`: schema-driven voice forms (`schemas.ts` fields, `parse.ts` one parser for all, `copy.ts`). Add a form in `FORMS`. A verdict must never cross a misheard word; keep those tests.
 - **`db/localStore.ts`** `writeCompanionAll()` writes differences only (never clear the table: overlapping saves lost rows); await `companionSaved()` before saying "saved".
 - Guide: `parseMisheard()` may only open screens, lists and forms, never save or change. Spellings the offline model really writes are in the tests.
 - **`voice/ownVoice.ts`** + `voice/tts-engine/`: the app's own Indian voices (ONNX in a worker, files in `public/voices`, engine copied by `npm run voice`, which runs before `dev` and `build`). `speak()` is the only way to say something: own voice, then an Indian device voice, then silence with the text on screen. Never a foreign voice. Only lines in `commonLines.ts` are kept as sound: no names or values there.
@@ -115,8 +115,9 @@ npm run build                   # Production Next.js build
   - `/followups`: Pending/All/Completed management (`md+` table, `< md` stacked cards).
   - `/registers` & `/registers/view?id=`: Search/filter register (`md+` table, `< md` cards) and dual-view printable/editable record detail (`RegisterView`, `DigitalRecordView`, `VisitComparisonCard`).
   - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speak()`, print-only monthly table).
-  - `/sos`: call 112, location SMS (`emergency.ts`; she presses send), own contacts (on this phone only, erased by delete-all), glossary by voice (`glossary.ts`, meanings only). Copy in `sosCopy.ts`. No invented hospitals; GPS is read only on her tap.
+  - `/sos`: call 112, location SMS (`emergency.ts`; she presses send), own contacts (on this phone only, erased by delete-all), glossary by voice (`glossary.ts`, meanings only). Copy in `sosCopy.ts`. No invented hospitals: `NearbyCare` only opens a map search, with no position or record in the link; GPS is read only on her tap.
   - `/citizen`: family health guide, no account, never touches household data (tested). Shares `HealthGuide` with `/sos`: words and schemes from `glossary.ts`, danger signs only from `referralRules.ts`. No medicine guidance, no scheme amounts. Opened from `/login`.
+  - `/login` is the only place to sign in (create account, sign in, forgot password, confirm email, new password). Words and error mapping in `authCopy.ts`; calls in `sync/manager.ts`. `signUp()` may answer `"confirm_email"`: that is not signed in. Try it with `scripts/fake-supabase.ts`.
   - Role choice is `/welcome` (after `/language`): ASHA → `/login`, family → `/citizen`; `asha.role` sends a returning family straight to `/citizen`.
   - First login: `GuidedTour` (targets are `data-tour="…"`), then the Voice Guide. `askForGreeting()` is set by the login tap, read once by the dashboard.
   - **Optional online AI** (`src/lib/ai/`, `POST /api/ai/chat`, server-only `GEMINI_API_KEY`): only for questions the guide and glossary cannot answer, only after a yes, never in offline mode. Only the question is sent: no records, names removed. `checkAnswer()` drops doses and diagnoses. It never fills or changes a visit.
@@ -126,7 +127,8 @@ npm run build                   # Production Next.js build
   - Hands-free (`voice/bargeIn.ts`, off by default): while Saathi speaks only loudness is measured; the recogniser still never runs during speech. `voice/tones.ts` makes the two small sounds.
   - Kit stock (`kitStock.ts`, `/worklog?tab=kit`): the worker's own count, on this phone only.
   - Voice icons: a mic only where a tap starts listening, and one voice button per screen (`HAS_OWN_MIC` in `AppShell.tsx`). Links such as "Start visit" carry no mic.
-  - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; linked from `/data`).
+  - Kept simple on purpose (13 Dec 2026): menus show only home, tasks, families, referrals, records, emergency and backup. `/programmes`, `/community`, `/worklog`, `/followups`, `/record`, `/stress-test` still work by voice or address but have no menu entry. Do not add them back without asking. Feature list for judges: `docs/FEATURES.md`.
+  - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; open it by address).
   - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.
   - Household profile overview includes `DeliveryCard` (HBNC scheduling).
 

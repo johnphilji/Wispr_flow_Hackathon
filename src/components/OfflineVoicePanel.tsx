@@ -14,6 +14,7 @@ import {
   cancelInstall,
   getModelState,
   installModel,
+  modelLang,
   refreshModels,
   removeModel,
   subscribeModels,
@@ -38,8 +39,8 @@ export function OfflineVoicePanel() {
   }, []);
 
   const { installed, offered, busy, error } = models;
-  const here = installed[lang];
-  const size = offered?.[lang];
+  const here = installed[modelLang(lang)];
+  const size = offered?.[modelLang(lang)];
 
   return (
     <section className="card p-4 sm:p-5 space-y-3 min-w-0" aria-label={s.title}>
@@ -74,7 +75,7 @@ export function OfflineVoicePanel() {
           <p className="text-[14px] text-ink-soft">{s.offer(mb(size))}</p>
           {lang === "en" && <p className="text-[14px] text-ink-soft">{s.englishWeak}</p>}
           {!online && <p className="text-[14px] text-ink-soft">{s.needsNet}</p>}
-          <Button variant="secondary" disabled={!online} onClick={() => void installModel(lang)}>
+          <Button variant="secondary" disabled={!online} onClick={() => void installModel(modelLang(lang))}>
             {s.download(mb(size))}
           </Button>
         </div>

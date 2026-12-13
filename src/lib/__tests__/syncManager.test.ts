@@ -25,7 +25,7 @@ vi.mock("@supabase/supabase-js", () => ({
         cb("INITIAL_SESSION", null);
       },
       async signInWithPassword({ email, password }: { email: string; password: string }) {
-        if (password !== "test-only") return { data: {}, error: { status: 400 } };
+        if (password !== "test-only") return { data: {}, error: { status: 400, code: "invalid_credentials" } };
         const id = email.startsWith("a@")
           ? "11111111-1111-4111-8111-111111111111"
           : "22222222-2222-4222-8222-222222222222";

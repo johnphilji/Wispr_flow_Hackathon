@@ -13,18 +13,12 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRightLeft,
-  Bell,
   BookOpen,
-  Calendar,
-  CalendarDays,
-  CheckSquare,
   ClipboardList,
   Globe,
-  HeartPulse,
   Home,
   LayoutGrid,
   LogOut,
-  NotebookPen,
   Siren,
   Plus,
   Search,
@@ -86,9 +80,9 @@ function BrandMark() {
   );
 }
 
-/** Today's due + overdue count, pending follow-ups, and open referrals. */
-function useTodayDueCount(pathname: string): { due: number; pending: number; referrals: number } {
-  const [counts, setCounts] = React.useState({ due: 0, pending: 0, referrals: 0 });
+/** Today's due + overdue count and open referrals. */
+function useTodayDueCount(pathname: string): { due: number; referrals: number } {
+  const [counts, setCounts] = React.useState({ due: 0, referrals: 0 });
   React.useEffect(() => {
     seedDemoDataIfNeeded();
     const followUps = listFollowUps();
@@ -102,7 +96,6 @@ function useTodayDueCount(pathname: string): { due: number; pending: number; ref
     );
     setCounts({
       due: c.today + c.overdue,
-      pending: followUps.filter((f) => f.status === "pending").length,
       referrals: getOpenReferrals().length,
     });
   }, [pathname]);
@@ -114,25 +107,20 @@ export function Sidebar() {
   const pathname = usePathname();
   const [lang] = useAppLang();
   const t = getTranslations(lang);
-  const { due, pending, referrals } = useTodayDueCount(pathname);
+  const { due, referrals } = useTodayDueCount(pathname);
   const [today, setToday] = React.useState("");
   React.useEffect(() => setToday(formatDisplayDate(todayISO())), []);
 
   const navLabels = getLocaleStrings(lang).nav;
 
+  // Only what she needs every day. The other pages still open by voice or by their address.
   const navItems = [
     { href: "/dashboard",  label: navLabels.home,       icon: <Home size={18} />,           exact: true },
     { href: "/due",        label: navLabels.tasks,      icon: <ClipboardList size={18} />,  badge: due, alert: true, exact: false },
     { href: "/households", label: navLabels.people,     icon: <Users size={18} />,          exact: false },
-    { href: "/visit",      label: navLabels.voice,      icon: <Calendar size={18} />,       exact: false },
-    { href: "/programmes", label: navLabels.programmes, icon: <HeartPulse size={18} />,     exact: false },
     { href: "/referrals",  label: navLabels.referrals,  icon: <ArrowRightLeft size={18} />, badge: referrals, alert: false, exact: false },
-    { href: "/community",  label: navLabels.community,  icon: <CalendarDays size={18} />,   exact: false },
-    { href: "/sos",        label: sosCopy(lang).title,  icon: <Siren size={18} />,          exact: false },
-    { href: "/worklog",    label: navLabels.worklog,    icon: <NotebookPen size={18} />,    exact: false },
-    { href: "/followups",  label: t.nav.followups,      icon: <CheckSquare size={18} />,    badge: pending, alert: false, exact: false },
     { href: "/registers",  label: navLabels.registers,  icon: <BookOpen size={18} />,       exact: false },
-    { href: "/voice-test", label: navLabels.voiceTest,  icon: <Volume2 size={18} />,        exact: false },
+    { href: "/sos",        label: sosCopy(lang).title,  icon: <Siren size={18} />,          exact: false },
     { href: "/data",       label: navLabels.backup,     icon: <ShieldCheck size={18} />,    exact: false },
   ];
 
@@ -370,14 +358,6 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
               </>
             )}
           </div>
-
-          <Link
-            href="/followups"
-            aria-label={t.nav.followups}
-            className="w-9 h-9 rounded-lg hidden min-[480px]:flex items-center justify-center hover:bg-bg-deep transition-colors text-ink"
-          >
-            <Bell size={18} />
-          </Link>
 
           <div className="relative">
             <button

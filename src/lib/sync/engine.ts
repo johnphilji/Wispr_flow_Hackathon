@@ -10,12 +10,13 @@
 
 import { enqueue, ensureOutbox, householdIdOf } from "../db/localStore";
 import {
-  ENTITY_TYPES,
+  SYNC_TYPES,
+  isCompanionType,
   type AshaDatabase,
   type ConflictRow,
   type Entity,
   type EntityRow,
-  type EntityType,
+  type SyncType,
   type OutboxEntry,
 } from "../db/schema";
 
@@ -28,7 +29,7 @@ export class RemoteError extends Error {
 }
 
 export interface PushChange {
-  entity_type: EntityType;
+  entity_type: SyncType;
   entity_id: string;
   operation: "upsert" | "delete";
   idempotency_key: string;
@@ -44,7 +45,7 @@ export interface PushResult {
 }
 export interface PullPage {
   changes: Array<{
-    entity_type: EntityType;
+    entity_type: SyncType;
     entity_id: string;
     version: number;
     /** null = deleted */
@@ -56,6 +57,8 @@ export interface PullPage {
 export interface Remote {
   push(changes: PushChange[]): Promise<PushResult[]>;
   pull(after: number): Promise<PullPage>;
+  /** Does this cloud know members, records, referrals, meetings and the diary yet? */
+  everything(): Promise<boolean>;
 }
 
 const BATCH = 25;
@@ -79,13 +82,25 @@ export function sameData(a: unknown, b: unknown): boolean {
   return Array.from(keys).every((k) => sameData(x[k], y[k]));
 }
 
-const tables = (d: AshaDatabase) => [d.households, d.visits, d.followups, d.outbox, d.conflicts, d.meta];
+const tables = (d: AshaDatabase) => [...SYNC_TYPES.map((t) => d.rows(t)), d.outbox, d.conflicts, d.meta];
 
 export type SyncOutcome = "ok" | RemoteErrorKind;
 
 export async function runSync(d: AshaDatabase, remote: Remote, now = () => Date.now()): Promise<SyncOutcome> {
   await ensureOutbox(d);
   try {
+    // A cloud without the newest SQL file would refuse these records; they wait here instead.
+    if (!(await d.getMeta<boolean>(CLOUD_KNOWS_ALL))) {
+      let ready: boolean | null = null;
+      try {
+        ready = await remote.everything();
+        await d.meta.put({ key: CLOUD_KNOWS_ALL, value: ready });
+      } catch (err) {
+        // Unknown because of the connection: the push below meets the same problem and backs off.
+        if (err instanceof RemoteError && err.kind === "auth") throw err;
+      }
+      if (!ready) await holdCompanions(d, now() + (ready === null ? BACKOFF_BASE_MS : BACKOFF_MAX_MS));
+    }
     for (;;) {
       const batch = await takeBatch(d, now());
       if (batch.length === 0) break;
@@ -106,6 +121,16 @@ export async function runSync(d: AshaDatabase, remote: Remote, now = () => Date.
   return "ok";
 }
 
+const CLOUD_KNOWS_ALL = "cloud_knows_all";
+/** Not the old "pull_cursor": an earlier app version moved that one past records it did not know. */
+const CURSOR = "pull_cursor_all";
+
+async function holdCompanions(d: AshaDatabase, until: number) {
+  await d.outbox.toCollection().modify((e) => {
+    if (isCompanionType(e.entity_type)) e.next_attempt_at = until;
+  });
+}
+
 // ── Push ───────────────────────────────────────────────────────────────────
 
 /** The oldest due entry of each record, parents first, marked as sent in the same transaction. */
@@ -122,7 +147,7 @@ async function takeBatch(d: AshaDatabase, now: number) {
     }
     due.sort(
       (a, b) =>
-        ENTITY_TYPES.indexOf(a.entity_type) - ENTITY_TYPES.indexOf(b.entity_type) || a.seq! - b.seq!
+        SYNC_TYPES.indexOf(a.entity_type) - SYNC_TYPES.indexOf(b.entity_type) || a.seq! - b.seq!
     );
     const batch: Array<{ entry: OutboxEntry; change: PushChange }> = [];
     for (const e of due.slice(0, BATCH)) {
@@ -200,7 +225,8 @@ async function applyResults(d: AshaDatabase, sent: OutboxEntry[], results: PushR
 // ── Pull ───────────────────────────────────────────────────────────────────
 
 async function pullAll(d: AshaDatabase, remote: Remote) {
-  let cursor = (await d.getMeta<number>("pull_cursor")) ?? 0;
+  const key = (await d.getMeta<boolean>(CLOUD_KNOWS_ALL)) ? CURSOR : "pull_cursor";
+  let cursor = (await d.getMeta<number>(key)) ?? 0;
   const changes: PullPage["changes"] = [];
   for (;;) {
     const page = await remote.pull(cursor);
@@ -212,7 +238,7 @@ async function pullAll(d: AshaDatabase, remote: Remote) {
   await d.transaction("rw", tables(d), async () => {
     const owner = (await d.getMeta<string>("owner_id")) ?? null;
     for (const c of changes) await applyRemote(d, c, owner);
-    await d.meta.put({ key: "pull_cursor", value: cursor });
+    await d.meta.put({ key, value: cursor });
   });
 }
 
@@ -250,7 +276,7 @@ async function applyRemote(d: AshaDatabase, c: PullPage["changes"][number], owne
 
 async function putServerCopy(
   d: AshaDatabase,
-  type: EntityType,
+  type: SyncType,
   row: EntityRow,
   data: Entity | null,
   version: number
@@ -275,7 +301,7 @@ async function putServerCopy(
 
 async function openConflict(
   d: AshaDatabase,
-  type: EntityType,
+  type: SyncType,
   row: EntityRow,
   server: Entity | null,
   version: number,
@@ -297,7 +323,7 @@ async function openConflict(
   await enqueue(d, type, next, row.deleted_at ? "delete" : "upsert", new Date(now).toISOString());
 }
 
-async function closeConflict(d: AshaDatabase, type: EntityType, row: EntityRow, resolution: "mine" | "theirs") {
+async function closeConflict(d: AshaDatabase, type: SyncType, row: EntityRow, resolution: "mine" | "theirs") {
   const open = await d.openConflict(type, row.id);
   if (!open) return;
   await d.conflicts.put({
@@ -351,6 +377,8 @@ export interface SyncCounts {
   failed: number;
   conflicts: ConflictRow[];
   lastSyncAt: string | null;
+  /** The cloud database still needs the newest SQL file. */
+  cloudOutdated: boolean;
   nextAttemptAt: number | null;
 }
 
@@ -362,6 +390,7 @@ export async function readCounts(d: AshaDatabase): Promise<SyncCounts> {
     failed: entries.filter((e) => e.status === "failed").length,
     conflicts: (await d.conflicts.toArray()).filter((c) => !c.resolved_at),
     lastSyncAt: (await d.getMeta<string>("last_sync_at")) ?? null,
+    cloudOutdated: (await d.getMeta<boolean>(CLOUD_KNOWS_ALL)) === false,
     nextAttemptAt: waiting.length ? Math.min(...waiting.map((e) => e.next_attempt_at)) : null,
   };
 }

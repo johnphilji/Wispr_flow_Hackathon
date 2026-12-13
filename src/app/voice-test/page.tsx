@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, Globe, Mic, Play, Square, Volume2, AlertTriangle } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
+import { VoiceHabits } from "@/components/VoiceHabits";
 import {
   LANG_OPTIONS,
   getVoiceInputLang,
@@ -312,6 +313,8 @@ export default function VoiceTestPage() {
             </div>
           ) : null}
         </section>
+
+        <VoiceHabits />
 
         <section className="surface-card p-5 space-y-3">
           <h2 className="font-display text-[17px] font-bold text-ink">{L.hearIt}</h2>

@@ -117,6 +117,27 @@ describe("conversations", () => {
     expect(still.pending?.kind).toBe("choose");
   });
 
+  test("one is saved as just Sunita: saying or tapping it ends the question", () => {
+    const two = ctx({ households: [sunita, home("h4", "Sunita", ""), kamla] });
+    for (const said of ["Sunita", "sunitha", "Sunita.", "सुनीता", "Sunita ka ghar", "doosra wala", "second one", "दूसरा", "2"]) {
+      expect(last(talk(["Sunita ka ghar kholo", said], two)).effect, said).toMatchObject({ href: "/households/view?id=h4" });
+    }
+    for (const said of ["Sunita Sharma (Rampur)", "Rampur wali", "Sunita Sharma", "pehla", "the first one"]) {
+      expect(last(talk(["Sunita ka ghar kholo", said], two)).effect, said).toMatchObject({ href: "/households/view?id=h1" });
+    }
+  });
+
+  test("homes that read the same: numbered, and first or second settles it", () => {
+    const same = ctx({ households: [home("a", "Sunita", "Rampur"), home("b", "Sunita", "Rampur")] });
+    const [which, again] = talk(["Sunita ka ghar kholo", "Sunita"], same);
+    expect(which.options).toEqual(["1. Sunita (Rampur)", "2. Sunita (Rampur)"]);
+    expect(again.effect).toBeUndefined();
+    expect(again.say).toBe(c.whichNumber(["Sunita (Rampur)", "Sunita (Rampur)"]));
+    for (const said of ["2. Sunita (Rampur)", "doosra"]) {
+      expect(last(talk(["Sunita ka ghar kholo", "Sunita", said], same)).effect, said).toMatchObject({ href: "/households/view?id=b" });
+    }
+  });
+
   test("a name that only sounds similar is checked first", () => {
     const [asked, yes] = talk(["Sunitra ka ghar kholo", "haan"]);
     expect(asked.say).toBe(c.didYouMean("Sunita Sharma (Rampur)"));

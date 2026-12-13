@@ -49,7 +49,7 @@ test("a write never removes rows this tab does not know about", async () => {
 
 test("a failed write is reported to whoever is saving", async () => {
   const home = await transact(() => createHousehold("Test Ghar"));
-  vi.spyOn(getDb()!.activities, "bulkPut").mockRejectedValue(new Error("full"));
+  vi.spyOn(getDb()!.activities, "put").mockRejectedValue(new Error("full"));
   record(home.id, "lost");
   await expect(companionSaved()).rejects.toThrow();
   expect(listActivities()).toEqual([]);

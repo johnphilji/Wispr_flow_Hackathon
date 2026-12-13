@@ -6,13 +6,14 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui";
-import type { ConflictRow, Entity } from "@/lib/db/schema";
+import { isCompanionType, type CompanionType, type ConflictRow, type Entity } from "@/lib/db/schema";
 import { formatDisplayDate, toLocalISO } from "@/lib/dates";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
-import type { AuthErrorCode } from "@/lib/offlineCopy";
+import { authCopy } from "@/lib/authCopy";
 import { sameData } from "@/lib/sync/engine";
-import { chooseVersion, signIn, signOut, syncNow, useSync, wipeDevice } from "@/lib/sync/manager";
+import { chooseVersion, signOut, syncNow, useSync, wipeDevice } from "@/lib/sync/manager";
 import type { FieldKey, FollowUpAction, HouseholdProfile, VisitRecord } from "@/lib/types";
 
 export function CloudSyncPanel() {
@@ -29,7 +30,7 @@ export function CloudSyncPanel() {
       ) : sync.user ? (
         <Account user={sync.user} />
       ) : (
-        <SignInForm />
+        <SignInInvite />
       )}
       {sync.conflicts.length > 0 && (
         <div className="space-y-3 pt-2">
@@ -44,57 +45,18 @@ export function CloudSyncPanel() {
   );
 }
 
-function SignInForm() {
+/** One place to sign in: /login. */
+function SignInInvite() {
   const [lang] = useAppLang();
   const s = getTranslations(lang).off.sync;
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<AuthErrorCode | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(await signIn(email.trim(), password));
-    setPassword("");
-    setBusy(false);
-  }
-
   return (
-    <form onSubmit={submit} className="space-y-3 max-w-md">
+    <div className="space-y-3 max-w-md">
       <p className="text-[14px] font-semibold text-ink">{s.signedOut}</p>
       <p className="text-[14px] text-ink-soft">{s.signedOutHelp}</p>
-      <label className="block space-y-1 text-[14px] font-semibold text-ink">
-        <span>{s.email}</span>
-        <input
-          type="email"
-          required
-          autoComplete="username"
-          className="input-field w-full"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </label>
-      <label className="block space-y-1 text-[14px] font-semibold text-ink">
-        <span>{s.password}</span>
-        <input
-          type="password"
-          required
-          autoComplete="current-password"
-          className="input-field w-full"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
-      {error && (
-        <p role="alert" className="text-[14px] font-semibold text-[var(--red-dk)]">
-          {s.err[error]}
-        </p>
-      )}
-      <button type="submit" className="btn-primary w-full sm:w-auto" disabled={busy}>
-        {busy ? s.signingIn : s.signIn}
-      </button>
-    </form>
+      <Link href="/login" className="btn-primary w-full sm:w-auto justify-center !whitespace-normal">
+        {authCopy(lang).openLogin}
+      </Link>
+    </div>
   );
 }
 
@@ -121,6 +83,7 @@ function Account({ user }: { user: string }) {
         </p>
         {sync.pending > 0 && <p className="text-ink-soft">{s.pendingCount(sync.pending)}</p>}
         {sync.failed > 0 && <p className="font-semibold text-[var(--amber-dk)]">{s.failedCount(sync.failed)}</p>}
+        {sync.cloudOutdated && <p className="text-[var(--amber-dk)]">{s.outdated}</p>}
         <p className="text-[12px] text-ink-soft">{s.notGovernment}</p>
       </div>
       <div className="flex flex-col sm:flex-row gap-2.5">
@@ -162,6 +125,26 @@ function Account({ user }: { user: string }) {
   );
 }
 
+/** What to compare for the other kinds of record: symbol, then value. Same order on both sides. */
+const COMPARE: Record<CompanionType, Array<[string, string]>> = {
+  member: [["👤", "name"], ["🎂", "age"], ["📅", "birth_date"], ["⚥", "sex"], ["🏠", "relation"], ["📝", "vulnerability_notes"]],
+  activity: [["👤", "member_name"], ["📅", "occurred_at"], ["📋", "fields"], ["📝", "notes"]],
+  referral: [["👤", "person_name"], ["❓", "reason"], ["🏥", "facility"], ["📅", "referral_date"], ["✅", "status"], ["📝", "outcome_notes"]],
+  community: [["📋", "title"], ["📅", "date"], ["📍", "location"], ["👥", "attendance_count"], ["☑️", "action_items"], ["📝", "notes"]],
+  worklog: [["📋", "title"], ["📅", "date"], ["₹", "incentive_amount_inr"], ["✅", "claim_status"], ["📝", "notes"]],
+};
+function readable(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((v) => (v && typeof v === "object" ? Object.entries(v).filter(([k]) => k !== "id").map(([, x]) => String(x)).join(" ") : String(v))).join(", ");
+  if (value && typeof value === "object") {
+    return Object.entries(value).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v)}`).join(", ");
+  }
+  return value;
+}
+const nameOf = (data: Entity | null): string | undefined => {
+  const d = (data ?? {}) as { name?: string; person_name?: string; member_name?: string; title?: string };
+  return d.name ?? d.person_name ?? d.member_name ?? d.title;
+};
+
 /** The readable details of a record, as [label, value]. */
 function details(type: ConflictRow["entity_type"], data: Entity | null, t: Translations): Array<[string, string]> {
   if (!data) return [];
@@ -182,6 +165,7 @@ function details(type: ConflictRow["entity_type"], data: Entity | null, t: Trans
       ["📝", show(f.note)],
     ];
   }
+  if (isCompanionType(type)) return COMPARE[type].map(([symbol, key]) => [symbol, show(readable((data as unknown as Record<string, unknown>)[key]))]);
   const v = data as VisitRecord;
   const keys: FieldKey[] = [
     "woman_name",
@@ -211,7 +195,7 @@ function ConflictCard({ conflict }: { conflict: ConflictRow }) {
   const name =
     (conflict.local as VisitRecord | null)?.beneficiary_name ??
     (conflict.server as VisitRecord | null)?.beneficiary_name ??
-    (conflict.local as HouseholdProfile | null)?.name;
+    nameOf(conflict.local ?? conflict.server);
 
   async function choose(keep: "mine" | "theirs") {
     setBusy(true);

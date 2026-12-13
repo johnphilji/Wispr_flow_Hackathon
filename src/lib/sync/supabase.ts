@@ -58,6 +58,9 @@ export function getSupabase(): Promise<SupabaseClient> | null {
   return client;
 }
 
+/** The database does not have this function: its newest SQL file has not been run. */
+class MissingFunction extends Error {}
+
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Errors carry only a kind, never the payload, so no health data can reach a log. */
@@ -68,14 +71,16 @@ function toRemoteError(status: number): RemoteError {
 }
 
 export function supabaseRemote(sb: SupabaseClient): Remote {
+  let all = true;
   async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
     try {
       const { data, error, status } = await sb.rpc(fn, args).abortSignal(abort.signal);
-      if (error) throw toRemoteError(status);
+      if (error) throw status === 404 ? new MissingFunction() : toRemoteError(status);
       return data as T;
     } catch (err) {
+      if (err instanceof MissingFunction) throw fn === "sync_pull_all" ? err : new RemoteError("server");
       throw err instanceof RemoteError ? err : new RemoteError("network");
     } finally {
       clearTimeout(timer);
@@ -83,6 +88,15 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
   }
   return {
     push: (changes) => call<PushResult[]>("sync_push", { changes }),
-    pull: (after) => call<PullPage>("sync_pull", { after_seq: after }),
+    pull: (after) => call<PullPage>(all ? "sync_pull_all" : "sync_pull", { after_seq: after }),
+    async everything() {
+      try {
+        await call<PullPage>("sync_pull_all", { after_seq: Number.MAX_SAFE_INTEGER, max_rows: 1 });
+        return (all = true);
+      } catch (err) {
+        if (!(err instanceof MissingFunction)) throw err;
+        return (all = false);
+      }
+    },
   };
 }

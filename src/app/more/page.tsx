@@ -1,8 +1,4 @@
-/**
- * /more – Mobile-first Companion Hub giving 1-tap access to all ASHA work programmes,
- * universal referrals, community activities (VHSND/VHSNC/MAS/JAS), diary/entitlements,
- * follow-ups, registers, and offline backup & cloud sync.
- */
+/** /more – The few pages that do not fit in the bottom bar: referrals, records, emergency help, backup. */
 
 "use client";
 
@@ -11,146 +7,43 @@ import Link from "next/link";
 import {
   ArrowRightLeft,
   BookOpen,
-  CalendarDays,
-  CheckSquare,
   ChevronRight,
-  ClipboardList,
-  HeartPulse,
-  NotebookPen,
   ShieldCheck,
   Siren,
-  Volume2,
 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { getLocaleStrings, useAppLang } from "@/lib/i18n";
 import { useLocalData } from "@/lib/localData";
-import { listActivities } from "@/lib/activities";
 import { getOpenReferrals } from "@/lib/referrals";
-import { listCommunityEvents } from "@/lib/community";
+import { langPick } from "@/lib/lang";
 import { sosCopy } from "@/lib/sosCopy";
-import { listWorkEntries } from "@/lib/worklog";
+
+const COPY = {
+  hi: { sos: "112, लोकेशन SMS, पास का अस्पताल, शब्दों का मतलब", referrals: ["रेफरल", "किसे भेजा, और दिखाया या नहीं"], records: ["विज़िट रिकॉर्ड", "सभी पुरानी विज़िट"], backup: ["बैकअप और ऑफ़लाइन आवाज़", "डेटा सुरक्षित रखें, आवाज़ डाउनलोड करें"] },
+  hinglish: { sos: "112, location SMS, paas ka aspatal, shabdon ka matlab", referrals: ["Referral", "Kise bheja, aur dikhaya ya nahi"], records: ["Visit record", "Saari purani visits"], backup: ["Backup aur offline awaaz", "Data surakshit rakhein, awaaz download karein"] },
+  en: { sos: "112, location SMS, nearby hospital, what words mean", referrals: ["Referrals", "Who was sent, and were they seen"], records: ["Visit records", "All past visits"], backup: ["Backup and offline voice", "Keep data safe, download the voice"] },
+  mr: { sos: "112, लोकेशन SMS, जवळचे रुग्णालय, शब्दांचे अर्थ", referrals: ["संदर्भ", "कोणाला पाठवले, आणि दाखवले का"], records: ["भेटींच्या नोंदी", "सर्व जुन्या भेटी"], backup: ["बॅकअप आणि ऑफलाइन आवाज", "डेटा सुरक्षित ठेवा, आवाज डाउनलोड करा"] },
+  kn: { sos: "112, ಸ್ಥಳದ SMS, ಹತ್ತಿರದ ಆಸ್ಪತ್ರೆ, ಪದಗಳ ಅರ್ಥ", referrals: ["ರೆಫರಲ್", "ಯಾರನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ, ತೋರಿಸಿದ್ದಾರೆಯೇ"], records: ["ಭೇಟಿ ದಾಖಲೆಗಳು", "ಎಲ್ಲಾ ಹಿಂದಿನ ಭೇಟಿಗಳು"], backup: ["ಬ್ಯಾಕಪ್ ಮತ್ತು ಆಫ್‌ಲೈನ್ ಧ್ವನಿ", "ಡೇಟಾ ಸುರಕ್ಷಿತವಾಗಿಡಿ, ಧ್ವನಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"] },
+};
 
 export default function MoreHubPage() {
   const [lang] = useAppLang();
-  const [counts, setCounts] = useState({
-    activities: 0,
-    referrals: 0,
-    community: 0,
-    worklog: 0,
-  });
+  const [openReferrals, setOpenReferrals] = useState(0);
+  useLocalData(() => setOpenReferrals(getOpenReferrals().length));
 
-  useLocalData(() => {
-    setCounts({
-      activities: listActivities().length,
-      referrals: getOpenReferrals().length,
-      community: listCommunityEvents().length,
-      worklog: listWorkEntries().length,
-    });
-  });
-
+  const c = langPick(COPY, lang);
   const sections = [
-    {
-      href: "/sos",
-      title: sosCopy(lang).title,
-      sub: [sosCopy(lang).call, sosCopy(lang).sms, sosCopy(lang).glossary].join(" · "),
-      icon: <Siren size={20} />,
-    },
-    {
-      href: "/programmes",
-      title: lang === "en" ? "Health Programmes & CBAC" : lang === "mr" ? "आरोग्य कार्यक्रम व CBAC" : "Swasthya Programmes & CBAC",
-      sub: lang === "en"
-        ? "Maternal, HBNC/HBYC, Immunisation, Family Planning, NCD/CBAC, TB/Malaria/Leprosy, RKSK, Nutrition"
-        : lang === "mr"
-        ? "मातृ, HBNC/HBYC, लसीकरण, कुटुंब नियोजन, CBAC/NCD, TB/मलेरिया, किशोर व पोषण"
-        : "Matri, HBNC/HBYC, Teeka, Parivar Niyojan, CBAC/NCD, TB/Malaria/Leprosy, Kishor, Poshan",
-      badge: `${counts.activities}`,
-      icon: <HeartPulse size={20} />,
-    },
-    {
-      href: "/referrals",
-      title: lang === "en" ? "Referrals & Follow-up Tracking" : lang === "mr" ? "संदर्भ व पाठपुरावा" : "Referrals & Transport",
-      sub: lang === "en"
-        ? "Create referrals, flag transport/escort needs, and confirm facility attendance"
-        : lang === "mr"
-        ? "संदर्भ नोंद, वाहन/सोबती गरज आणि उपस्थिती पडताळणी"
-        : "Referral bhejein, gadi/saathi zaroorat likhein, aur facility visit pakki karein",
-      badge: counts.referrals > 0 ? `${counts.referrals} open` : undefined,
-      icon: <ArrowRightLeft size={20} />,
-    },
-    {
-      href: "/community",
-      title: lang === "en" ? "Community Activities (VHSND / VHSNC)" : lang === "mr" ? "सामुदायिक उपक्रम (VHSND / VHSNC)" : "VHSND / VHSNC / MAS / JAS",
-      sub: lang === "en"
-        ? "Sessions, meetings, community action items & village resource / unreached notes"
-        : lang === "mr"
-        ? "सत्र, बैठका, कृती मुद्दे आणि गाव संसाधन नोंदी"
-        : "Sessions, meetings, village issues, action items aur unreached parivar notes",
-      badge: `${counts.community}`,
-      icon: <CalendarDays size={20} />,
-    },
-    {
-      href: "/worklog",
-      title: lang === "en" ? "Diary, Incentives & Govt Schemes" : lang === "mr" ? "डायरी, मानधन व योजना" : "ASHA Diary, Incentives & Yojna",
-      sub: lang === "en"
-        ? "Daily work log, official scheme reference (JSY/JSSK/PMSMA/Nikshay) & monthly export"
-        : lang === "mr"
-        ? "दैनंदिन काम, सरकारी योजना माहिती व मासिक सारांश"
-        : "Roz ka kaam, yojna jaankari aur mahine ki report export",
-      badge: `${counts.worklog}`,
-      icon: <NotebookPen size={20} />,
-    },
-    {
-      href: "/followups",
-      title: lang === "en" ? "All Follow-ups" : lang === "mr" ? "सर्व फॉलो-अप" : "Saare Follow-ups",
-      sub: lang === "en" ? "Pending & completed household follow-up tasks" : lang === "mr" ? "प्रलंबित व पूर्ण कामे" : "Baaki aur poore kiye gaye follow-up",
-      icon: <CheckSquare size={20} />,
-    },
-    {
-      href: "/registers",
-      title: lang === "en" ? "Visit Registers" : lang === "mr" ? "भेटींचे रजिस्टर" : "Purane Registers",
-      sub: lang === "en" ? "Paper & digital structured maternal visit records" : lang === "mr" ? "पेपर व डिजिटल नोंदवही" : "Paper aur digital visit records",
-      icon: <BookOpen size={20} />,
-    },
-    {
-      href: "/due",
-      title: lang === "en" ? "Route & Due List" : lang === "mr" ? "गावनिहाय कामांची यादी" : "Aaj ki Due List",
-      sub: lang === "en" ? "Village-grouped priority list & read-aloud" : lang === "mr" ? "गावनिहाय यादी व ऐकणे" : "Gaon ke hisaab se kaam aur read-aloud",
-      icon: <ClipboardList size={20} />,
-    },
-    {
-      href: "/voice-test",
-      title: getLocaleStrings(lang).voiceSettings.title,
-      sub: getLocaleStrings(lang).voiceSettings.subtitle,
-      icon: <Volume2 size={20} />,
-    },
-    {
-      href: "/data",
-      title: lang === "en" ? "Offline Backup, Voice & Cloud Sync" : lang === "mr" ? "बॅकअप, आवाज व सिंक" : "Backup, Voice Models & Sync",
-      sub: lang === "en" ? "JSON export/restore, local speech models & optional cloud sync" : lang === "mr" ? "JSON बॅकअप, ऑफलाइन आवाज व क्लाउड सिंक" : "Backup file, offline voice aur optional cloud sync",
-      icon: <ShieldCheck size={20} />,
-    },
+    { href: "/sos", title: sosCopy(lang).title, sub: c.sos, icon: <Siren size={20} /> },
+    { href: "/referrals", title: c.referrals[0], sub: c.referrals[1], badge: openReferrals > 0 ? String(openReferrals) : undefined, icon: <ArrowRightLeft size={20} /> },
+    { href: "/registers", title: c.records[0], sub: c.records[1], icon: <BookOpen size={20} /> },
+    { href: "/data", title: c.backup[0], sub: c.backup[1], icon: <ShieldCheck size={20} /> },
   ];
 
   return (
     <AppShell>
-      <TopBar title={lang === "en" ? "ASHA Workspace" : lang === "mr" ? "आशा कार्य साधने" : "ASHA Saathi Tools"} showBack />
+      <TopBar title={getLocaleStrings(lang).nav.more} showBack />
 
       <main className="page-content space-y-5">
-        <div className="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="page-title text-[22px] sm:text-[26px]">
-              {lang === "en" ? "All Field Tools" : lang === "mr" ? "सर्व कार्य साधने" : "Sabhi Kaam aur Programmes"}
-            </h1>
-            <p className="text-[13.5px] text-ink-soft mt-1">
-              {lang === "en"
-                ? "Works offline on this device. Speak anytime using the Voice Guide."
-                : lang === "mr"
-                ? "इंटरनेटशिवाय चालते. व्हॉइस गाइडने कधीही बोलून काम करा."
-                : "Bina internet bhi kaam karta hai. Voice Guide se bolkar kahin bhi jaayein."}
-            </p>
-          </div>
-        </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {sections.map((s) => (
             <Link key={s.href} href={s.href} style={{ textDecoration: "none" }} className="card card-hover p-4 sm:p-5 flex items-start gap-3.5 min-w-0">
@@ -159,7 +52,7 @@ export default function MoreHubPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-semibold text-[15.5px] text-ink truncate">{s.title}</h2>
+                  <h2 className="font-semibold text-[16px] text-ink min-w-0">{s.title}</h2>
                   {s.badge && <span className="badge badge-grey shrink-0">{s.badge}</span>}
                 </div>
                 <p className="text-[13px] text-ink-soft mt-1 leading-snug">{s.sub}</p>

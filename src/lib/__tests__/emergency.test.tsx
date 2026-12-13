@@ -57,7 +57,7 @@ test.each(["emergency", "SOS kholo", "ambulance", "इमरजेंसी", "�
 
 test("the family page cannot reach household records", async () => {
   const { readFileSync } = await import("node:fs");
-  for (const f of ["src/app/citizen/page.tsx", "src/components/HealthGuide.tsx"]) {
+  for (const f of ["src/app/citizen/page.tsx", "src/components/HealthGuide.tsx", "src/components/NearbyCare.tsx"]) {
     expect(readFileSync(f, "utf8")).not.toMatch(/from ".*\/(?:households|storage|followups|referrals|worklist|localStore|localData)"/);
   }
 });

@@ -8,7 +8,7 @@
 import React, { Suspense, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { MapPin, Plus, UserPlus, Users } from "lucide-react";
+import { MapPin, UserPlus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { BottomSheet } from "@/components/ui";
 import { FollowUpPanel } from "@/components/FollowUpPanel";
@@ -24,7 +24,6 @@ import { listMembers } from "@/lib/members";
 import { idCopy } from "@/lib/idCopy";
 import { needsCheck } from "@/lib/idScans";
 import { MemberForm } from "@/components/MemberForm";
-import { listActivities } from "@/lib/activities";
 import { listReferrals } from "@/lib/referrals";
 import { getProgrammeDef } from "@/lib/programmes";
 import { buildContinuity, getVisitBefore } from "@/lib/continuity";
@@ -32,19 +31,17 @@ import { formatDisplayDate } from "@/lib/dates";
 import { useGuideActions } from "@/lib/guide/bus";
 import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang } from "@/lib/i18n";
-import { recordFormHref, recordHref } from "@/lib/routes";
+import { recordHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
 import type {
-  ActivityModule,
   FollowUpAction,
   HouseholdProfile,
   MemberProfile,
   ReferralRecord,
-  UniversalActivity,
   VisitRecord,
 } from "@/lib/types";
 
-type ProfileTab = "overview" | "members" | "history" | "followups";
+type ProfileTab = "overview" | "members" | "history";
 
 export default function HouseholdDetailPage() {
   return (
@@ -65,7 +62,6 @@ function HouseholdDetailInner() {
   const [timeline, setTimeline] = useState<VisitRecord[]>([]);
   const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
   const [members, setMembers] = useState<MemberProfile[]>([]);
-  const [activities, setActivities] = useState<UniversalActivity[]>([]);
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
@@ -76,7 +72,6 @@ function HouseholdDetailInner() {
     setTimeline(getHouseholdTimeline(id));
     setFollowUps(listFollowUps(id));
     setMembers(listMembers(id));
-    setActivities(listActivities({ householdId: id }));
     setReferrals(listReferrals({ householdId: id }));
     setLoaded(true);
   }, [id]);
@@ -101,18 +96,6 @@ function HouseholdDetailInner() {
       <TopBar
         title={profile?.name ?? t.households.title}
         showBack
-        actions={
-          profile ? (
-            <Link
-              href={`/visit?householdId=${profile.id}`}
-              className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
-              style={{ textDecoration: "none" }}
-            >
-              <Plus size={15} aria-hidden="true" />
-              <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
-            </Link>
-          ) : null
-        }
       />
 
       <main className="page-content">
@@ -196,8 +179,7 @@ function HouseholdDetailInner() {
                 [
                   { id: "overview", label: t.households.tabOverview },
                   { id: "members", label: `${lang === "en" ? "Members" : "Sadasya"} (${members.length})` },
-                  { id: "history", label: t.households.tabHistory(timeline.length + activities.length) },
-                  { id: "followups", label: t.households.tabFollowups(pendingCount) },
+                  { id: "history", label: t.households.tabHistory(timeline.length) },
                 ] as const
               ).map((tab) => (
                 <button
@@ -279,7 +261,7 @@ function HouseholdDetailInner() {
 
                 {members.length === 0 ? (
                   <div className="card p-6 text-center text-[14px] text-ink-soft">
-                    No family members added yet. Add members to log NCD/CBAC, Immunisation, TB, or Elderly activities per person.
+                    No family members added yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -306,15 +288,6 @@ function HouseholdDetailInner() {
                         {m.vulnerability_notes && (
                           <p className="text-[12.5px] text-[var(--amber-dk)]">{m.vulnerability_notes}</p>
                         )}
-                        <div className="pt-1">
-                          <Link
-                            href={recordFormHref(undefined, profile.id)}
-                            className="btn-secondary min-h-[40px] text-[13px]"
-                            style={{ textDecoration: "none" }}
-                          >
-                            Log Programme Activity
-                          </Link>
-                        </div>
                       </div>
                     ))}
                   </div>
@@ -379,15 +352,6 @@ function HouseholdDetailInner() {
                   </div>
                 )}
               </div>
-            )}
-
-            {/* Tab 3: Follow-ups */}
-            {activeTab === "followups" && (
-              <FollowUpPanel
-                householdId={profile.id}
-                actions={followUps}
-                onRefresh={refresh}
-              />
             )}
           </div>
         )}

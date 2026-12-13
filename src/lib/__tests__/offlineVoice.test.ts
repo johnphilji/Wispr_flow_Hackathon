@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AsrEvent } from "../live/types";
 import { createVoiceSession, type VoiceErrorCode, type VoiceStatus } from "../speech";
 import * as models from "../voice/models";
-import { chooseProvider, setOnlyDevice, voiceMode, type Capabilities } from "../voice/providers";
+import { chooseProvider, currentProvider, setOnlyDevice, voiceMode, type Capabilities } from "../voice/providers";
 import { FakeRecognition, installFakeRecognition, removeRecognition } from "@/test/fakeRecognition";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -70,7 +70,36 @@ describe("choosing the recogniser", () => {
     const errors: Array<VoiceErrorCode | null> = [];
     createVoiceSession({ lang: "hi", onEvent: () => {}, onStatus: () => {}, onError: (e) => errors.push(e) }).start();
     expect(FakeRecognition.instances).toHaveLength(0);
-    expect(errors).toContain("unsupported_browser");
+    expect(errors).toContain("offline_voice_missing"); // the browser is fine: never "use Chrome"
+  });
+});
+
+describe("just after opening the app", () => {
+  test("the downloaded voice is found first, so voice is not called missing", async () => {
+    await models.installModel("hi");
+    vi.resetModules(); // a new page: nothing has been looked up yet
+    installFakeRecognition();
+    const speech = await import("../speech");
+    const fresh = await import("../voice/models");
+    setOnlyDevice(true);
+    expect(fresh.modelsChecked()).toBe(false);
+    const errors: Array<VoiceErrorCode | null> = [];
+    const session = speech.createVoiceSession({ lang: "hinglish", onEvent: () => {}, onStatus: () => {}, onError: (e) => errors.push(e) });
+    session.start();
+    while (!fresh.modelsChecked()) await settle();
+    await settle();
+    expect(errors).not.toContain("offline_voice_missing");
+    expect(FakeRecognition.instances).toHaveLength(0); // and still never the online service
+    session.abort();
+  });
+
+  test("Hinglish uses the downloaded Hindi voice", async () => {
+    installFakeRecognition();
+    setOnlyDevice(true);
+    expect(currentProvider("hinglish")).toBe("manual");
+    await models.installModel("hi");
+    expect(currentProvider("hinglish")).toBe("local_offline");
+    expect(currentProvider("en")).toBe("manual");
   });
 });
 

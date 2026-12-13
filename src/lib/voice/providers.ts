@@ -14,7 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { SPEECH_TAG, type AppLang } from "../lang";
-import { getModelState, refreshModels, subscribeModels } from "./models";
+import { getModelState, modelLang, refreshModels, subscribeModels } from "./models";
 import { LocalRecognition } from "./localRecognition";
 
 export type ProviderId = "browser_online" | "browser_device" | "local_offline" | "manual";
@@ -113,7 +113,7 @@ export function currentProvider(lang: AppLang): ProviderId {
   return chooseProvider({
     api: Boolean(nativeRecognition()),
     device: packState(lang) === "available",
-    local: getModelState().installed[lang] !== undefined,
+    local: getModelState().installed[modelLang(lang)] !== undefined,
     online: typeof navigator === "undefined" || navigator.onLine !== false,
     onlyDevice: getOnlyDevice(),
   });

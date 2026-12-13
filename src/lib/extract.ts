@@ -675,7 +675,7 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
       "gi"
     ),
     /(?:^|[\s,।.])(\d{1,2})\s+(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec|जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर|जानेवारी|फेब्रुवारी|एप्रिल|मे|जुलै|ऑगस्ट|सप्टेंबर|ऑक्टोबर|नोव्हेंबर|डिसेंबर)(?:\s+\d{4})?(?=[\s,।.]|$)/gi,
-    /(?:^|[\s,।.])(kal|कल|parso|परसों|aaj|आज|tomorrow|yesterday|उद्या|काल|परवा)(?=[\s,।.]|$)/gi,
+    /(?:^|[\s,।.])(kal|कल|parso|परसों|aaj|आज|today|tomorrow|yesterday|उद्या|काल|परवा)(?=[\s,।.]|$)/gi,
   ];
   // Marathi relative dates ("पुढच्या आठवड्यात", "3 दिवसांनी")
   temporalRegexes.unshift(

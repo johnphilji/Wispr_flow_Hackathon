@@ -53,6 +53,13 @@ function set(patch: Partial<ModelState>) {
 
 const hasCache = () => typeof caches !== "undefined";
 
+/** Hinglish is spoken Hindi: it uses the Hindi model. */
+export const modelLang = (lang: AppLang): AppLang => (lang === "hinglish" ? "hi" : lang);
+
+let checked = false;
+/** False just after opening, before we have looked at what is installed on this phone. */
+export const modelsChecked = () => checked || !hasCache();
+
 async function readInstalled(lang: AppLang): Promise<Installed | null> {
   if (!hasCache()) return null;
   const cache = await caches.open(MODEL_CACHE);
@@ -64,8 +71,8 @@ async function readInstalled(lang: AppLang): Promise<Installed | null> {
   return present.every(Boolean) ? info : null;
 }
 
-/** Find out what is installed here and, when online, what can be downloaded. */
-export async function refreshModels(): Promise<void> {
+/** What is installed on this phone; works without a network. */
+export async function checkInstalled(): Promise<void> {
   const installed: ModelState["installed"] = {};
   try {
     for (const lang of ["hi", "en", "mr"] as AppLang[]) {
@@ -75,7 +82,13 @@ export async function refreshModels(): Promise<void> {
   } catch {
     // Cache storage blocked: nothing is installed
   }
+  checked = true;
   set({ installed });
+}
+
+/** Find out what is installed here and, when online, what can be downloaded. */
+export async function refreshModels(): Promise<void> {
+  await checkInstalled();
   try {
     const res = await fetch(MANIFEST_URL, { cache: "no-store" });
     const manifest = res.ok ? ((await res.json()) as Manifest) : null;

@@ -10,7 +10,8 @@ import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterExternalChange, getDb, subscribeCommits, subscribeLocalData, wipeLocalData } from "../db/localStore";
 import type { ConflictRow } from "../db/schema";
-import type { AuthErrorCode } from "../offlineCopy";
+import { authErrorOf, type AuthErrorCode } from "../authCopy";
+import { getWorker, setWorker } from "../worker";
 import {
   claimDevice,
   clearBackoff,
@@ -31,6 +32,10 @@ export interface SyncState extends SyncCounts {
   authKnown: boolean;
   running: boolean;
   lastOutcome: SyncOutcome | null;
+  /** She opened the link to choose a new password. */
+  recovering: boolean;
+  /** She opened an email link that no longer works. */
+  linkExpired: boolean;
 }
 
 const INITIAL: SyncState = {
@@ -39,10 +44,13 @@ const INITIAL: SyncState = {
   authKnown: false,
   running: false,
   lastOutcome: null,
+  recovering: false,
+  linkExpired: false,
   pending: 0,
   failed: 0,
   conflicts: [],
   lastSyncAt: null,
+  cloudOutdated: false,
   nextAttemptAt: null,
 };
 
@@ -130,6 +138,7 @@ function requestBackgroundSync() {
     .catch(() => {});
 }
 
+const LOOK_AGAIN_MS = 2 * 60_000;
 let started = false;
 /** Called once after the local store is open. Does nothing on the network without cloud settings. */
 export function startSync(): void {
@@ -140,6 +149,17 @@ export function startSync(): void {
   subscribeLocalData(() => void refreshCounts());
   if (!state.configured) return;
 
+  const { hash = "", pathname = "" } = window.location ?? {};
+  if (/[#&]error(?:_code)?=/.test(hash)) {
+    if (pathname !== "/login") window.location.replace(`/login${hash}`);
+    else set({ linkExpired: true });
+  }
+  try {
+    if (sessionStorage.getItem(RECOVERING)) set({ recovering: true });
+  } catch {
+    // No session storage
+  }
+
   subscribeCommits(() => void syncNow());
   subscribeVillageMode(() => void syncNow({ force: true }));
   window.addEventListener("online", () => {
@@ -149,6 +169,10 @@ export function startSync(): void {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void syncNow();
   });
+  // Changes made on another phone, while this one stays open.
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine && !state.running) void syncNow();
+  }, LOOK_AGAIN_MS);
   navigator.serviceWorker?.addEventListener("message", (e) => {
     if (e.data?.type === "SYNC_NOW") void syncNow({ force: true });
   });
@@ -161,7 +185,11 @@ async function connectAuth() {
   connected = true;
   try {
     const sb = await getSupabase()!;
-    sb.auth.onAuthStateChange((_event, session) => {
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRecovering(true);
+        if (window.location.pathname !== "/login") window.location.replace("/login");
+      }
       // Supabase asks that no other call is made inside this callback.
       setTimeout(() => void onSession(sb, session?.user ?? null), 0);
     });
@@ -171,7 +199,10 @@ async function connectAuth() {
   }
 }
 
-async function onSession(sb: SupabaseClient, user: { id: string; email?: string } | null) {
+async function onSession(
+  sb: SupabaseClient,
+  user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null
+) {
   const d = getDb();
   if (user && d && !(await claimDevice(d, user.id))) {
     await sb.auth.signOut({ scope: "local" });
@@ -182,62 +213,117 @@ async function onSession(sb: SupabaseClient, user: { id: string; email?: string 
     set({ authKnown: true, user: (await d?.getMeta<string>("owner_label")) ?? null });
     return;
   }
+  // On a second phone she is greeted by the name she gave when making the account.
+  const name = user?.user_metadata?.name;
+  if (typeof name === "string" && name && !getWorker().name) setWorker({ ...getWorker(), name: name.slice(0, 40) });
   if (user) await d?.meta.put({ key: "owner_label", value: user.email ?? user.id });
   const changed = (user?.email ?? user?.id ?? null) !== state.user;
   set({ authKnown: true, user: user ? user.email ?? user.id : null });
   if (changed && user) void syncNow({ force: true });
 }
 
-/** null = signed in. */
-export async function signIn(email: string, password: string): Promise<AuthErrorCode | null> {
-  const d = getDb();
+const ANSWER_WITHIN_MS = 25_000;
+/** A weak connection must end in a message, not an endless wait. */
+async function ask<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ANSWER_WITHIN_MS);
+  });
+  return Promise.race([request, late]).finally(() => clearTimeout(timer));
+}
+/** Links in emails come back to this page. It must be on Supabase's list of redirect URLs. */
+const returnTo = () => `${window.location.origin}/login`;
+
+async function withAuth(fn: (sb: SupabaseClient) => Promise<AuthErrorCode | null>): Promise<AuthErrorCode | null> {
   const pending = getSupabase();
-  if (!d || !pending) return "unknown";
+  if (!getDb() || !pending) return "unknown";
   try {
-    const sb = await pending;
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) {
-      if (error.status === 400 || error.status === 422 || /invalid|credentials/i.test(error.message ?? "")) {
-        return "bad_login";
-      }
-      return error.status ? "unknown" : "network";
-    }
-    if (!(await claimDevice(d, data.user.id))) {
-      await sb.auth.signOut({ scope: "local" });
-      return "other_worker";
-    }
-    await onSession(sb, data.user);
-    return null;
+    return await fn(await ask(pending));
   } catch {
     return "network";
   }
 }
 
-/** Create account when Email Auth is enabled on Supabase. null = created/signed in. */
-export async function signUp(email: string, password: string): Promise<AuthErrorCode | null> {
-  const d = getDb();
-  const pending = getSupabase();
-  if (!d || !pending) return "unknown";
-  try {
-    const sb = await pending;
-    const { data, error } = await sb.auth.signUp({ email, password });
-    if (error) {
-      if (error.status === 400 || error.status === 422) return "bad_login";
-      return error.status ? "unknown" : "network";
+/** null = signed in. */
+export function signIn(email: string, password: string): Promise<AuthErrorCode | null> {
+  return withAuth(async (sb) => {
+    const { data, error } = await ask(sb.auth.signInWithPassword({ email, password }));
+    if (error) return authErrorOf(error);
+    if (!(await claimDevice(getDb()!, data.user.id))) {
+      await sb.auth.signOut({ scope: "local" });
+      return "other_worker";
     }
-    if (data.user && data.session) {
-      await onSession(sb, data.user);
-    }
+    await onSession(sb, data.user);
     return null;
+  });
+}
+
+/** null = account made and signed in. "confirm_email" = made, but the link in the email comes first. */
+export async function signUp(email: string, password: string, name = ""): Promise<AuthErrorCode | "confirm_email" | null> {
+  // Otherwise the new account would be made and then refused on this phone.
+  if (await isLinkedToCloud()) return "other_worker";
+  let confirm = false;
+  const error = await withAuth(async (sb) => {
+    const { data, error } = await ask(
+      sb.auth.signUp({ email, password, options: { emailRedirectTo: returnTo(), data: name ? { name } : undefined } })
+    );
+    if (error) return authErrorOf(error);
+    // With email confirmation on, Supabase answers like this for an address that is already used.
+    if (data.user && data.user.identities?.length === 0) return "exists";
+    if (data.user && data.session) await onSession(sb, data.user);
+    else confirm = true;
+    return null;
+  });
+  return error ?? (confirm ? "confirm_email" : null);
+}
+
+export function resendConfirmation(email: string): Promise<AuthErrorCode | null> {
+  return withAuth(async (sb) => {
+    const { error } = await ask(sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: returnTo() } }));
+    return error ? authErrorOf(error) : null;
+  });
+}
+
+export function requestPasswordReset(email: string): Promise<AuthErrorCode | null> {
+  return withAuth(async (sb) => {
+    const { error } = await ask(sb.auth.resetPasswordForEmail(email, { redirectTo: returnTo() }));
+    return error ? authErrorOf(error) : null;
+  });
+}
+
+/** After the link in the reset email has signed her in. */
+export function saveNewPassword(password: string): Promise<AuthErrorCode | null> {
+  return withAuth(async (sb) => {
+    const { error } = await ask(sb.auth.updateUser({ password }));
+    if (error) return authErrorOf(error);
+    setRecovering(false);
+    return null;
+  });
+}
+
+/** Survives a reload between opening the link and choosing the password. */
+const RECOVERING = "asha.recovering";
+function setRecovering(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(RECOVERING, "1");
+    else sessionStorage.removeItem(RECOVERING);
   } catch {
-    return "network";
+    // Only a reload would lose it
   }
+  set({ recovering: on });
+}
+
+/** The address last used on this phone, to fill in the form. */
+export async function lastEmail(): Promise<string> {
+  const label = (await getDb()?.getMeta<string>("owner_label")) ?? "";
+  return label.includes("@") ? label : "";
 }
 
 /** Local sign-out: works offline and leaves other devices signed in. Data stays on the phone. */
 export async function signOut(): Promise<void> {
   const sb = await getSupabase();
   await sb?.auth.signOut({ scope: "local" });
+  setRecovering(false);
   set({ user: null, lastOutcome: null });
 }
 

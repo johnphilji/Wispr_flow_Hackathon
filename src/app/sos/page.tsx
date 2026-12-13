@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Loader2, MapPin, Phone } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { HealthGuide } from "@/components/HealthGuide";
+import { NearbyCare } from "@/components/NearbyCare";
 import { CONTACT_ROLES, HELPLINES, cleanPhone, findPlace, getContacts, saveContacts, smsHref, sosMessage, type Contacts, type Place } from "@/lib/emergency";
 import { useAppLang } from "@/lib/i18n";
 import { sosCopy } from "@/lib/sosCopy";
@@ -95,6 +96,8 @@ export default function SosPage() {
             ))}
           </ul>
         </section>
+
+        <NearbyCare lang={lang} />
 
         <form onSubmit={save} noValidate className="card p-4 sm:p-5 space-y-3">
           <div>

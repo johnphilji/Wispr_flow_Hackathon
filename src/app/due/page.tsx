@@ -9,7 +9,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Check, ClipboardList, MapPin, Printer, Square, Volume2 } from "lucide-react";
+import { Check, ClipboardList, MapPin, Square, Volume2 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { WorklistVoice } from "@/components/WorklistVoice";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
@@ -189,14 +189,6 @@ function DueListInner() {
                 <span>{speaking ? d.stopReadingBtn : d.readAloudBtn}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="btn-secondary text-[13px] px-3 py-1.5 min-h-[40px] gap-1.5"
-            >
-              <Printer size={15} aria-hidden="true" />
-              <span>{d.printBtn}</span>
-            </button>
           </div>
         </div>
 

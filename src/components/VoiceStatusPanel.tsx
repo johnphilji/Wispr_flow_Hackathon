@@ -12,9 +12,9 @@ import { RotateCcw, Keyboard } from "lucide-react";
 import { getLangOption, type AppLang } from "@/lib/lang";
 import { getTranslations } from "@/lib/i18n";
 import { useOnlineStatus } from "@/lib/pwa";
-import { SPEECH_LANG_MAP } from "@/lib/speech";
+import { SPEECH_LANG_MAP, noVoiceReason } from "@/lib/speech";
 import { useMicLevel } from "@/lib/useMicLevel";
-import { nativeRecognition } from "@/lib/voice/providers";
+import { OnlineVoiceButton } from "./OnlineVoiceButton";
 import type { UseVoiceSession } from "@/lib/useVoiceSession";
 
 interface VoiceStatusPanelProps {
@@ -40,7 +40,7 @@ export function VoiceStatusPanel({
   const online = useOnlineStatus();
   const level = useMicLevel(voice.status === "listening" && voice.permission === "granted");
 
-  const error = voice.supported ? voice.error : "unsupported_browser";
+  const error = voice.supported ? voice.error : noVoiceReason();
   // "no speech" while the mic is still open is a hint, not a failure.
   const failed = !!error && !voice.active;
   const statusText = voice.status === "error" ? v.errorStatus : v[voice.status];
@@ -102,11 +102,12 @@ export function VoiceStatusPanel({
       {failed && error && (
         <div role="alert" className="rounded-xl bg-[var(--red-soft)] text-[var(--red-dk)] p-3 space-y-2.5">
           <p className="text-[14px] font-semibold">
-            {error === "unsupported_browser" && nativeRecognition() ? t.off.voice.onlyDeviceHelp : v.err[error]}
+            {v.err[error]}
             {hasText && <> {v.kept}</>}
           </p>
           <div className="flex flex-wrap gap-2">
-            {error !== "unsupported_browser" && (
+            {error === "offline_voice_missing" && <OnlineVoiceButton label={v.useOnline} onDone={onRetry} />}
+            {voice.supported && (
               <button type="button" onClick={onRetry} className="btn-secondary gap-1.5 !min-h-[44px]">
                 <RotateCcw size={16} aria-hidden="true" />
                 <span>{v.retry}</span>

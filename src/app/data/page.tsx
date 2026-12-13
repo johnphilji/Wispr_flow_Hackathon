@@ -5,7 +5,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { BackupPanel } from "@/components/BackupPanel";
 import { CloudSyncPanel } from "@/components/CloudSyncPanel";
@@ -30,12 +29,6 @@ export default function DataPage() {
         <OfflineVoicePanel />
         <BackupPanel />
         <div className="text-center flex flex-wrap justify-center gap-x-2">
-          <Link
-            href="/stress-test"
-            className="inline-flex items-center justify-center min-h-[44px] px-4 text-[13px] font-semibold underline text-ink hover:opacity-80"
-          >
-            {t.finale.stress.link}
-          </Link>
           <button
             type="button"
             onClick={() => setPrivacyOpen(true)}

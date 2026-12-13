@@ -25,10 +25,12 @@ into a phone yet. Do that tonight**, and drop any sentence your phone gets wrong
 | 6 | Answer the two questions, confirm, save | What changed since last time |
 | 7 | Hand the phone over: "now you try" | |
 
-**Hindi:** "Battis hafte. Wajan chhappan kilo, nahi nahi, wajan chauvan kilo. Blood pressure ek sau
+**Hindi:** "Aaj Sunita ke ghar gayi. Battis hafte. Wajan chhappan kilo, nahi nahi, wajan chauvan kilo. Blood pressure ek sau
 adtalis bata chhiyanve. Hemoglobin chhah point aath. Dhundhla dikh raha hai aur sir mein dard hai."
 
-**English:** "Thirty two weeks. Weight fifty six kilos, sorry, weight fifty four kilos. Blood pressure
+Start with "Aaj" / "Today": without it the app asks you to confirm the visit date before it saves.
+
+**English:** "Today I visited Sunita. Thirty two weeks. Weight fifty six kilos, sorry, weight fifty four kilos. Blood pressure
 one forty eight by ninety six. Hemoglobin six point eight. Complains of blurred vision and headache."
 
 Do not say "Sunita Devi": the demo household is Sunita Sharma, and the app will rightly ask about it.
@@ -54,4 +56,4 @@ Measured with synthetic voices, not people. The exact outputs are kept in `offli
 - "It diagnoses". It compares a spoken number with a limit printed in an ASHA book.
 - "Connected to RCH, ANMOL or ABDM", "submitted to the government", "encrypted", "clinically validated".
 - "We are the only one". Others are building voice forms for ASHAs (see `PITCH.md`).
-- "All forms sync". Households, pregnancy visits and follow-ups do; referrals and other forms stay on the phone.
+- "Synced to the government". Signed in, all records sync to our own Supabase; ID photos and demo people never do.

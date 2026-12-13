@@ -83,7 +83,7 @@ beforeEach(async () => {
   installMockStorage();
   localStorage.setItem("asha.demo_seeded.v1", "1");
   await cloud.pg.exec(
-    "truncate public.audit_logs, public.sync_events, public.followups, public.visits, public.worker_assignments, public.households cascade"
+    "truncate public.audit_logs, public.sync_events, public.followups, public.visits, public.worker_assignments, public.households, public.community_events, public.worklog_entries cascade"
   );
   await open();
 });

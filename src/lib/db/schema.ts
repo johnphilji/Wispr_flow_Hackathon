@@ -37,19 +37,20 @@ export interface CompanionMap {
 }
 export type CompanionEntity = CompanionMap[CompanionType];
 
-export interface CompanionRow<T extends CompanionEntity = CompanionEntity> {
-  id: string;
-  data: T;
-  sync_status: SyncStatus;
-  updated_at: string;
-}
+/** Everything that goes to the cloud, parents first. */
+export type SyncType = EntityType | CompanionType;
+export const SYNC_TYPES: readonly SyncType[] = [...ENTITY_TYPES, ...COMPANION_TYPES];
+export const isCompanionType = (type: SyncType): type is CompanionType =>
+  (COMPANION_TYPES as readonly string[]).includes(type);
+
+export type CompanionRow<T extends CompanionEntity = CompanionEntity> = EntityRow<T>;
 
 export interface EntityMap {
   household: HouseholdProfile;
   visit: VisitRecord;
   followup: FollowUpAction;
 }
-export type Entity = EntityMap[EntityType];
+export type Entity = EntityMap[EntityType] | CompanionEntity;
 
 /**
  * local_only: never uploaded (demo data). pending: has unsent changes. synced: the cloud
@@ -73,7 +74,7 @@ export interface EntityRow<T extends Entity = Entity> {
 
 export interface OutboxEntry {
   seq?: number;
-  entity_type: EntityType;
+  entity_type: SyncType;
   entity_id: string;
   operation: "upsert" | "delete";
   payload: Entity | null;
@@ -90,7 +91,7 @@ export interface OutboxEntry {
 
 export interface ConflictRow {
   id?: number;
-  entity_type: EntityType;
+  entity_type: SyncType;
   entity_id: string;
   /** null = deleted on that side */
   local: Entity | null;
@@ -148,9 +149,24 @@ export class AshaDatabase extends Dexie {
     });
     // Card photos waiting to be read (idScans.ts). Never in a backup, never synced.
     this.version(3).stores({ idScans: "member_id" });
+    // Members, records, referrals, meetings and the diary now sync: same row shape as the rest.
+    this.version(4)
+      .stores({ members: "id, sync_status", activities: "id, sync_status", referrals: "id, sync_status", community: "id, sync_status", worklog: "id, sync_status" })
+      .upgrade(async (tx) => {
+        for (const name of ["members", "activities", "referrals", "community", "worklog"]) {
+          await tx.table(name).toCollection().modify((row) => {
+            row.household_id ??= (row.data as { household_id?: string })?.household_id ?? null;
+            row.worker_id ??= null;
+            row.rev ??= 1;
+            row.version ??= 0;
+            row.deleted_at ??= null;
+          });
+        }
+      });
   }
 
-  rows(type: EntityType): Table<EntityRow, string> {
+  rows(type: SyncType): Table<EntityRow, string> {
+    if (isCompanionType(type)) return this.companionRows(type) as unknown as Table<EntityRow, string>;
     const table =
       type === "household" ? this.households : type === "visit" ? this.visits : this.followups;
     return table as unknown as Table<EntityRow, string>;
@@ -175,11 +191,11 @@ export class AshaDatabase extends Dexie {
     return (await this.meta.get(key))?.value as T | undefined;
   }
 
-  entriesFor(type: EntityType, id: string): Promise<OutboxEntry[]> {
+  entriesFor(type: SyncType, id: string): Promise<OutboxEntry[]> {
     return this.outbox.where("[entity_type+entity_id]").equals([type, id]).sortBy("seq");
   }
 
-  async openConflict(type: EntityType, id: string): Promise<ConflictRow | undefined> {
+  async openConflict(type: SyncType, id: string): Promise<ConflictRow | undefined> {
     const all = await this.conflicts.where("[entity_type+entity_id]").equals([type, id]).toArray();
     return all.find((c) => !c.resolved_at);
   }

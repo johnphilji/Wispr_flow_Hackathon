@@ -7,8 +7,6 @@ import type { AppLang } from "./lang";
 import type { InstallError } from "./voice/models";
 import type { VoiceMode } from "./voice/providers";
 
-export type AuthErrorCode = "bad_login" | "network" | "other_worker" | "unknown";
-
 export interface OfflineCopy {
   store: { opening: string; openFailed: string; retry: string; writeFailed: string };
   wipe: {
@@ -59,17 +57,13 @@ export interface OfflineCopy {
     syncNow: string;
     retryFailed: string;
     notGovernment: string;
-    email: string;
-    password: string;
-    signIn: string;
-    signingIn: string;
+    outdated: string;
     signOut: string;
     signOutKeeps: string;
     removeToo: string;
     removeWarn: (n: number) => string;
     removeConfirm: string;
     cancel: string;
-    err: Record<AuthErrorCode, string>;
     conflictsTitle: string;
     conflictHelp: string;
     mine: string;
@@ -142,7 +136,7 @@ const OFFLINE_BASE = {
       notConfiguredHelp: "App poori tarah chal rahi hai. Sab kuch is phone par save hota hai.",
       signedOut: "Cloud sync ke liye sign in karein",
       signedOutHelp:
-        "Sign in karne par is phone ke asli (demo nahi) households, visits aur follow-ups cloud me jayenge. Sign in ke bina bhi app chalti hai.",
+        "Sign in karne par is phone ke asli (demo nahi) ghar, sadasya, visits, records, referral aur kaam ki diary cloud me jayenge. Card ki photo aur emergency number nahi jaate. Sign in ke bina bhi app chalti hai.",
       signedInAs: (who) => `Sign in: ${who}`,
       lastSync: (when) => `Aakhri sync: ${when}`,
       neverSynced: "Abhi tak sync nahi hua",
@@ -150,11 +144,8 @@ const OFFLINE_BASE = {
       failedCount: (n) => `${n} badlav cloud ne nahi liye`,
       syncNow: "Abhi sync karein",
       retryFailed: "Dobara bhejein",
+      outdated: "Ghar aur visits sync ho rahe hain. Sadasya, records aur diary abhi isi phone par hain: cloud ka database update karna baaki hai.",
       notGovernment: "Yeh kisi sarkari system me jama karna nahi hai.",
-      email: "Email",
-      password: "Password",
-      signIn: "Sign in",
-      signingIn: "Sign in ho raha hai…",
       signOut: "Sign out",
       signOutKeeps: "Sign out ke baad bhi data is phone par rahega aur yahan dikhega.",
       removeToo: "Sign out karke is phone se data hatayein",
@@ -164,13 +155,6 @@ const OFFLINE_BASE = {
           : "Is phone se saare records hat jayenge. Cloud ki copy rahegi.",
       removeConfirm: "Haan, is phone se hatayein",
       cancel: "Rehne dein",
-      err: {
-        bad_login: "Email ya password sahi nahi hai.",
-        network: "Cloud tak nahi pahunch paye. Internet check karein.",
-        other_worker:
-          "Is phone par doosri worker ka data hai. Pehle woh sign in karke sync karein, phir is phone se data hatayein.",
-        unknown: "Sign in nahi ho paya. Thodi der baad koshish karein.",
-      },
       conflictsTitle: "Do alag jaankari mili",
       conflictHelp: "Yeh record do jagah badla gaya. Kaunsa rakhna hai, aap chunein. Doosri copy history me rahegi.",
       mine: "Is phone par",
@@ -241,7 +225,7 @@ const OFFLINE_BASE = {
       notConfiguredHelp: "The app works fully. Everything is saved on this device.",
       signedOut: "Sign in for cloud sync",
       signedOutHelp:
-        "Signing in uploads the real (non-demo) households, visits and follow-ups on this phone. The app also works without signing in.",
+        "Signing in uploads the real (non-demo) households, members, visits, records, referrals and work diary on this phone. Card photos and emergency contacts are never uploaded. The app also works without signing in.",
       signedInAs: (who) => `Signed in: ${who}`,
       lastSync: (when) => `Last sync: ${when}`,
       neverSynced: "Not synced yet",
@@ -249,11 +233,8 @@ const OFFLINE_BASE = {
       failedCount: (n) => `${n} ${n === 1 ? "change was" : "changes were"} refused by the cloud`,
       syncNow: "Sync now",
       retryFailed: "Send again",
+      outdated: "Households and visits are syncing. Members, records and the diary stay on this phone until the cloud database is updated.",
       notGovernment: "This is not a submission to any government system.",
-      email: "Email",
-      password: "Password",
-      signIn: "Sign in",
-      signingIn: "Signing in…",
       signOut: "Sign out",
       signOutKeeps: "After signing out, the data stays on this phone and remains visible here.",
       removeToo: "Sign out and remove data from this phone",
@@ -263,13 +244,6 @@ const OFFLINE_BASE = {
           : "All records will be removed from this phone. The cloud copy stays.",
       removeConfirm: "Yes, remove from this phone",
       cancel: "Keep",
-      err: {
-        bad_login: "The email or password is not correct.",
-        network: "Could not reach the cloud. Check your internet.",
-        other_worker:
-          "This phone holds another worker's data. They must sign in and sync first, then remove it from this phone.",
-        unknown: "Could not sign in. Please try again later.",
-      },
       conflictsTitle: "Two different versions",
       conflictHelp:
         "This record was changed in two places. Choose which one to keep. The other copy stays in the history.",
@@ -340,7 +314,7 @@ const OFFLINE_BASE = {
       notConfiguredHelp: "अ‍ॅप पूर्ण चालते. सर्व काही या फोनवर जतन होते.",
       signedOut: "क्लाउड सिंकसाठी साइन इन करा",
       signedOutHelp:
-        "साइन इन केल्यावर या फोनवरील खरी (डेमो नसलेली) कुटुंबे, भेटी आणि फॉलो-अप क्लाउडमध्ये जातील. साइन इन न करताही अ‍ॅप चालते.",
+        "साइन इन केल्यावर या फोनवरील खरी (डेमो नसलेली) कुटुंबे, सदस्य, भेटी, नोंदी, रेफरल आणि कामाची डायरी क्लाउडमध्ये जातील. कार्डचे फोटो आणि आपत्कालीन नंबर जात नाहीत. साइन इन न करताही अ‍ॅप चालते.",
       signedInAs: (who) => `साइन इन: ${who}`,
       lastSync: (when) => `शेवटचे सिंक: ${when}`,
       neverSynced: "अजून सिंक झालेले नाही",
@@ -348,11 +322,8 @@ const OFFLINE_BASE = {
       failedCount: (n) => `${n} बदल क्लाउडने स्वीकारले नाहीत`,
       syncNow: "आता सिंक करा",
       retryFailed: "पुन्हा पाठवा",
+      outdated: "कुटुंबे आणि भेटी सिंक होत आहेत. सदस्य, नोंदी आणि डायरी सध्या याच फोनवर आहेत: क्लाउडचा डेटाबेस अपडेट करायचा आहे.",
       notGovernment: "हे कोणत्याही सरकारी प्रणालीत सादर करणे नाही.",
-      email: "ईमेल",
-      password: "पासवर्ड",
-      signIn: "साइन इन",
-      signingIn: "साइन इन होत आहे…",
       signOut: "साइन आउट",
       signOutKeeps: "साइन आउट केल्यावरही डेटा या फोनवर राहील आणि इथे दिसेल.",
       removeToo: "साइन आउट करून या फोनवरील डेटा हटवा",
@@ -362,13 +333,6 @@ const OFFLINE_BASE = {
           : "या फोनवरील सर्व नोंदी हटतील. क्लाउडमधील प्रत राहील.",
       removeConfirm: "हो, या फोनवरून हटवा",
       cancel: "राहू द्या",
-      err: {
-        bad_login: "ईमेल किंवा पासवर्ड बरोबर नाही.",
-        network: "क्लाउडपर्यंत पोहोचता आले नाही. इंटरनेट तपासा.",
-        other_worker:
-          "या फोनवर दुसऱ्या कार्यकर्तीचा डेटा आहे. आधी त्यांनी साइन इन करून सिंक करावे, मग या फोनवरील डेटा हटवावा.",
-        unknown: "साइन इन झाले नाही. थोड्या वेळाने प्रयत्न करा.",
-      },
       conflictsTitle: "दोन वेगळ्या नोंदी सापडल्या",
       conflictHelp:
         "ही नोंद दोन ठिकाणी बदलली गेली. कोणती ठेवायची ते तुम्ही निवडा. दुसरी प्रत इतिहासात राहील.",

@@ -47,7 +47,7 @@ export async function createCloud() {
 
   /** A worker's phone connection, with switches for the failures that happen in the field. */
   function remoteFor(worker: string) {
-    const net = { offline: false, loseReplies: 0, sessionExpired: false, pushes: 0 };
+    const net = { offline: false, loseReplies: 0, sessionExpired: false, pushes: 0, oldCloud: false };
     const remote: Remote = {
       async push(changes) {
         if (net.offline) throw new RemoteError("network");
@@ -65,8 +65,13 @@ export async function createCloud() {
       async pull(after) {
         if (net.offline) throw new RemoteError("network");
         if (net.sessionExpired) throw new RemoteError("auth");
-        const [row] = await as<{ r: never }>(worker, "select public.sync_pull($1, 3) as r", [after]);
+        const [row] = await as<{ r: never }>(worker, `select public.${net.oldCloud ? "sync_pull" : "sync_pull_all"}($1, 3) as r`, [after]);
         return row.r;
+      },
+      async everything() {
+        if (net.offline) throw new RemoteError("network");
+        if (net.sessionExpired) throw new RemoteError("auth");
+        return !net.oldCloud;
       },
     };
     return { remote, net };

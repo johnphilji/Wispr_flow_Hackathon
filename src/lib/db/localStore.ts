@@ -22,6 +22,8 @@ import {
   type EntityRow,
   type EntityType,
   type SyncStatus,
+  type SyncType,
+  SYNC_TYPES,
 } from "./schema";
 
 /** Thrown when data could not be written (storage full, disabled, changed in another tab). */
@@ -143,11 +145,12 @@ export function writeCompanionAll<K extends CompanionType>(
       nextMap.set(item.id, known);
       continue;
     }
-    const isDemo = Boolean((item as { is_demo?: boolean }).is_demo) || item.id.startsWith("demo-");
     const row: CompanionRow = {
-      id: item.id,
+      ...(known ?? (blankRow(item.id) as CompanionRow)),
+      household_id: householdIdOf(type, item),
       data: item,
-      sync_status: isDemo ? "local_only" : "pending",
+      rev: (known?.rev ?? 0) + 1,
+      sync_status: "pending",
       updated_at: (item as { updated_at?: string }).updated_at ?? now,
     };
     nextMap.set(item.id, row);
@@ -164,9 +167,23 @@ export function writeCompanionAll<K extends CompanionType>(
   companionWrite = queue.then(async () => {
     let failed = false;
     try {
-      await d.transaction("rw", [d.companionRows(type)], async () => {
-        if (removed.length > 0) await d.companionRows(type).bulkDelete(removed);
-        if (changed.length > 0) await d.companionRows(type).bulkPut(changed);
+      await d.transaction("rw", [d.companionRows(type), d.households, d.visits, d.outbox, d.meta], async () => {
+        const owner = (await d.getMeta<string>("owner_id")) ?? null;
+        for (const id of removed) {
+          const stored = await d.rows(type).get(id);
+          if (stored && !stored.deleted_at) await removeRow(d, type, stored, now);
+        }
+        for (const row of changed) {
+          const stored = await d.rows(type).get(row.id);
+          // Same revision: only the cloud's acknowledgement may be newer. Otherwise someone else's
+          // change arrived in between; keeping the old version number makes the cloud ask, not lose it.
+          const version = stored && stored.rev === row.rev - 1 ? stored.version : row.version;
+          const next: EntityRow = { ...row, version, worker_id: stored?.worker_id ?? owner };
+          const syncable = await isSyncable(d, type, next.data);
+          next.sync_status = !syncable ? "local_only" : stored?.sync_status === "conflict" ? "conflict" : "pending";
+          await d.rows(type).put(next);
+          if (syncable) await enqueue(d, type, next, "upsert", now);
+        }
       });
     } catch {
       failed = true;
@@ -278,7 +295,7 @@ function blankRow(id: string): EntityRow {
   };
 }
 
-export function householdIdOf(type: EntityType, data: Entity): string | null {
+export function householdIdOf(type: SyncType, data: Entity): string | null {
   if (type === "household") return data.id;
   return (data as { household_id?: string }).household_id ?? null;
 }
@@ -395,7 +412,7 @@ async function commitOps(ops: StagedOp[]): Promise<void> {
 }
 
 /** Never-uploaded rows simply go; anything the server may know becomes a tombstone. */
-async function removeRow(d: AshaDatabase, type: EntityType, row: EntityRow, now: string) {
+async function removeRow(d: AshaDatabase, type: SyncType, row: EntityRow, now: string) {
   const entries = await d.entriesFor(type, row.id);
   const serverMayKnow = row.version > 0 || entries.some((e) => e.status === "sent");
   if (!serverMayKnow) {
@@ -415,8 +432,13 @@ async function removeRow(d: AshaDatabase, type: EntityType, row: EntityRow, now:
 }
 
 /** Demo households, and replayed (simulated) narrations, never leave the device. */
-async function isSyncable(d: AshaDatabase, type: EntityType, data: Entity): Promise<boolean> {
-  if (data.id.startsWith("demo-")) return false;
+async function isSyncable(d: AshaDatabase, type: SyncType, data: Entity): Promise<boolean> {
+  if (data.id.startsWith("demo-") || (data as { is_demo?: boolean }).is_demo) return false;
+  if (type === "activity") {
+    const a = data as CompanionMap["activity"];
+    if (!a.confirmed || a.input_mode === "simulated") return false;
+  }
+  if (type === "community" || (type === "worklog" && !householdIdOf(type, data))) return true;
   if (type === "household") return !(data as EntityMap["household"]).is_demo;
   if (type === "visit" && (data as EntityMap["visit"]).input_mode === "simulated") return false;
   const householdId = householdIdOf(type, data);
@@ -430,7 +452,7 @@ async function isSyncable(d: AshaDatabase, type: EntityType, data: Entity): Prom
 /** Add to the outbox. An unsent entry for the same record is replaced; a sent one is kept. */
 export async function enqueue(
   d: AshaDatabase,
-  type: EntityType,
+  type: SyncType,
   row: EntityRow,
   operation: "upsert" | "delete",
   now: string
@@ -458,8 +480,8 @@ export async function enqueue(
  */
 export async function ensureOutbox(d: AshaDatabase): Promise<void> {
   const now = new Date().toISOString();
-  await d.transaction("rw", [d.households, d.visits, d.followups, d.outbox], async () => {
-    for (const type of ENTITY_TYPES) {
+  await d.transaction("rw", [...SYNC_TYPES.map((t) => d.rows(t)), d.outbox], async () => {
+    for (const type of SYNC_TYPES) {
       const rows = await d.rows(type).where("sync_status").anyOf("local_only", "pending").toArray();
       for (const row of rows) {
         if ((await d.entriesFor(type, row.id)).length > 0) continue;
@@ -516,7 +538,7 @@ export async function reloadMirror(): Promise<void> {
     }
     for (const ctype of COMPANION_TYPES) {
       for (const row of await d.companionRows(ctype).toArray()) {
-        nextCompanion[ctype].set(row.id, row);
+        if (!row.deleted_at) nextCompanion[ctype].set(row.id, row);
       }
     }
   });
@@ -672,7 +694,9 @@ async function migrateCompanionLegacy(d: AshaDatabase): Promise<void> {
           const c = item as CompanionEntity;
           const isDemo = Boolean((c as { is_demo?: boolean }).is_demo) || c.id.startsWith("demo-");
           rows.push({
-            id: c.id,
+            ...(blankRow(c.id) as CompanionRow),
+            household_id: householdIdOf(ctype, c),
+            rev: 1,
             data: c,
             sync_status: isDemo ? "local_only" : "pending",
             updated_at: (c as { updated_at?: string }).updated_at ?? now,

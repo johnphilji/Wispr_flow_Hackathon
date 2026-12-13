@@ -6,7 +6,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Home, MapPin, Plus, Users } from "lucide-react";
+import { ChevronRight, MapPin, UserPlus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { BottomSheet } from "@/components/ui";
 import { createHousehold, listHouseholds, getHouseholdTimeline } from "@/lib/households";
@@ -94,19 +94,12 @@ export default function HouseholdsPage() {
             <button
               type="button"
               onClick={() => setRegisterOpen(true)}
+              aria-label={lang === "en" ? "Add Home" : "Naya Ghar"}
               className="btn-secondary !min-h-[40px] !py-1.5 !px-3 text-[13px] gap-1 whitespace-nowrap"
             >
-              <Home size={15} aria-hidden="true" />
+              <UserPlus size={17} aria-hidden="true" />
               <span className="hidden sm:inline">{lang === "en" ? "Add Home" : "Naya Ghar"}</span>
             </button>
-            <Link
-              href="/visit"
-              className="btn-accent !min-h-[40px] !py-1.5 !px-3.5 text-[13px] gap-1.5 whitespace-nowrap"
-              style={{ textDecoration: "none" }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              <span className="hidden sm:inline">{t.ops.ui.newVisitShort}</span>
-            </Link>
           </div>
         }
       />

@@ -12,7 +12,8 @@
  */
 
 import { SPEECH_TAG, type AppLang } from "./lang";
-import { createRecogniser, currentProvider } from "./voice/providers";
+import { createRecogniser, currentProvider, nativeRecognition } from "./voice/providers";
+import { checkInstalled, modelsChecked } from "./voice/models";
 import type { InputMode } from "./types";
 import type { AsrEvent } from "./live/types";
 import { LocalRecognition } from "./voice/localRecognition";
@@ -45,6 +46,8 @@ export type VoiceErrorCode =
   | "service_unavailable"
   | "language_unsupported"
   | "unsupported_browser"
+  /** The browser can listen, but voice must stay on this phone and no offline voice is here. */
+  | "offline_voice_missing"
   | "interrupted"
   | "start_failed"
   | "unknown";
@@ -115,6 +118,9 @@ export function isSpeechSupported(lang: AppLang): boolean {
   return typeof window !== "undefined" && currentProvider(lang) !== "manual";
 }
 
+/** Why isSpeechSupported() is false: never blame the browser for a setting in this app. */
+export const noVoiceReason = (): VoiceErrorCode => (nativeRecognition() ? "offline_voice_missing" : "unsupported_browser");
+
 /** Browser error code -> our own code. "aborted" is our doing or a blip, so it maps to null. */
 export function classifySpeechError(code: string): VoiceErrorCode | null {
   switch (code) {
@@ -177,6 +183,7 @@ export function createVoiceSession(options: VoiceSessionOptions): VoiceSession {
   let silentRestarts = 0;
   let networkRetries = 0;
   let lastErrorCode: VoiceErrorCode | null = null;
+  let launches = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -215,6 +222,15 @@ export function createVoiceSession(options: VoiceSessionOptions): VoiceSession {
 
   function launch() {
     clearTimer();
+    const mine = ++launches;
+    const noNetwork = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (!modelsChecked() && (noNetwork || currentProvider(lang) === "manual")) {
+      // Just opened: look for the downloaded voice before saying there is none.
+      void checkInstalled().then(() => {
+        if (wanted && mine === launches) launch();
+      });
+      return;
+    }
     lastFinal = "";
     previousLength = 0;
     lastErrorCode = null;
@@ -222,7 +238,7 @@ export function createVoiceSession(options: VoiceSessionOptions): VoiceSession {
     try {
       const made = createRecogniser(lang) as SpeechRecognitionLike | null;
       if (!made) {
-        fail("unsupported_browser");
+        fail(noVoiceReason());
         return;
       }
       instance = made;

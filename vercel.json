@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "(npm run speech:models || echo 'Offline speech files skipped: the online voice still works') && npm run build"
+}

@@ -11,6 +11,7 @@ import {
   PhoneCall,
 } from "lucide-react";
 import { HealthGuide } from "@/components/HealthGuide";
+import { NearbyCare } from "@/components/NearbyCare";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { HELPLINES } from "@/lib/emergency";
 import { LANG_OPTIONS } from "@/lib/lang";
@@ -120,6 +121,8 @@ export default function CitizenGlossaryPage() {
             </a>
           ))}
         </div>
+
+        <NearbyCare lang={lang} />
 
         <HealthGuide lang={lang} first="danger" listen />
 

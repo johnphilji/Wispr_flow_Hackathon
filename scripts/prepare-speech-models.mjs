@@ -119,7 +119,7 @@ for (const lang of wanted.length ? wanted : Object.keys(MODELS)) {
   else {
     const url = `https://alphacephei.com/vosk/models/${file}`;
     console.log(`Downloading ${url}`);
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
     if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
     zip = Buffer.from(await res.arrayBuffer());
   }

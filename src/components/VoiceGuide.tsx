@@ -21,13 +21,14 @@ import { tourCopy } from "@/lib/tourCopy";
 import { getWorker } from "@/lib/worker";
 import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
 import { setVillageMode } from "@/lib/villageMode";
+import { OnlineVoiceButton } from "./OnlineVoiceButton";
 import { getPendingFollowUps, listFollowUps } from "@/lib/followups";
 import { BRIEFING, connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
 import { buildBriefing } from "@/lib/briefing";
 import { membersToCheck } from "@/lib/idScans";
 import { getOpenReferrals } from "@/lib/referrals";
-import { handsFree, setHandsFree, watchForSpeech } from "@/lib/voice/bargeIn";
-import { setTones, tone, tonesOn } from "@/lib/voice/tones";
+import { handsFree, watchForSpeech } from "@/lib/voice/bargeIn";
+import { tone } from "@/lib/voice/tones";
 import { handsFreeCopy } from "@/lib/tourCopy";
 import { afterCreated, isEcho, respond, type GuideContext, type GuideReply, type Pending } from "@/lib/guide/guide";
 import type { GuidePhase } from "@/lib/guide/guideCopy";
@@ -114,8 +115,6 @@ export function VoiceGuide() {
   const panelRef = useRef<HTMLElement>(null);
   const stopWatchRef = useRef<() => void>(() => {}); // hands-free: listening for her voice while speaking
   const silentRef = useRef(0);
-  const [free, setFree] = useState(false);
-  const [sounds, setSounds] = useState(true);
 
   const voice = useVoiceSession({
     lang,
@@ -402,8 +401,6 @@ export function VoiceGuide() {
   onOpen.current = (command) => {
     setOpen(true);
     setTyped("");
-    setFree(handsFree());
-    setSounds(tonesOn());
     silentRef.current = 0;
     if (command && command !== BRIEFING) {
       void handle(command);
@@ -489,10 +486,12 @@ export function VoiceGuide() {
     >
       <div className="flex items-center gap-2 min-w-0">
         <AudioLines size={18} className="shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
-        <p className="font-bold text-[15px] text-ink min-w-0 flex-1" role="status">
-          {g.phase[phase]}
-        </p>
-        <span className="text-[12px] text-ink-soft text-right">{t.off.voice.mode[voice.voiceMode]}</span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="font-bold text-[15px] text-ink" role="status">
+            {g.phase[phase]}
+          </p>
+          <p className="text-[12px] text-ink-soft">{t.off.voice.mode[voice.voiceMode]}</p>
+        </div>
         <button type="button" onClick={close} aria-label={g.close} className="btn-ghost min-w-[44px] min-h-[44px] p-2">
           <X size={20} aria-hidden="true" />
         </button>
@@ -512,6 +511,9 @@ export function VoiceGuide() {
           </p>
         )}
         {phase === "error" && error && <p className="text-[14px] text-[var(--red-dk)]">{t.finale.voice.err[error]}</p>}
+        {phase === "error" && error === "offline_voice_missing" && (
+          <OnlineVoiceButton label={t.finale.voice.useOnline} onDone={() => (newTurn(), listen())} />
+        )}
         <div className="flex flex-wrap gap-2">
           {(reply?.options ?? (pendingRef.current ? [] : g.examples)).map((o) => (
             <Chip key={o} onClick={() => void handle(o)}>
@@ -547,20 +549,6 @@ export function VoiceGuide() {
           <RotateCcw size={16} aria-hidden="true" />
           {g.repeat}
         </button>
-      </div>
-
-      <div className="flex flex-wrap gap-x-5">
-        {(
-          [
-            [handsFreeCopy(lang).free, free, (on: boolean) => { setHandsFree(on); setFree(on); if (!on) stopWatchRef.current(); }],
-            [handsFreeCopy(lang).sounds, sounds, (on: boolean) => { setTones(on); setSounds(on); }],
-          ] as const
-        ).map(([label, on, set]) => (
-          <label key={label} className="flex items-center gap-2 min-h-[44px] text-[14px] text-ink">
-            <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="w-5 h-5" />
-            {label}
-          </label>
-        ))}
       </div>
 
       <form

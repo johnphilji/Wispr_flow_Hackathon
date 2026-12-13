@@ -4,9 +4,10 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Globe, Loader2, Smartphone, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Globe, Loader2, MailCheck, Smartphone, WifiOff } from "lucide-react";
 import { LogoMark } from "@/components/WelcomeScreen";
-import { signIn, signUp, useSync } from "@/lib/sync/manager";
+import { lastEmail, requestPasswordReset, resendConfirmation, saveNewPassword, signIn, signUp, useSync } from "@/lib/sync/manager";
+import { authCopy } from "@/lib/authCopy";
 import { isSupabaseConfigured } from "@/lib/sync/supabase";
 import { getLangOption } from "@/lib/lang";
 import { setLocalAccess } from "@/lib/localAccess";
@@ -15,18 +16,24 @@ import { askForGreeting, tourCopy } from "@/lib/tourCopy";
 import { wakeAudio } from "@/lib/voice/ownVoice";
 import { getWorker, setWorker } from "@/lib/worker";
 import { PROMISE, welcomeCopy } from "@/lib/welcomeCopy";
-import { getLocaleStrings, getTranslations, useAppLang } from "@/lib/i18n";
+import { getLocaleStrings, useAppLang } from "@/lib/i18n";
+
+/** check: the confirmation email was sent. sent: the new-password email was sent. */
+type Mode = "signin" | "signup" | "forgot" | "check" | "sent" | "recover";
+const MIN_PASSWORD = 6;
 
 export default function LoginPage() {
   const router = useRouter();
   const [lang] = useAppLang();
   const c = welcomeCopy(lang);
-  const t = getTranslations(lang);
+  const a = authCopy(lang);
   const L = getLocaleStrings(lang).login;
   const sync = useSync();
 
   const [cloudReady, setCloudReady] = useState(false);
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  // New here: create an account. Someone who has used an account on this phone: sign in.
+  const [mode, setMode] = useState<Mode>("signup");
+  const [note, setNote] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -53,10 +60,42 @@ export default function LoginPage() {
 
   // Returning authenticated user -> straight to dashboard
   useEffect(() => {
-    if (sync.authKnown && sync.user) {
+    if (sync.authKnown && sync.user && !sync.recovering) {
       router.replace("/dashboard");
     }
-  }, [sync.authKnown, sync.user, router]);
+  }, [sync.authKnown, sync.user, sync.recovering, router]);
+
+  useEffect(() => {
+    void lastEmail().then((known) => {
+      if (!known) return;
+      setEmail((e) => e || known);
+      setMode((m) => (m === "signup" ? "signin" : m));
+    });
+  }, []);
+  useEffect(() => {
+    if (sync.recovering) go("recover");
+  }, [sync.recovering]);
+  useEffect(() => {
+    if (!sync.linkExpired) return;
+    go("signin");
+    setError(a.err.link_expired);
+  }, [sync.linkExpired, a]);
+
+  // Back from the email app: try once by itself, and stay quiet if the link was not tapped yet.
+  useEffect(() => {
+    if (mode !== "check") return;
+    const back = () => {
+      if (!document.hidden) void signIn(email.trim(), password);
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [mode, email, password]);
+
+  function go(next: Mode) {
+    setMode(next);
+    setError(null);
+    setNote(null);
+  }
 
   function enterLocalWorkspace() {
     setLocalAccess(true);
@@ -68,52 +107,88 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    askForGreeting();
-    wakeAudio();
     setError(null);
+    setNote(null);
+    const address = email.trim();
+    const needsEmail = mode !== "recover";
+    const needsPassword = mode !== "forgot";
+    if (!online) return setError(L.errOffline);
+    if ((needsEmail && !address) || (needsPassword && !password)) return setError(mode === "forgot" ? a.forgotHelp : L.errEmpty);
+    if (needsEmail && !/^\S+@\S+\.\S+$/.test(address)) return setError(a.err.bad_email);
+    if ((mode === "signup" || mode === "recover") && password.length < MIN_PASSWORD) return setError(a.err.weak);
 
-    if (!online) {
-      setError(L.errOffline);
-      return;
+    if (mode !== "forgot") {
+      askForGreeting();
+      wakeAudio();
     }
-    if (!email.trim() || !password) {
-      setError(L.errEmpty);
-      return;
-    }
-
     setSubmitting(true);
-    const errCode =
+    const result =
       mode === "signup"
-        ? await signUp(email.trim(), password)
-        : await signIn(email.trim(), password);
+        ? await signUp(address, password, name.trim())
+        : mode === "forgot"
+        ? await requestPasswordReset(address)
+        : mode === "recover"
+        ? await saveNewPassword(password)
+        : await signIn(address, password);
     setSubmitting(false);
 
-    if (errCode) {
-      if (errCode === "bad_login") {
-        setError(L.errInvalid);
-      } else {
-        setError(t.off.sync.err[errCode] ?? L.errInvalid);
-      }
-      return;
+    if (mode === "signup" && (result === null || result === "confirm_email") && name.trim()) {
+      setWorker({ ...getWorker(), name: name.trim() });
     }
-
+    if (result === "confirm_email") return go("check");
+    if (result === "not_confirmed" && mode === "signin") {
+      go("check");
+      return setError(a.err.not_confirmed);
+    }
+    if (result === "exists") go("signin"); // the email and password stay filled in
+    if (result) return setError(a.err[result]);
+    if (mode === "forgot") return go("sent");
     router.replace("/dashboard");
+  }
+
+  /** "I have tapped it": sign in with what she typed a moment ago. */
+  async function checkNow() {
+    if (!password) return go("signin"); // the page was reloaded in between
+    setError(null);
+    setNote(null);
+    setSubmitting(true);
+    const code = await signIn(email.trim(), password);
+    setSubmitting(false);
+    if (code) setError(a.err[code]);
+    else router.replace("/dashboard");
+  }
+
+  async function resend() {
+    setError(null);
+    setNote(null);
+    setSubmitting(true);
+    const code = await resendConfirmation(email.trim());
+    setSubmitting(false);
+    if (code) setError(a.err[code]);
+    else setNote(a.resent);
   }
 
   const tab = (value: "signin" | "signup", label: string) => (
     <button
       type="button"
       aria-pressed={mode === value}
-      onClick={() => {
-        setMode(value);
-        setError(null);
-      }}
+      onClick={() => go(value)}
       className={`min-h-[48px] px-2 rounded-full text-[15px] font-semibold transition-colors ${
         mode === value ? "bg-[var(--brand)] text-[var(--brand-text)]" : "text-ink-soft hover:text-ink"
       }`}
     >
       {label}
     </button>
+  );
+
+  const alert = error && (
+    <p role="alert" className="rounded-2xl bg-[var(--red-soft)] px-4 py-3 text-[14.5px] font-medium text-[var(--red-dk)]">{error}</p>
+  );
+  const nameField = (
+    <label className="block text-left space-y-1.5">
+      <span className="block text-[15px] font-semibold text-ink">{tourCopy(lang).name}</span>
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="given-name" className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl" />
+    </label>
   );
 
   return (
@@ -155,72 +230,116 @@ export default function LoginPage() {
           </div>
         )}
 
-        {cloudReady && (
-          <form onSubmit={handleSubmit} className="space-y-4 min-w-0" noValidate>
-            <div className="grid grid-cols-2 gap-1 rounded-full bg-bg-deep p-1">
-              {tab("signin", L.signInTab)}
-              {tab("signup", L.signUpTab)}
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="login-email" className="block text-[15px] font-semibold">{L.emailLabel}</label>
-              <input
-                id="login-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="login-password" className="block text-[15px] font-semibold">{L.passwordLabel}</label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  type={visible ? "text" : "password"}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl !pr-14"
-                />
-                <button
-                  type="button"
-                  onClick={() => setVisible((v) => !v)}
-                  aria-label={visible ? c.hidePassword : c.showPassword}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-soft hover:text-ink"
-                >
-                  {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+        {cloudReady && (mode === "check" || mode === "sent") && (
+          <section className="card p-5 space-y-4 text-left min-w-0" role="status">
+            <MailCheck size={30} className="text-[var(--accent-text)]" aria-hidden="true" />
+            <h2 className="text-[20px] font-bold">{a.checkTitle}</h2>
+            <p className="text-[15.5px] leading-relaxed text-ink-soft break-words">{mode === "check" ? a.checkHelp(email.trim()) : a.resetSent(email.trim())}</p>
+            {note && <p className="flex items-center gap-2 text-[14.5px]"><CheckCircle2 size={17} aria-hidden="true" />{note}</p>}
+            {alert}
+            {mode === "check" && (
+              <form onSubmit={(e) => { e.preventDefault(); void checkNow(); }} className="space-y-2.5">
+                <button type="submit" disabled={submitting || !online} className="btn-accent w-full !min-h-[56px] !text-[17px]">
+                  {submitting && <Loader2 size={20} className="animate-spin" aria-hidden="true" />}
+                  {a.confirmed}
                 </button>
-              </div>
-            </div>
-
-            {error && (
-              <p role="alert" className="rounded-2xl bg-[var(--red-soft)] px-4 py-3 text-[14.5px] font-medium text-[var(--red-dk)]">{error}</p>
+                <button type="button" disabled={submitting || !online} onClick={() => void resend()} className="btn-secondary w-full !min-h-[52px]">
+                  {a.resend}
+                </button>
+              </form>
             )}
+            <button type="button" onClick={() => go("signin")} className="btn-ghost w-full min-h-[48px] justify-center">
+              {a.backToSignIn}
+            </button>
+          </section>
+        )}
+
+        {cloudReady && mode !== "check" && mode !== "sent" && (
+          <form onSubmit={handleSubmit} className="space-y-4 min-w-0" noValidate>
+            {mode === "signin" || mode === "signup" ? (
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-bg-deep p-1">
+                {tab("signup", L.signUpTab)}
+                {tab("signin", L.signInTab)}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <h2 className="text-[20px] font-bold">{mode === "recover" ? a.newTitle : a.forgotTitle}</h2>
+                {mode === "forgot" && <p className="text-[15px] text-ink-soft">{a.forgotHelp}</p>}
+              </div>
+            )}
+
+            {mode === "signup" && nameField}
+
+            {mode !== "recover" && (
+              <div className="space-y-1.5">
+                <label htmlFor="login-email" className="block text-[15px] font-semibold">{L.emailLabel}</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl"
+                />
+              </div>
+            )}
+
+            {mode !== "forgot" && (
+              <div className="space-y-1.5">
+                <label htmlFor="login-password" className="block text-[15px] font-semibold">{mode === "recover" ? a.newPassword : L.passwordLabel}</label>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={visible ? "text" : "password"}
+                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    aria-describedby={mode === "signin" ? undefined : "password-hint"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="input-field w-full !min-h-[56px] !text-[17px] !rounded-2xl !pr-14"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setVisible((v) => !v)}
+                    aria-label={visible ? c.hidePassword : c.showPassword}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-soft hover:text-ink"
+                  >
+                    {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                  </button>
+                </div>
+                {mode !== "signin" && <p id="password-hint" className="text-[14px] text-ink-soft">{a.passwordHint}</p>}
+              </div>
+            )}
+
+            {alert}
 
             <button type="submit" disabled={submitting || !online} className="btn-accent w-full !min-h-[60px] !text-[18px]">
               {submitting ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : null}
-              {submitting ? L.signingIn : mode === "signup" ? L.signUpBtn : L.signInBtn}
+              {mode === "signup" ? L.signUpBtn : mode === "forgot" ? a.send : mode === "recover" ? a.saveNew : submitting ? L.signingIn : L.signInBtn}
               {!submitting && <ArrowRight size={20} aria-hidden="true" />}
             </button>
 
-            <div className="flex items-center gap-3 text-[14px] text-ink-soft" aria-hidden="true">
-              <span className="flex-1 border-t border-line" />
-              {c.or}
-              <span className="flex-1 border-t border-line" />
-            </div>
+            {mode === "signin" && (
+              <button type="button" onClick={() => go("forgot")} className="btn-ghost w-full min-h-[48px] justify-center">{a.forgot}</button>
+            )}
+            {mode === "forgot" && (
+              <button type="button" onClick={() => go("signin")} className="btn-ghost w-full min-h-[48px] justify-center">{a.backToSignIn}</button>
+            )}
           </form>
         )}
 
+        {mode !== "recover" && (<>
+        {cloudReady && (
+          <div className="flex items-center gap-3 text-[14px] text-ink-soft" aria-hidden="true">
+            <span className="flex-1 border-t border-line" />
+            {c.or}
+            <span className="flex-1 border-t border-line" />
+          </div>
+        )}
         <div className="space-y-2.5 text-center">
-          <label className="block text-left space-y-1.5">
-            <span className="text-[14px] font-semibold text-ink">{tourCopy(lang).name}</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="given-name" className="input-field w-full !min-h-[52px]" />
-          </label>
+          {!cloudReady && nameField}
           <button
             type="button"
             onClick={enterLocalWorkspace}
@@ -234,6 +353,7 @@ export default function LoginPage() {
             {guideCopy(lang).enter}
           </button>
         </div>
+        </>)}
       </div>
     </main>
     </div>

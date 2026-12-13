@@ -39,6 +39,8 @@ export interface GuideCopy {
   found: (name: string) => string;
   foundNoVisit: (name: string) => string;
   which: (names: string[]) => string;
+  /** Asked again when the name did not settle it. */
+  whichNumber: (names: string[]) => string;
   didYouMean: (name: string) => string;
   notFound: (name: string) => string;
   whichHousehold: string;
@@ -129,6 +131,7 @@ const GUIDE_BASE = {
     found: (n) => `${n} ka ghar mila. Kya pichhli visit ki jaankari sunni hai?`,
     foundNoVisit: (n) => `${n} ka ghar mila. Abhi koi visit nahi hai. Visit shuru karein?`,
     which: (n) => `Kaunsa ghar? ${n.join(", ya ")}?`,
+    whichNumber: (n) => `Is naam ke ${n.length} ghar hain. ${n.map((x, i) => `${i + 1}: ${x}.`).join(" ")} Pehla, doosra, aise boliye.`,
     didYouMean: (n) => `Kya aap ${n} keh rahi hain?`,
     notFound: (n) => `${n} naam ka ghar nahi mila. Naya banana ho to boliye: naya ghar shuru karo.`,
     whichHousehold: "Kiske ghar? Naam boliye.",
@@ -217,6 +220,7 @@ const GUIDE_BASE = {
     found: (n) => `Found ${n}. Would you like to hear the previous visit?`,
     foundNoVisit: (n) => `Found ${n}. There is no visit yet. Start a visit?`,
     which: (n) => `Which household? ${n.join(", or ")}?`,
+    whichNumber: (n) => `${n.length} homes have that name. ${n.map((x, i) => `${i + 1}: ${x}.`).join(" ")} Say first, second and so on.`,
     didYouMean: (n) => `Did you mean ${n}?`,
     notFound: (n) => `There is no household called ${n}. To add one, say: new household.`,
     whichHousehold: "Whose household? Please say the name.",
@@ -305,6 +309,7 @@ const GUIDE_BASE = {
     found: (n) => `${n} यांचे घर सापडले. मागच्या भेटीची माहिती ऐकायची आहे का?`,
     foundNoVisit: (n) => `${n} यांचे घर सापडले. अजून एकही भेट नाही. भेट सुरू करायची का?`,
     which: (n) => `कोणते घर? ${n.join(", की ")}?`,
+    whichNumber: (n) => `या नावाची ${n.length} घरे आहेत. ${n.map((x, i) => `${i + 1}: ${x}.`).join(" ")} पहिले, दुसरे असे बोला.`,
     didYouMean: (n) => `तुम्हाला ${n} म्हणायचे आहे का?`,
     notFound: (n) => `${n} नावाचे घर सापडले नाही. नवीन करायचे असल्यास सांगा: नवीन घर सुरू करा.`,
     whichHousehold: "कोणाचे घर? नाव सांगा.",
@@ -400,6 +405,7 @@ const GUIDE_BASE = {
     found: (n) => `${n} ಕಂಡುಬಂದಿದೆ.`,
     foundNoVisit: (n) => `${n} ಕಂಡುಬಂದಿದೆ, ಆದರೆ ಇನ್ನೂ ಯಾವುದೇ ಭೇಟಿ ದಾಖಲಾಗಿಲ್ಲ.`,
     which: (n) => `ಯಾವ ಮನೆ? ${n.join(", ಅಥವಾ ")}?`,
+    whichNumber: (n) => `ಈ ಹೆಸರಿನ ${n.length} ಮನೆಗಳಿವೆ. ${n.map((x, i) => `${i + 1}: ${x}.`).join(" ")} ಮೊದಲನೆಯದು, ಎರಡನೆಯದು ಎಂದು ಹೇಳಿ.`,
     didYouMean: (n) => `ನೀವು ${n} ಹೇಳಿದಿರಾ?`,
     notFound: (n) => `${n} ಎಂಬ ಕುಟುಂಬ ಸಿಗಲಿಲ್ಲ. ಹೊಸದು ಸೇರಿಸಲು ಹೇಳಿ: ಹೊಸ ಮನೆ ಪ್ರಾರಂಭಿಸಿ.`,
     whichHousehold: "ಯಾರ ಮನೆ? ಹೆಸರು ಹೇಳಿ.",

@@ -40,6 +40,12 @@ export function setVillageMode(on: boolean): boolean {
   return true;
 }
 
+/** Her tap on "use online voice": both switches that keep the voice on this phone go off. */
+export function allowOnlineVoice(): void {
+  setVillageMode(false);
+  setOnlyDevice(false);
+}
+
 export function subscribeVillageMode(fn: () => void): () => void {
   listeners.add(fn);
   window.addEventListener("storage", fn);

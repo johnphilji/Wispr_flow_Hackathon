@@ -88,6 +88,30 @@ export interface GuideContext {
 
 const label = (h: HouseholdProfile) => (h.village ? `${h.name} (${h.village})` : h.name);
 
+/** Button texts. Homes that read the same get a number, so each button still means one home. */
+function labels(households: HouseholdProfile[]): string[] {
+  const all = households.map(label);
+  return new Set(all).size === all.length ? all : all.map((l, i) => `${i + 1}. ${l}`);
+}
+
+const ORDINALS = [
+  "1 first one pehla pehli pahla pahli ek पहला पहली पहले एक पहिला पहिली पहिले ಮೊದಲ ಮೊದಲನೆಯ ಮೊದಲನೇ ಮೊದಲನೆಯದು ಒಂದು",
+  "2 second two doosra doosri dusra dusri do दूसरा दूसरी दूसरे दो दुसरा दुसरी दुसरे दोन ಎರಡನೆಯ ಎರಡನೇ ಎರಡನೆಯದು ಎರಡು",
+  "3 third three teesra teesri tisra tisri teen तीसरा तीसरी तीसरे तीन तिसरा तिसरी तिसरे ಮೂರನೆಯ ಮೂರನೇ ಮೂರನೆಯದು ಮೂರು",
+  "4 fourth four chautha chauthi chaar char चौथा चौथी चौथे चार चौथं ನಾಲ್ಕನೆಯ ನಾಲ್ಕನೇ ನಾಲ್ಕನೆಯದು ನಾಲ್ಕು",
+  "5 fifth five paanchva paanchvi panchva panch paanch पाँचवाँ पांचवां पाँचवीं पाँच पांच पाचवा पाचवी पाच ಐದನೆಯ ಐದನೇ ಐದನೆಯದು ಐದು",
+].map((line) => new Set(line.split(" ").map((w) => w.normalize("NFC"))));
+const ORDINAL_FILLER = new Set("the number no one wala wali waala waali ghar house नंबर वाला वाली घर नंबरचे ಮನೆ".split(" ").map((w) => w.normalize("NFC")));
+
+/** "Doosra wala" -> 1. Only when nothing else was said. */
+function ordinalOf(text: string): number {
+  const words = text.normalize("NFC").toLowerCase().split(/[\s,.।!?]+/).filter(Boolean);
+  // "first one": the filler goes unless it is all that was said ("one").
+  const rest = words.filter((w) => !ORDINAL_FILLER.has(w));
+  const said = rest.length > 0 ? rest : words;
+  return said.length === 1 ? ORDINALS.findIndex((o) => o.has(said[0])) : -1;
+}
+
 /** The guide must never take its own voice for an answer. */
 export function isEcho(heard: string, lastSaid: string): boolean {
   const norm = (s: string) => s.normalize("NFC").toLowerCase().split(/[\s,।.!?:;()"'’–—-]+/).filter(Boolean).join(" ");
@@ -126,7 +150,7 @@ function ask(say: string, pending: Pending, c: GuideCopy): GuideReply {
 
 function optionsFor(pending: Pending | null, c: GuideCopy): string[] | undefined {
   if (!pending) return undefined;
-  if (pending.kind === "choose" && pending.households.length > 1) return pending.households.map(label);
+  if (pending.kind === "choose" && pending.households.length > 1) return labels(pending.households);
   if (pending.kind === "ask_household" || pending.kind === "new_name" || pending.kind === "new_village") return undefined;
   return pending.kind === "change" ? undefined : [c.yes, c.no];
 }
@@ -165,15 +189,23 @@ function answerPending(
       if (intent === "yes") return reach(p.households[0], p.goal, ctx);
       if (intent === "no") return ask(c.whichHousehold, { kind: "ask_household", goal: p.goal }, c);
     }
+    if (p.kind === "choose" && p.households.length > 1) {
+      const tapped = labels(p.households).indexOf(text.trim());
+      const chosen = p.households[tapped >= 0 ? tapped : ordinalOf(text)];
+      if (chosen) return reach(chosen, p.goal, ctx);
+    }
     const command = parseGuideCommand(text);
     const name = "name" in command && command.name ? command.name : nameIn(text) || text;
     if (command.kind !== "unknown" && !("name" in command && command.name)) return null;
     if (p.kind === "choose") {
       const picked = p.households.filter(
-        (h) => label(h) === text.trim() || nameFits(name, `${h.name} ${h.village ?? ""}`)
+        (h) => nameFits(name, `${h.name} ${h.village ?? ""}`)
       );
+      // "Sunita" with both "Sunita" and "Sunita Sharma" on the list: the one saved as just that.
+      const whole = picked.filter((h) => nameFits(h.name, name));
+      if (picked.length > 1 && whole.length === 1) return reach(whole[0], p.goal, ctx);
       if (picked.length === 1) return reach(picked[0], p.goal, ctx);
-      if (picked.length > 1) return ask(c.which(picked.map(label)), { ...p, households: picked }, c);
+      if (picked.length > 1) return ask(c.whichNumber(picked.map(label)), { ...p, households: picked }, c);
     }
     const goal = command.kind === "start_visit" ? "visit" : command.kind === "previous_visit" ? "previous" : p.goal;
     return find(name, goal, ctx);
