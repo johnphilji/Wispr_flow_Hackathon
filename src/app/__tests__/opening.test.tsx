@@ -17,6 +17,7 @@ vi.mock("@/lib/introVoice", () => intro);
 
 import OpeningPage from "../page";
 import LanguagePage from "../language/page";
+import WelcomeRolePage from "../welcome/page";
 import LoginPage from "../login/page";
 import { getLang, setLang } from "@/lib/lang";
 import { LANGUAGE_CARD, welcomeCopy } from "@/lib/welcomeCopy";
@@ -69,7 +70,7 @@ describe("first screen", () => {
 });
 
 describe("language", () => {
-  test("nothing is chosen for her; the choice is saved, spoken and leads to login", () => {
+  test("nothing is chosen for her; the choice is saved, spoken and leads to role selection", () => {
     render(<LanguagePage />);
     const go = screen.getByRole("button", { name: /Continue/ }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
@@ -78,12 +79,29 @@ describe("language", () => {
     expect(getLang()).toBe("mr");
     expect(voice.speak).toHaveBeenCalledWith(LANGUAGE_CARD.mr.greeting, "mr");
     fireEvent.click(screen.getByRole("button", { name: welcomeCopy("mr").continue }));
-    expect(nav.push).toHaveBeenCalledWith("/login");
+    expect(nav.push).toHaveBeenCalledWith("/welcome");
   });
   test("coming back keeps the earlier choice", () => {
     setLang("kn");
     render(<LanguagePage />);
     expect((screen.getByRole("radio", { name: /ಕನ್ನಡ/ }) as HTMLInputElement).checked).toBe(true);
+  });
+});
+
+describe("welcome role selection", () => {
+  test("ASHA worker card leads to /login and Citizen card leads to /citizen", () => {
+    setLang("en");
+    render(<WelcomeRolePage />);
+    fireEvent.click(screen.getByRole("radio", { name: /I am an ASHA Worker/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to ASHA Login/ }));
+    expect(localStorage.getItem("asha.role")).toBe("asha");
+    expect(nav.push).toHaveBeenCalledWith("/login");
+
+    nav.push.mockClear();
+    fireEvent.click(screen.getByRole("radio", { name: /I am a Citizen/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Health Glossary/ }));
+    expect(localStorage.getItem("asha.role")).toBe("citizen");
+    expect(nav.push).toHaveBeenCalledWith("/citizen");
   });
 });
 

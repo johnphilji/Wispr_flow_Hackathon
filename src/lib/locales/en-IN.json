@@ -87,5 +87,29 @@
     "errOffline": "Internet connection is required for cloud sign-in.",
     "errInvalid": "Incorrect email or password, or account does not exist yet.",
     "footerNote": "Records stay saved on this device even when offline."
+  },
+  "welcome": {
+    "badge": "Welcome to ASHA Saathi",
+    "title": "Who is using ASHA Saathi today?",
+    "subtitle": "Pick your language and continue to your workspace or public health glossary.",
+    "ashaTitle": "I am an ASHA Worker",
+    "ashaDesc": "Sign in or open your local register to record voice visits, household timelines, follow-ups, and diary entries.",
+    "ashaCta": "Continue to ASHA Login",
+    "citizenTitle": "I am a Citizen / Family Member",
+    "citizenDesc": "Explore government health schemes, maternal & child milestones, and a simple health glossary—no login required.",
+    "citizenCta": "Open Health Glossary",
+    "note": "Private household registers remain accessible only in the ASHA workspace."
+  },
+  "citizen": {
+    "title": "Public Health Glossary & Schemes",
+    "subtitle": "Trusted maternal, child, and community health information for families.",
+    "switchRole": "Switch role",
+    "searchPlaceholder": "Search schemes, terms, or topics…",
+    "tabAll": "All",
+    "tabSchemes": "Govt Schemes",
+    "tabGlossary": "Health Glossary",
+    "tabMilestones": "Child & Maternal Guide",
+    "disclaimer": "Informational guide only—not medical advice or official scheme enrolment. Visit your nearest Ayushman Arogya Mandir / PHC or speak with your ASHA / ANM.",
+    "emptySearch": "No matching topics found. Try another keyword."
   }
 }

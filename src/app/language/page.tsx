@@ -19,7 +19,7 @@ export default function LanguagePage() {
   const c = welcomeCopy(shown);
 
   useEffect(() => {
-    router.prefetch("/login");
+    router.prefetch("/welcome");
     try {
       // Coming back to this screen: keep what was chosen. The first time, nothing is chosen for her.
       if (localStorage.getItem("asha.lang")) setPicked(getLang());
@@ -69,7 +69,7 @@ export default function LanguagePage() {
       </div>
 
       <div className="opening-foot">
-        <button type="button" disabled={!picked} onClick={() => router.push("/login")} className="btn-accent w-full !min-h-[60px] !text-[18px]">
+        <button type="button" disabled={!picked} onClick={() => router.push("/welcome")} className="btn-accent w-full !min-h-[60px] !text-[18px]">
           {picked ? c.continue : "आगे बढ़ें · Continue"}
           <ArrowRight size={20} aria-hidden="true" />
         </button>

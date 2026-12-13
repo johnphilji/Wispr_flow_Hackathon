@@ -87,5 +87,29 @@
     "errOffline": "Cloud sign-in ke liye internet zaroori hai.",
     "errInvalid": "Email ya password galat hai, ya abhi account nahi bana hai.",
     "footerNote": "Internet na hone par bhi saara record isi phone mein save rehta hai."
+  },
+  "welcome": {
+    "badge": "ASHA Saathi mein swagat hai",
+    "title": "Aaj ASHA Saathi kaun use kar raha hai?",
+    "subtitle": "Apni bhasha chunein aur ASHA Login ya Citizen Health Glossary kholein.",
+    "ashaTitle": "Main ek ASHA Worker hoon",
+    "ashaDesc": "Bolkar visit likhne, parivar records, follow-ups aur diary ke liye ASHA Login par jayein.",
+    "ashaCta": "ASHA Login par jayein",
+    "citizenTitle": "Main ek Citizen / Parivar sadasya hoon",
+    "citizenDesc": "Sarkari yojnaye, maa-bacche ki jankari aur aasan health glossary dekhein – bina login ke.",
+    "citizenCta": "Health Glossary kholein",
+    "note": "Niji parivar records sirf ASHA workspace mein hi rehte hain."
+  },
+  "citizen": {
+    "title": "Citizen Health Glossary aur Yojnaye",
+    "subtitle": "Parivaron ke liye maa, shishu aur samuday swasthya ki aasan jankari.",
+    "switchRole": "Role badlein",
+    "searchPlaceholder": "Yojna, shabd ya vishay khojein…",
+    "tabAll": "Sabhi",
+    "tabSchemes": "Sarkari Yojnaye",
+    "tabGlossary": "Health Glossary",
+    "tabMilestones": "Maa aur Shishu Guide",
+    "disclaimer": "Yeh sirf jankari ke liye hai—medical salah nahi. Apne najdeeki swasthya kendra ya ASHA / ANM se milein.",
+    "emptySearch": "Koi match nahi mila. Doosra shabd try karein."
   }
 }

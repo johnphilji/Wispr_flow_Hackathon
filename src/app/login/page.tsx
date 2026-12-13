@@ -115,7 +115,7 @@ export default function LoginPage() {
     </aside>
     <main className="opening">
       <header className="opening-bar">
-        <button type="button" onClick={() => router.push("/language")} aria-label={c.back} className="opening-icon">
+        <button type="button" onClick={() => router.push("/welcome")} aria-label={c.back} className="opening-icon">
           <ArrowLeft size={22} aria-hidden="true" />
         </button>
         <button
