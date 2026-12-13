@@ -60,6 +60,9 @@ export function connectGuide(fn: (command: string | null) => void): () => void {
   };
 }
 
+/** Start with what matters today instead of a plain hello. */
+export const BRIEFING = "\u0000briefing";
+
 /** Open the guide, optionally with something already said. */
 export function openGuide(command: string | null = null): void {
   listener?.(command);

@@ -5,10 +5,12 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Download, NotebookPen, Plus, ShieldAlert } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
+import { KitStock } from "@/components/KitStock";
 import { BottomSheet } from "@/components/ui";
+import { kitCopy } from "@/lib/kitStock";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { useLocalData } from "@/lib/localData";
@@ -24,7 +26,11 @@ import { useAppLang } from "@/lib/i18n";
 
 export default function WorklogPage() {
   const [lang] = useAppLang();
-  const [tab, setTab] = useState<AshaWorkKind | "schemes">("diary");
+  const [tab, setTab] = useState<AshaWorkKind | "schemes" | "kit">("diary");
+  // "Meri kit dikhao" from the Voice Guide
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "kit") setTab("kit");
+  }, []);
   const [entries, setEntries] = useState<AshaWorkEntry[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -104,7 +110,7 @@ export default function WorklogPage() {
             <button
               type="button"
               onClick={() => {
-                setKind(tab === "schemes" ? "entitlement" : tab);
+                setKind(tab === "schemes" ? "entitlement" : tab === "kit" ? "diary" : tab);
                 setModalOpen(true);
               }}
               className="btn-accent min-h-[48px]"
@@ -148,6 +154,7 @@ export default function WorklogPage() {
               ["incentive", "Incentive Log"],
               ["entitlement", "Entitlement Tracking"],
               ["schemes", "Govt Schemes Guide"],
+              ["kit", kitCopy(lang).title],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -162,7 +169,9 @@ export default function WorklogPage() {
           ))}
         </div>
 
-        {tab === "schemes" ? (
+        {tab === "kit" ? (
+          <KitStock lang={lang} />
+        ) : tab === "schemes" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {SCHEME_DIRECTORY.map((sc) => (
               <div key={sc.id} className="card p-4 sm:p-5 space-y-2">

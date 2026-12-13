@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 const voice = vi.hoisted(() => ({ speak: vi.fn(), stopSpeaking: vi.fn() }));
 vi.mock("@/lib/speak", () => voice);
-const guide = vi.hoisted(() => ({ openGuide: vi.fn() }));
+const guide = vi.hoisted(() => ({ openGuide: vi.fn(), BRIEFING: "briefing" }));
 vi.mock("@/lib/guide/bus", () => guide);
 
 import { GuidedTour } from "../GuidedTour";

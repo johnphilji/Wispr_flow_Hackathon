@@ -66,7 +66,9 @@ export interface GuideCopy {
     | "community"
     | "worklog"
     | "sos"
-    | "more",
+    | "more"
+    | "verify-queue"
+    | "member",
     string
   >;
   newName: string;
@@ -156,6 +158,8 @@ const GUIDE_BASE = {
       worklog: "ASHA Diary aur yojna",
       sos: "emergency aur madad",
       more: "Aur sevaein",
+      "verify-queue": "naam ki jaanch",
+      member: "naya sadasya",
     },
     newName: "Naye ghar ka naam boliye.",
     newVillage: (n) => `${n}. Gaon ya mohalla kaunsa hai? Nahi batana ho to boliye: chhod do.`,
@@ -242,6 +246,8 @@ const GUIDE_BASE = {
       worklog: "diary and schemes",
       sos: "emergency help",
       more: "all tools",
+      "verify-queue": "the name check",
+      member: "new member",
     },
     newName: "Please say the name for the new household.",
     newVillage: (n) => `${n}. Which village or area? To leave it out, say: skip.`,
@@ -328,6 +334,8 @@ const GUIDE_BASE = {
       worklog: "ASHA डायरी व योजना",
       sos: "आपत्कालीन मदत",
       more: "इतर सेवा",
+      "verify-queue": "नावांची तपासणी",
+      member: "नवीन सदस्य",
     },
     newName: "नवीन घराचे नाव सांगा.",
     newVillage: (n) => `${n}. गाव किंवा वस्ती कोणती? सांगायचे नसल्यास म्हणा: सोडा.`,
@@ -421,6 +429,8 @@ const GUIDE_BASE = {
       worklog: "ಡೈರಿ ಮತ್ತು ಯೋಜನೆ",
       sos: "ತುರ್ತು ಸಹಾಯ",
       more: "ಇನ್ನಷ್ಟು",
+      "verify-queue": "ಹೆಸರುಗಳ ಪರಿಶೀಲನೆ",
+      member: "ಹೊಸ ಸದಸ್ಯರು",
     },
     newName: "ಹೊಸ ಮನೆಯ ಹೆಸರು ಹೇಳಿ.",
     newVillage: (n) => `${n}. ಗ್ರಾಮ ಅಥವಾ ಬಡಾವಣೆ ಯಾವುದು? ಬಿಡಲು ಹೇಳಿ: ಬಿಡಿ.`,

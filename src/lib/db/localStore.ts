@@ -722,6 +722,7 @@ export async function wipeLocalData(): Promise<void> {
   for (const type of ENTITY_TYPES) localStorage.removeItem(LEGACY_KEYS[type]);
   for (const ctype of COMPANION_TYPES) localStorage.removeItem(COMPANION_KEYS[ctype]);
   localStorage.removeItem("asha.contacts.v1"); // emergency.ts: other people's phone numbers
+  localStorage.removeItem("asha.kit.v1"); // kitStock.ts
   localStorage.removeItem("asha.ai.v1"); // ai/ask.ts: permission for online answers
   companionMirror = emptyCompanionMirror();
   await afterExternalChange();

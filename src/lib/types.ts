@@ -136,6 +136,11 @@ export interface MemberProfile {
   programme_tags?: ActivityModule[];
   vulnerability_notes?: string;
   discreet_mode?: boolean;
+  /** Added without internet: spelling still to be checked, with or without a card photo waiting. */
+  check_status?: "pending_review" | "pending_photo" | "verified_id" | "verified_manual";
+  checked_at?: string;
+  /** The spelling before the card corrected it. */
+  first_written_name?: string;
   is_demo?: boolean;
   created_at: string;
   updated_at: string;

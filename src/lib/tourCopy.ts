@@ -64,3 +64,12 @@ export function markTourDone(): void {
     // Shown again next login
   }
 }
+
+const FREE = {
+  hi: { free: "बिना छुए बात करें", sounds: "छोटी आवाज़ें", next: (n: string) => `अब ${n} के घर।` },
+  hinglish: { free: "Bina chhue baat karein", sounds: "Chhoti awaazein", next: (n: string) => `Ab ${n} ke ghar.` },
+  en: { free: "Hands-free", sounds: "Small sounds", next: (n: string) => `Next, ${n}'s house.` },
+  mr: { free: "स्पर्शाशिवाय बोला", sounds: "लहान आवाज", next: (n: string) => `आता ${n} यांचे घर.` },
+  kn: { free: "ಮುಟ್ಟದೆ ಮಾತನಾಡಿ", sounds: "ಸಣ್ಣ ಶಬ್ದಗಳು", next: (n: string) => `ಈಗ ${n} ಅವರ ಮನೆ.` },
+};
+export const handsFreeCopy = (lang: AppLang) => langPick(FREE, lang);

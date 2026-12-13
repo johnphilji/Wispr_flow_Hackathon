@@ -16,7 +16,7 @@ import type { FormId } from "../forms/schemas";
 import { cleanSpokenName, exactControl, nameIn, parseGuideCommand, parseMisheard, type GuideCommand } from "./commands";
 import type { GuideCopy } from "./guideCopy";
 
-type Goal = "open" | "previous" | "visit" | `form:${FormId}`;
+type Goal = "open" | "previous" | "visit" | "member" | `form:${FormId}`;
 
 export type Pending =
   /** Several households fit, or one only sounds similar. */
@@ -220,6 +220,9 @@ function run(command: GuideCommand, ctx: GuideContext, utterance = ""): GuideRep
   switch (command.kind) {
     case "new_household":
       return ask(c.newName, { kind: "new_name" }, c);
+    case "new_member":
+      if (command.name) return find(command.name, "member", ctx);
+      return ctx.focus ? reach(ctx.focus, "member", ctx) : ask(c.whichHousehold, { kind: "ask_household", goal: "member" }, c);
     case "open_household": {
       const found = find(command.name, "open", ctx);
       // No such household: perhaps it was a screen, misheard ("imunizasion kholo").
@@ -309,6 +312,10 @@ function find(name: string, goal: Goal, ctx: GuideContext): GuideReply {
 function reach(h: HouseholdProfile, goal: Goal, ctx: GuideContext): GuideReply {
   if (goal === "visit") return startVisit(h, ctx);
   if (goal === "previous") return describe(h, ctx);
+  if (goal === "member") {
+    const c = ctx.copy;
+    return { say: c.opening(`${h.name}, ${c.pages.member}`), pending: null, effect: { kind: "navigate", href: `${householdHref(h.id)}&add=member` } };
+  }
   if (goal !== "open") return openForm(goal.slice("form:".length) as FormId, h, ctx);
   const effect: Effect = { kind: "navigate", href: householdHref(h.id) };
   return ctx.describePrevious(h)

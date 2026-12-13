@@ -23,6 +23,8 @@ import {
 } from "@/components/ui";
 import { RecordSyncBadge } from "@/components/SyncStatus";
 import { useLocalData } from "@/lib/localData";
+import { handsFreeCopy } from "@/lib/tourCopy";
+import { currentWorklist } from "@/lib/worklist";
 import { transact } from "@/lib/db/localStore";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import { deleteRecord, getRecord, updateRecord } from "@/lib/storage";
@@ -69,6 +71,12 @@ function RegisterDetailInner() {
   useLocalData(() => {
     if (id) setRecord(getRecord(id));
   });
+
+  // Only right after saving: an old record opened from the list is not the end of a visit.
+  const justSaved = record && Date.now() - Date.parse(record.created_at) < 15 * 60_000;
+  const nextVisit = justSaved
+    ? currentWorklist().find((i) => i.household_id !== record.household_id && (i.priority || i.bucket === "overdue" || i.bucket === "today"))
+    : undefined;
 
   function handleEditField(
     key: FieldKey,
@@ -174,6 +182,11 @@ function RegisterDetailInner() {
               {record.household_id && (
                 <Link href={householdHref(record.household_id)} className="btn-secondary w-full mt-4 min-h-[52px] justify-center">
                   {t.finale.cont.title}
+                </Link>
+              )}
+              {nextVisit && (
+                <Link href={`/visit?householdId=${encodeURIComponent(nextVisit.household_id)}`} className="btn-accent w-full mt-2 min-h-[52px] justify-center text-center !whitespace-normal">
+                  {handsFreeCopy(lang).next(nextVisit.household_name)}
                 </Link>
               )}
             </Card>

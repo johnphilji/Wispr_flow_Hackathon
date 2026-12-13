@@ -17,10 +17,13 @@ export type GuidePage =
   | "community"
   | "worklog"
   | "sos"
+  | "verify-queue"
   | "more";
 
 export type GuideCommand =
   | { kind: "new_household" }
+  /** Add a family member, for a household if one was named. */
+  | { kind: "new_member"; name: string }
   | { kind: "open_household"; name: string }
   | { kind: "previous_visit"; name: string }
   | { kind: "start_visit"; name: string }
@@ -82,12 +85,13 @@ const wordRe = (alternatives: string) => new RegExp(`(?<=^|[\\s,।.!?])(?:${alt
 const NEW = "naya|naye|nayi|nai|new|add|नया|नये|नए|नई|नवीन|नवे|नवं";
 const HOME =
   "ghar|household|house|parivar|family|घर|घरी|घराचे|घरात|परिवार|हाउसहोल्ड|कुटुंब";
+const MEMBER = "member|members|sadasya|id card|aadhaar|aadhar|adhar|id scan|scan id|मेंबर|सदस्य|सदस्या|आधार|आईडी|आईडी कार्ड|ओळखपत्र|ಸದಸ್ಯ|ಸದಸ್ಯರನ್ನು";
 const VISIT = "visit|visits|vizit|daura|mulaqat|विजिट|विज़िट|दौरा|मुलाकात|मुलाक़ात|भेट|भेटीची|भेटीचे|व्हिजिट";
 const PREVIOUS = "pichhli|pichli|pichhla|pichla|previous|last|पिछली|पिछला|पिछले|मागची|मागील|मागचे|मागच्या";
 const START = "shuru|shuroo|start|begin|शुरू|शुरु|सुरू|सुरु";
 const OPEN = "kholo|khol|kholiye|open|dikhao|dikhaiye|show|jao|jaao|go|chalo|खोलो|खोलिए|दिखाओ|दिखाइए|जाओ|चलो|उघडा|दाखवा|जा";
 const TASKS =
-  "kaam|kam|task|tasks|pending|due|follow-up|follow-ups|followup|followups|follow up|follow ups|list|काम|पेंडिंग|फॉलो-अप|फॉलोअप|फॉलो अप|लिस्ट|कामे|कामं|यादी|बाकी";
+  "kaam|kam|task|tasks|pending|due|follow-up|follow-ups|followup|followups|follow up|follow ups|list|काम|पेंडिंग|फॉलो-अप|फॉलोअप|फॉलो अप|लिस्ट|कामे|कामं|यादी|बाकी|ಕೆಲಸ|ಕೆಲಸಗಳು";
 
 const CHECKUP = "checkup|check-up|check up|check|jaanch|janch|चेकअप|चेक अप|जांच|जाँच|तपासणी";
 const FORM_ACTION = `${OPEN}|${START}|checkup|check-up|check up|check|jaanch|janch|form|darj|bharo|likho|चेकअप|चेक अप|चेक|जांच|जाँच|फॉर्म|फ़ॉर्म|दर्ज|भरो|तपासणी|नोंद|ತೆರೆ|ತೆರೆಯಿರಿ`;
@@ -156,6 +160,15 @@ export function parseGuideCommand(utterance: string): GuideCommand {
   if (has(text, "schedule|shedule|brief|briefing|route|aaj ka plan|today's plan|my day|शेड्यूल|शेड्युल|ब्रीफ|रूट|आज का प्लान|वेळापत्रक")) {
     return { kind: "list", scope: "today", open: has(text, OPEN) };
   }
+  if (has(text, NEW + "|jodo|jod do|scan|जोड़ो|जोडो|स्कैन|स्कॅन|जोडा|ಸೇರಿಸಿ") && has(text, MEMBER)) {
+    return { kind: "new_member", name: nameIn(text.replace(wordRe(`${MEMBER}|${NEW}|jodo|jod do|scan|जोड़ो|जोडो|स्कैन|स्कॅन|जोडा|ಸೇರಿಸಿ`), " ")) };
+  }
+  if (has(text, "naam ki jaanch|naam jaancho|naam jancho|name check|check names|check spelling|spelling|verify|नाम की जाँच|नाम की जांच|स्पेलिंग|नावांची तपासणी|ಹೆಸರು ಪರಿಶೀಲನೆ")) {
+    return { kind: "page", page: "verify-queue" };
+  }
+  if (has(text, "drug kit|dawa kit|kit stock|meri kit|my kit|asha kit|stock|दवा किट|मेरी किट|आशा किट|स्टॉक|माझी किट|ಆಶಾ ಕಿಟ್")) {
+    return { kind: "page", page: "worklog", query: "tab=kit" };
+  }
   if (has(text, NEW) && has(text, HOME)) return { kind: "new_household" };
   if (has(text, PREVIOUS) && has(text, VISIT)) return { kind: "previous_visit", name: nameIn(text) };
   // "Sunita ke bacche ka checkup", "teekakaran kholo", "BP form" – but "Baby Devi ka ghar" is a house.
@@ -169,7 +182,7 @@ export function parseGuideCommand(utterance: string): GuideCommand {
   // "Start Sunita's checkup"
   if (has(text, START) && has(text, CHECKUP)) return { kind: "start_visit", name: nameIn(text.replace(wordRe(CHECKUP), " ")) };
 
-  if (has(text, "referral|refer|रेफरल|रेफर|संदर्भ")) {
+  if (has(text, "referral|refer|रेफरल|रेफर|संदर्भ|ರೆಫರಲ್")) {
     return { kind: "page", page: "referrals", query: has(text, NEW + "|record|karna|बनाना|दर्ज|नोंद") ? "new=1" : undefined };
   }
   if (has(text, "community|vhsnd|uhsnd|vhsnc|mas|jas|meeting|samiti|सामुदायिक|बैठक|समिती|मीटिंग")) {

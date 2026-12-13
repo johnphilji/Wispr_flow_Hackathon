@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HelpCircle, Volume2 } from "lucide-react";
-import { openGuide } from "@/lib/guide/bus";
+import { BRIEFING, openGuide } from "@/lib/guide/bus";
 import { useAppLang } from "@/lib/i18n";
 import { speak, stopSpeaking } from "@/lib/speak";
 import { markTourDone, takeGreeting, tourCopy } from "@/lib/tourCopy";
@@ -47,7 +47,7 @@ export function GuidedTour() {
     setName(getWorker().name.trim().split(/\s+/)[0] ?? "");
     const what = takeGreeting();
     if (!what) return;
-    const timer = window.setTimeout(() => (what === "tour" ? setStep(0) : openGuide()), 500);
+    const timer = window.setTimeout(() => (what === "tour" ? setStep(0) : openGuide(BRIEFING)), 500);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -74,7 +74,7 @@ export function GuidedTour() {
   function finish(ask: boolean) {
     markTourDone();
     setStep(null);
-    if (ask) openGuide();
+    if (ask) openGuide(BRIEFING);
   }
 
   const last = step === STEPS.length - 1;

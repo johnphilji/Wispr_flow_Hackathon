@@ -78,6 +78,9 @@ export function updateMember(
       | "programme_tags"
       | "vulnerability_notes"
       | "discreet_mode"
+      | "check_status"
+      | "checked_at"
+      | "first_written_name"
     >
   >
 ): MemberProfile | null {

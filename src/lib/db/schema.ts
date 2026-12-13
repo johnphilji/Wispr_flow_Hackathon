@@ -125,6 +125,7 @@ export class AshaDatabase extends Dexie {
   referrals!: Table<CompanionRow<ReferralRecord>, string>;
   community!: Table<CompanionRow<CommunityEventRecord>, string>;
   worklog!: Table<CompanionRow<AshaWorkEntry>, string>;
+  idScans!: Table<{ member_id: string; image: string; captured_at: string }, string>;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -145,6 +146,8 @@ export class AshaDatabase extends Dexie {
       community: "id, sync_status",
       worklog: "id, sync_status",
     });
+    // Card photos waiting to be read (idScans.ts). Never in a backup, never synced.
+    this.version(3).stores({ idScans: "member_id" });
   }
 
   rows(type: EntityType): Table<EntityRow, string> {

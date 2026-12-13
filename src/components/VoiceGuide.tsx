@@ -22,7 +22,13 @@ import { getWorker } from "@/lib/worker";
 import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
 import { setVillageMode } from "@/lib/villageMode";
 import { getPendingFollowUps, listFollowUps } from "@/lib/followups";
-import { connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
+import { BRIEFING, connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
+import { buildBriefing } from "@/lib/briefing";
+import { membersToCheck } from "@/lib/idScans";
+import { getOpenReferrals } from "@/lib/referrals";
+import { handsFree, setHandsFree, watchForSpeech } from "@/lib/voice/bargeIn";
+import { setTones, tone, tonesOn } from "@/lib/voice/tones";
+import { handsFreeCopy } from "@/lib/tourCopy";
 import { afterCreated, isEcho, respond, type GuideContext, type GuideReply, type Pending } from "@/lib/guide/guide";
 import type { GuidePhase } from "@/lib/guide/guideCopy";
 import { createHousehold, getHousehold, getPreviousConfirmedVisit, listHouseholds } from "@/lib/households";
@@ -106,6 +112,10 @@ export function VoiceGuide() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const stopWatchRef = useRef<() => void>(() => {}); // hands-free: listening for her voice while speaking
+  const silentRef = useRef(0);
+  const [free, setFree] = useState(false);
+  const [sounds, setSounds] = useState(true);
 
   const voice = useVoiceSession({
     lang,
@@ -113,6 +123,7 @@ export function VoiceGuide() {
     onEvent: (ev) => {
       setHeard(ev.text);
       if (ev.kind !== "final") return;
+      silentRef.current = 0;
       if (isEcho(ev.text, lastSaidRef.current)) {
         listen();
         return;
@@ -124,6 +135,7 @@ export function VoiceGuide() {
 
   const newTurn = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    stopWatchRef.current();
     abort();
     stopSpeaking();
     return ++turnRef.current;
@@ -133,6 +145,7 @@ export function VoiceGuide() {
     const p = pendingRef.current;
     setHeard("");
     setPhase(p === null ? "listening" : p.kind === "choose" ? "clarification_required" : p.kind.startsWith("confirm") ? "confirming" : "listening");
+    tone("listen");
     start();
   }
 
@@ -144,6 +157,7 @@ export function VoiceGuide() {
     const done = () => {
       if (finished || turn !== turnRef.current) return;
       finished = true;
+      stopWatchRef.current();
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => turn === turnRef.current && after(), MIC_DELAY_MS);
     };
@@ -152,6 +166,13 @@ export function VoiceGuide() {
     // Some browsers never report the end of speech.
     timerRef.current = setTimeout(done, 9000 + text.length * 150);
     speak(text, lang, done);
+    if (!handsFree()) return;
+    // speak() has just released the microphone; now only the loudness is measured.
+    stopWatchRef.current = watchForSpeech(() => {
+      if (turn !== turnRef.current || finished) return;
+      newTurn();
+      after();
+    });
   }
 
   function context(): GuideContext {
@@ -301,7 +322,9 @@ export function VoiceGuide() {
       case "save": {
         setPhase("executing");
         const saved = (await actions.save?.()) ?? false;
-        const line = saved ? t.off.sync.savedHere : g.notSaved;
+        if (saved) tone("done");
+        const next = saved ? currentWorklist().find((i) => i.household_id !== focusRef.current && (i.priority || i.bucket === "overdue" || i.bucket === "today")) : null;
+        const line = !saved ? g.notSaved : next ? `${t.off.sync.savedHere} ${handsFreeCopy(lang).next(next.household_name)}` : t.off.sync.savedHere;
         show({ say: line, pending: null });
         if (saved && pathname.startsWith("/visit")) keepForNextPage({ say: line, pending: null }); // the record page opens next
         say(line, "speaking", saved ? close : listen);
@@ -379,7 +402,10 @@ export function VoiceGuide() {
   onOpen.current = (command) => {
     setOpen(true);
     setTyped("");
-    if (command) {
+    setFree(handsFree());
+    setSounds(tonesOn());
+    silentRef.current = 0;
+    if (command && command !== BRIEFING) {
       void handle(command);
       return;
     }
@@ -387,8 +413,20 @@ export function VoiceGuide() {
     setHeard("");
     const name = getWorker().name.trim().split(/\s+/)[0];
     const hello = name ? g.greeting.replace(/^[^!]+!/, tourCopy(lang).hello(name)) : g.greeting;
-    setReply({ say: hello, pending: null });
-    say(hello, "greeting");
+    const brief =
+      command === BRIEFING
+        ? buildBriefing({
+            hello: tourCopy(lang).hello(name ?? ""),
+            items: currentWorklist(),
+            openReferrals: getOpenReferrals().length,
+            namesToCheck: membersToCheck().length,
+            online: navigator.onLine,
+            lang,
+            reason: (i) => (i.priority ? spokenReasons(i.priority.hits, lang) : dueReason(i, t)),
+          })
+        : null;
+    setReply({ say: brief?.say ?? hello, pending: null, options: brief?.options.length ? brief.options : undefined });
+    say(brief?.say ?? hello, "greeting");
     setTimeout(() => panelRef.current?.focus(), 0);
   };
   useEffect(() => connectGuide((command) => onOpen.current(command)), []);
@@ -417,6 +455,11 @@ export function VoiceGuide() {
     if (!open) return;
     if (status === "error") setPhase("error");
     else if (status === "idle" && error === "no_speech") {
+      // Hands-free tries again a few times, then rests.
+      if (handsFree() && ++silentRef.current < 3) {
+        listen();
+        return;
+      }
       setPhase("paused");
       setReply((r) => ({ say: g.nothingHeard, pending: r?.pending ?? null, options: r?.options }));
     }
@@ -426,6 +469,7 @@ export function VoiceGuide() {
   useEffect(
     () => () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      stopWatchRef.current();
       stopSpeaking();
     },
     []
@@ -503,6 +547,20 @@ export function VoiceGuide() {
           <RotateCcw size={16} aria-hidden="true" />
           {g.repeat}
         </button>
+      </div>
+
+      <div className="flex flex-wrap gap-x-5">
+        {(
+          [
+            [handsFreeCopy(lang).free, free, (on: boolean) => { setHandsFree(on); setFree(on); if (!on) stopWatchRef.current(); }],
+            [handsFreeCopy(lang).sounds, sounds, (on: boolean) => { setTones(on); setSounds(on); }],
+          ] as const
+        ).map(([label, on, set]) => (
+          <label key={label} className="flex items-center gap-2 min-h-[44px] text-[14px] text-ink">
+            <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="w-5 h-5" />
+            {label}
+          </label>
+        ))}
       </div>
 
       <form

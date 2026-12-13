@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 44 files, 681 tests)
+npm test                        # Vitest suite (currently 45 files, 733 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -121,6 +121,10 @@ npm run build                   # Production Next.js build
   - First login: `GuidedTour` (targets are `data-tour="…"`), then the Voice Guide. `askForGreeting()` is set by the login tap, read once by the dashboard.
   - **Optional online AI** (`src/lib/ai/`, `POST /api/ai/chat`, server-only `GEMINI_API_KEY`): only for questions the guide and glossary cannot answer, only after a yes, never in offline mode. Only the question is sent: no records, names removed. `checkAnswer()` drops doses and diagnoses. It never fills or changes a visit.
   - Glossary `kit` entries say what a thing is, never who takes it or how much.
+  - **ID cards** (`ai/idCard.ts`, `idScans.ts`, `IdScan`, `MemberForm`, `/verify-queue`, `POST /api/ai/id-ocr`): the worker covers the number; the covered part is cut away on the phone before anything is sent or kept. `cleanIdResult()` lets only name, birth date/year and gender through. Needs `GEMINI_ID_SCAN=on` as well as the key (free Google plan: made-up cards only). Photos wait in the `idScans` table (schema v3): never in a backup or sync, erased after the check or 7 days. Members added offline get `check_status`.
+  - Daily briefing: `briefing.ts`, opened with `openGuide(BRIEFING)`. Its buttons are commands and must parse (tested).
+  - Hands-free (`voice/bargeIn.ts`, off by default): while Saathi speaks only loudness is measured; the recogniser still never runs during speech. `voice/tones.ts` makes the two small sounds.
+  - Kit stock (`kitStock.ts`, `/worklog?tab=kit`): the worker's own count, on this phone only.
   - Voice icons: a mic only where a tap starts listening, and one voice button per screen (`HAS_OWN_MIC` in `AppShell.tsx`). Links such as "Start visit" carry no mic.
   - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; linked from `/data`).
   - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.

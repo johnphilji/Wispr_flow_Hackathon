@@ -20,10 +20,13 @@ import {
   getHouseholdTimeline,
 } from "@/lib/households";
 import { listFollowUps } from "@/lib/followups";
-import { createMember, listMembers } from "@/lib/members";
+import { listMembers } from "@/lib/members";
+import { idCopy } from "@/lib/idCopy";
+import { needsCheck } from "@/lib/idScans";
+import { MemberForm } from "@/components/MemberForm";
 import { listActivities } from "@/lib/activities";
 import { listReferrals } from "@/lib/referrals";
-import { getProgrammeDef, PROGRAMMES } from "@/lib/programmes";
+import { getProgrammeDef } from "@/lib/programmes";
 import { buildContinuity, getVisitBefore } from "@/lib/continuity";
 import { formatDisplayDate } from "@/lib/dates";
 import { useGuideActions } from "@/lib/guide/bus";
@@ -56,6 +59,7 @@ function HouseholdDetailInner() {
   const id = searchParams?.get("id") ?? "";
   const [lang] = useAppLang();
   const t = getTranslations(lang);
+  const ID = idCopy(lang);
 
   const [profile, setProfile] = useState<HouseholdProfile | null>(null);
   const [timeline, setTimeline] = useState<VisitRecord[]>([]);
@@ -66,13 +70,6 @@ function HouseholdDetailInner() {
   const [loaded, setLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
   const [addMemberOpen, setAddMemberOpen] = useState(false);
-  const [mName, setMName] = useState("");
-  const [mAge, setMAge] = useState("");
-  const [mSex, setMSex] = useState<"F" | "M" | "Other">("F");
-  const [mRelation, setMRelation] = useState("");
-  const [mTag, setMTag] = useState<ActivityModule>("maternal");
-  const [mVuln, setMVuln] = useState("");
-
   const refresh = useCallback(() => {
     if (!id) return;
     setProfile(getHousehold(id));
@@ -84,25 +81,13 @@ function HouseholdDetailInner() {
     setLoaded(true);
   }, [id]);
 
-  function handleCreateMember(e: React.FormEvent) {
-    e.preventDefault();
-    if (!id || !mName.trim()) return;
-    createMember({
-      household_id: id,
-      name: mName,
-      age: mAge ? Number(mAge) : undefined,
-      sex: mSex,
-      relation: mRelation,
-      programme_tags: [mTag],
-      vulnerability_notes: mVuln,
-    });
-    setMName("");
-    setMAge("");
-    setMRelation("");
-    setMVuln("");
-    setAddMemberOpen(false);
-    refresh();
-  }
+  // "Naya member jodo" from the Voice Guide
+  const addAsked = searchParams?.get("add") === "member";
+  useEffect(() => {
+    if (!addAsked) return;
+    setActiveTab("members");
+    setAddMemberOpen(true);
+  }, [addAsked, id]);
 
   useEffect(refresh, [refresh]);
   useLocalData(refresh);
@@ -288,7 +273,7 @@ function HouseholdDetailInner() {
                   <h2 className="font-bold text-[16px] text-ink">Family Folder Members ({members.length})</h2>
                   <button type="button" onClick={() => setAddMemberOpen(true)} className="btn-accent min-h-[44px] text-[13.5px]">
                     <UserPlus size={16} />
-                    <span>Add Member</span>
+                    <span>{ID.addMember}</span>
                   </button>
                 </div>
 
@@ -304,10 +289,12 @@ function HouseholdDetailInner() {
                           <div>
                             <h3 className="font-bold text-[15.5px] text-ink">{m.name}</h3>
                             <p className="text-[13px] text-ink-soft">
-                              {[m.relation, m.age !== undefined ? `${m.age} yrs` : "", m.sex].filter(Boolean).join(" · ")}
+                              {[m.relation, m.age !== undefined ? `${m.age} ${ID.years}` : "", m.sex === "F" ? ID.female : m.sex === "M" ? ID.male : m.sex ? ID.other : ""].filter(Boolean).join(" · ")}
                             </p>
                           </div>
                           {m.is_demo && <span className="badge badge-grey">Demo</span>}
+                          {needsCheck(m) && <Link href="/verify-queue" className="badge badge-orange">{ID.toCheck}</Link>}
+                          {m.check_status === "verified_id" && <span className="badge badge-green">{ID.checked}</span>}
                         </div>
                         {m.programme_tags && m.programme_tags.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
@@ -406,44 +393,17 @@ function HouseholdDetailInner() {
         )}
       </main>
 
-      <BottomSheet open={addMemberOpen} onClose={() => setAddMemberOpen(false)} title="Add Family Member">
-        <form onSubmit={handleCreateMember} className="space-y-3.5">
-          <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Full Name</span>
-            <input className="input-field" value={mName} onChange={(e) => setMName(e.target.value)} required placeholder="e.g. Ramesh Sharma" />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Age (years)</span>
-              <input type="number" min={0} max={120} className="input-field" value={mAge} onChange={(e) => setMAge(e.target.value)} />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Sex</span>
-              <select className="input-field" value={mSex} onChange={(e) => setMSex(e.target.value as "F" | "M" | "Other")}>
-                <option value="F">Female</option>
-                <option value="M">Male</option>
-                <option value="Other">Other</option>
-              </select>
-            </label>
-          </div>
-          <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Relation in household</span>
-            <input className="input-field" value={mRelation} onChange={(e) => setMRelation(e.target.value)} placeholder="e.g. Son / Mother-in-law / Head" />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Primary Focus Programme</span>
-            <select className="input-field" value={mTag} onChange={(e) => setMTag(e.target.value as ActivityModule)}>
-              {PROGRAMMES.map((p) => (
-                <option key={p.module} value={p.module}>{p.label[lang]}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Vulnerability / Access note (optional)</span>
-            <input className="input-field" value={mVuln} onChange={(e) => setMVuln(e.target.value)} placeholder="e.g. Mobility assistance needed" />
-          </label>
-          <button type="submit" className="btn-accent w-full min-h-[52px]">Save Member</button>
-        </form>
+      <BottomSheet open={addMemberOpen} onClose={() => setAddMemberOpen(false)} title={ID.addMember}>
+        {addMemberOpen && id && (
+          <MemberForm
+            lang={lang}
+            householdId={id}
+            onDone={() => {
+              setAddMemberOpen(false);
+              refresh();
+            }}
+          />
+        )}
       </BottomSheet>
     </AppShell>
   );
