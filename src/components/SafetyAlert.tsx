@@ -12,15 +12,22 @@ import { AlertTriangle, FileText, Info } from "lucide-react";
 import { BottomSheet } from "@/components/ui";
 import { ReferralSlip, SlipActions } from "@/components/ReferralSlip";
 import { levelLabel, readingLabel, reasonText, safetyCopy, sourceLine, spokenAlert } from "@/lib/clinical/copy";
-import { needsReferral, topLevel } from "@/lib/clinical/referralRules";
+import { needsReferral, topLevel, type RuleId } from "@/lib/clinical/referralRules";
 import { coveringReferral, saveReferral, type ReferralSubject } from "@/lib/clinical/slip";
 import { useGuideActions } from "@/lib/guide/bus";
 import { useAppLang } from "@/lib/i18n";
 import { useLocalData } from "@/lib/localData";
 import { referralSlipHref } from "@/lib/routes";
+import { GLOSSARY, meaning } from "@/lib/glossary";
+import { guideCopy } from "@/lib/sosCopy";
 import { speak } from "@/lib/speak";
 import type { ReferralRecord } from "@/lib/types";
 import { getWorker, setWorker } from "@/lib/worker";
+
+/** The measured thing, explained in plain words. Never the name of an illness for a high reading. */
+const WORD: Partial<Record<RuleId, string>> = {
+  high_bp: "BP", adult_high_bp: "BP", severe_anaemia: "Hb", anaemia: "Hb", newborn_cold: "Hypothermia", newborn_yellow: "Jaundice",
+};
 
 const SETTLE_MS = 900; // "hemoglobin 6" is often on its way to "6.8"
 
@@ -95,6 +102,7 @@ export function SafetyAlert({
 
   const sources = useMemo(() => Array.from(new Set(hits.map((h) => sourceLine(h.id, lang)))), [hits, lang]);
   if (!level) return null;
+  const words = GLOSSARY.filter((w) => hits.some((h) => WORD[h.id] === w.term));
   const Icon = level === "watch" ? Info : AlertTriangle;
 
   return (
@@ -119,7 +127,9 @@ export function SafetyAlert({
         </div>
       </div>
       <details className="text-[13px] text-ink-soft">
-        <summary className="cursor-pointer min-h-[32px] font-semibold">{c.source}</summary>
+        <summary className="cursor-pointer min-h-[32px] font-semibold">{guideCopy(lang).why}</summary>
+        {words.map((w) => <p key={w.term} className="text-[15px] text-ink py-1"><b>{w.term}</b>: {meaning(w, lang)}</p>)}
+        <p className="pt-1 font-semibold">{c.source}</p>
         <ul className="list-disc pl-5">{sources.map((s) => <li key={s}>{s}</li>)}</ul>
       </details>
       <p className="text-[13px] text-ink-soft">{c.decides}</p>

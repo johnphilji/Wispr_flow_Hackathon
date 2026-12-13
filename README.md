@@ -122,6 +122,7 @@ More: [architecture, limits and schemas](docs/ARCHITECTURE.md) · [voice command
 
 ## Honest Limitations
 
+- **Optional online AI**: with `GEMINI_API_KEY` set on the server, a health question the app cannot answer can go to Google Gemini, after the user says yes. Only the question is sent, with household names and long numbers removed. Google may keep it under its own terms. Without the key nothing changes.
 - **Online voice leaves the phone**: Chrome/Edge usually send audio to the browser vendor. Offline voice (Hindi, weaker English) keeps it on the phone; there is no offline Marathi model.
 - **Speech accuracy is only partly known**: the offline Hindi model made 18.6% word errors on 12 clean public recordings. Health vocabulary, dialects, noise, Hinglish and low-cost phones are not measured.
 - **Rule-based extraction scope**: Deterministic patterns cover common phrasing for name, visit date, pregnancy month, weight, iron tablets, hemoglobin, blood pressure, and next visit date; unusual phrasing may require answering a follow-up prompt or editing a field.
@@ -204,7 +205,7 @@ docker-compose.yml              # Single "web" service on 3000:3000 (no .env req
 ```bash
 npx tsc --noEmit               # TypeScript typecheck
 npm run lint                   # ESLint
-npm test                       # Vitest unit & component tests (42 files, 654 tests)
+npm test                       # Vitest unit & component tests (44 files, 681 tests)
 npx tsx scripts/verify-demo.ts # Deterministic Live Register CLI replay
 npm run build                  # Production Next.js build
 ```

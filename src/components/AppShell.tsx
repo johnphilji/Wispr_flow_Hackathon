@@ -156,6 +156,7 @@ export function Sidebar() {
       <div className="px-3 pt-4 pb-2">
         <Link
           href="/visit"
+          data-tour="/visit"
           aria-label={t.ops.ui.newVisitShort}
           title={t.ops.ui.newVisitShort}
           className="btn-accent w-full !px-3"
@@ -171,6 +172,7 @@ export function Sidebar() {
           <Link
             key={item.href}
             href={item.href}
+            data-tour={item.href}
             title={item.label}
             aria-label={item.label}
             aria-current={isActive(item.href, item.exact) ? "page" : undefined}
@@ -229,6 +231,7 @@ export function BottomNav() {
     <Link
       key={item.href}
       href={item.href}
+      data-tour={item.href}
       className={`bottom-nav-item ${isActive(item.href, item.exact) ? "active" : ""}`}
       aria-current={isActive(item.href, item.exact) ? "page" : undefined}
     >
@@ -240,7 +243,7 @@ export function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="Mobile navigation">
       {left.map(renderItem)}
-      <Link href="/visit" className="bottom-nav-fab" aria-label={t.ops.ui.newVisitShort}>
+      <Link href="/visit" data-tour="/visit" className="bottom-nav-fab" aria-label={t.ops.ui.newVisitShort}>
         <Plus size={26} strokeWidth={2.2} />
       </Link>
       {right.map(renderItem)}
@@ -258,7 +261,7 @@ interface TopBarProps {
 }
 
 /** One voice button per screen: these have their own. */
-const HAS_OWN_MIC = /^\/(?:dashboard|visit|due|record)(?:\/|$)/;
+const HAS_OWN_MIC = /^\/(?:visit|due|record)(?:\/|$)/;
 
 export function TopBar({ title, showBack, backHref, actions, search }: TopBarProps) {
   const pathname = usePathname();
@@ -313,7 +316,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
           {actions}
-          {!HAS_OWN_MIC.test(pathname ?? "") && <VoiceGuideButton />}
+          {pathname !== "/dashboard" && <VoiceGuideButton quiet={HAS_OWN_MIC.test(pathname ?? "")} />}
 
           {/* Animated Light / Dark Theme Toggle */}
           <ThemeToggle variant="topbar" />

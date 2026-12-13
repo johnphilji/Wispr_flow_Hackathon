@@ -51,3 +51,5 @@ per visit against paper, word errors, and records lost (target: zero).
 3. **Scale:** masked calls, attendance and leave, government systems with permission.
 
 One line: *"We finished the visit first, because everything else depends on that record being right."*
+
+**Do you use AI?** The visit record never depends on it: extraction is rule-based and works offline. An optional online answer (Gemini) handles health questions the app does not know, after the worker says yes. It gets the question only, never a record, and answers with a dose or diagnosis are blocked.

@@ -41,6 +41,7 @@ import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { countByBucket, type DueItem } from "@/lib/dueList";
 import { currentWorklist } from "@/lib/worklist";
 import { sosCopy } from "@/lib/sosCopy";
+import { GuidedTour } from "@/components/GuidedTour";
 import { PriorityStrip } from "@/components/PriorityStrip";
 import { bucketBadge, dueReason } from "@/lib/dueLabels";
 import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
@@ -245,7 +246,7 @@ export default function DashboardPage() {
         )}
 
         <PriorityStrip items={dueItems} />
-        <Link href="/sos" className="card p-4 flex items-center gap-3 min-h-[60px] min-w-0">
+        <Link href="/sos" data-tour="/sos" className="card p-4 flex items-center gap-3 min-h-[60px] min-w-0">
           <Siren size={21} className="shrink-0 text-[var(--red-dk)]" aria-hidden="true" />
           <span className="flex-1 min-w-0">
             <span className="block font-semibold text-[16px] text-ink">{sosCopy(lang).title}</span>
@@ -286,6 +287,7 @@ export default function DashboardPage() {
               <p className="text-[15px] text-ink-soft leading-relaxed">
                 {loc.dashboard.subtitle}
               </p>
+              <GuidedTour />
             </div>
 
             {/* Main Voice Interaction Card */}
@@ -303,6 +305,7 @@ export default function DashboardPage() {
                 <div className="pt-2 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
+                    data-tour="voice"
                     onClick={() => openGuide()}
                     className="inline-flex items-center gap-2 rounded-full bg-[#101010] text-white px-5 min-h-[48px] text-[14.5px] font-semibold shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
                   >

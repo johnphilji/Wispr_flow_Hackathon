@@ -192,3 +192,32 @@ test("offline page changes reload the app: the conversation continues on the new
   render(<VoiceGuide />); // an ordinary reload later does not reopen it
   expect(phase()).toBeUndefined();
 });
+
+test("an unknown question goes online only after yes, without the household's name", async () => {
+  const sent: Array<Record<string, unknown>> = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    sent.push(body);
+    return new Response(JSON.stringify(body.check ? { ready: true } : { ready: true, answer: { reply: "ANM se poochhein.", spoken: "ANM se poochhein." } }));
+  }));
+  render(<><VoiceGuideButton /><VoiceGuide /></>);
+  fireEvent.click(screen.getByRole("button", { name: g.open }));
+  const type = async (text: string) => {
+    fireEvent.change(screen.getByLabelText(g.typeHere), { target: { value: text } });
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText(g.typeHere).closest("form")!);
+      await vi.advanceTimersByTimeAsync(20);
+    });
+  };
+  await type("Sunita ko neend kyun nahi aati");
+  expect(sent.filter((b) => b.question)).toHaveLength(0);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: g.yes }));
+    await vi.advanceTimersByTimeAsync(20);
+  });
+  expect(screen.getByText("ANM se poochhein.")).toBeTruthy();
+  const q = sent.filter((b) => b.question);
+  expect(q).toHaveLength(1);
+  expect(q[0].question).not.toMatch(/sunita/i);
+  vi.unstubAllGlobals();
+});

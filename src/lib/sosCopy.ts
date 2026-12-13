@@ -72,34 +72,36 @@ const COPY: Record<AppLang, SosCopy> = {
 export const sosCopy = (lang: AppLang): SosCopy => langPick(COPY, lang);
 
 interface GuideCopy {
-  title: string; tabs: { danger: string; words: string; schemes: string }; goNow: string; mother: string; baby: string; schemeNote: string;
+  title: string; tabs: { danger: string; words: string; kit: string; schemes: string }; kitNote: string; why: string;
+  /** Ages from UIP_REFERENCE_MILESTONES (programmes.ts). */
+  vaccines: { title: string; note: string; ages: string[] }; goNow: string; mother: string; baby: string; schemeNote: string;
   citizen: string; citizenSub: string; enter: string; asha: string; privacy: string;
 }
 
 /** The health guide, and the page for families (/citizen). */
 const GUIDE: Record<AppLang, GuideCopy> = {
   hi: {
-    title: "सेहत की जानकारी", tabs: { danger: "ख़तरे के लक्षण", words: "शब्द", schemes: "योजनाएँ" },
+    title: "सेहत की जानकारी", tabs: { danger: "ख़तरे के लक्षण", words: "शब्द", kit: "आशा किट", schemes: "योजनाएँ" }, kitNote: "यहाँ सिर्फ़ मतलब लिखा है। किसे और कितना देना है, ANM से पूछें। किट राज्य के अनुसार अलग हो सकती है।", vaccines: { title: "बच्चे के टीके की उम्र", note: "तारीख़ MCP कार्ड पर देखें या ANM से पूछें।", ages: ["जन्म पर", "6, 10 और 14 हफ़्ते", "9 से 12 महीने", "16 से 24 महीने", "5 से 6, 10 और 16 साल"] }, why: "यह क्यों ज़रूरी है?",
     goNow: "इनमें से कुछ भी दिखे तो तुरंत अस्पताल जाएँ या 108 पर कॉल करें।", mother: "माँ में", baby: "नवजात शिशु में", schemeNote: "नियम बदल सकते हैं। आशा या अस्पताल से पक्का करें।",
     citizen: "परिवार स्वास्थ्य गाइड", citizenSub: "बिना अकाउंट और बिना इंटरनेट के।", enter: "मैं परिवार से हूँ: स्वास्थ्य गाइड खोलें", asha: "आशा कार्यकर्ता? यहाँ से लॉगिन करें", privacy: "यहाँ किसी परिवार का रिकॉर्ड नहीं दिखता।",
   },
   hinglish: {
-    title: "Sehat ki jaankari", tabs: { danger: "Khatre ke lakshan", words: "Shabd", schemes: "Yojnayein" },
+    title: "Sehat ki jaankari", tabs: { danger: "Khatre ke lakshan", words: "Shabd", kit: "ASHA kit", schemes: "Yojnayein" }, kitNote: "Yahan sirf matlab likha hai. Kise aur kitna dena hai, ANM se poochhein. Kit rajya ke hisaab se alag ho sakti hai.", vaccines: { title: "Bachche ke teeke ki umar", note: "Tareekh MCP card par dekhein ya ANM se poochhein.", ages: ["Janam par", "6, 10 aur 14 hafte", "9 se 12 mahine", "16 se 24 mahine", "5 se 6, 10 aur 16 saal"] }, why: "Yeh kyun zaroori hai?",
     goNow: "Inmein se kuch bhi dikhe to turant aspatal jaayein ya 108 par call karein.", mother: "Maa mein", baby: "Navjaat shishu mein", schemeNote: "Niyam badal sakte hain. ASHA ya aspatal se pakka karein.",
     citizen: "Parivar Swasthya Guide", citizenSub: "Bina account aur bina internet ke.", enter: "Main parivar se hoon: swasthya guide kholein", asha: "ASHA karyakarta? Yahan se login karein", privacy: "Yahan kisi parivar ka record nahi dikhta.",
   },
   en: {
-    title: "Health information", tabs: { danger: "Danger signs", words: "Words", schemes: "Schemes" },
+    title: "Health information", tabs: { danger: "Danger signs", words: "Words", kit: "ASHA kit", schemes: "Schemes" }, kitNote: "Only the meaning is given here. Ask the ANM who should take it and how much. The kit can differ by state.", vaccines: { title: "Child vaccine ages", note: "See the dates on the MCP card or ask the ANM.", ages: ["At birth", "6, 10 and 14 weeks", "9 to 12 months", "16 to 24 months", "5 to 6, 10 and 16 years"] }, why: "Why?",
     goNow: "If you see any of these, go to hospital now or call 108.", mother: "In the mother", baby: "In a newborn baby", schemeNote: "Rules can change. Check with your ASHA or the hospital.",
     citizen: "Family Health Guide", citizenSub: "No account and no internet needed.", enter: "I am a family member: open the health guide", asha: "ASHA worker? Log in here", privacy: "No family's records are shown here.",
   },
   mr: {
-    title: "आरोग्याची माहिती", tabs: { danger: "धोक्याची लक्षणे", words: "शब्द", schemes: "योजना" },
+    title: "आरोग्याची माहिती", tabs: { danger: "धोक्याची लक्षणे", words: "शब्द", kit: "आशा किट", schemes: "योजना" }, kitNote: "येथे फक्त अर्थ दिला आहे. कोणाला आणि किती द्यायचे ते ANM ला विचारा. किट राज्यानुसार वेगळे असू शकते.", vaccines: { title: "बाळाच्या लसीकरणाचे वय", note: "तारखा MCP कार्डवर पाहा किंवा ANM ला विचारा.", ages: ["जन्मावेळी", "6, 10 आणि 14 आठवडे", "9 ते 12 महिने", "16 ते 24 महिने", "5 ते 6, 10 आणि 16 वर्षे"] }, why: "हे का महत्त्वाचे?",
     goNow: "यापैकी काहीही दिसल्यास लगेच रुग्णालयात जा किंवा 108 वर कॉल करा.", mother: "आईमध्ये", baby: "नवजात बाळामध्ये", schemeNote: "नियम बदलू शकतात. आशा किंवा रुग्णालयाकडून खात्री करा.",
     citizen: "कुटुंब आरोग्य गाइड", citizenSub: "खाते आणि इंटरनेटशिवाय.", enter: "मी कुटुंबातील आहे: आरोग्य गाइड उघडा", asha: "आशा कार्यकर्ती? येथे लॉगिन करा", privacy: "येथे कोणत्याही कुटुंबाची नोंद दिसत नाही.",
   },
   kn: {
-    title: "ಆರೋಗ್ಯ ಮಾಹಿತಿ", tabs: { danger: "ಅಪಾಯದ ಲಕ್ಷಣ", words: "ಪದಗಳು", schemes: "ಯೋಜನೆಗಳು" },
+    title: "ಆರೋಗ್ಯ ಮಾಹಿತಿ", tabs: { danger: "ಅಪಾಯದ ಲಕ್ಷಣ", words: "ಪದಗಳು", kit: "ಆಶಾ ಕಿಟ್", schemes: "ಯೋಜನೆಗಳು" }, kitNote: "ಇಲ್ಲಿ ಅರ್ಥ ಮಾತ್ರ ಇದೆ. ಯಾರಿಗೆ, ಎಷ್ಟು ಕೊಡಬೇಕು ಎಂದು ANM ಅವರನ್ನು ಕೇಳಿ. ಕಿಟ್ ರಾಜ್ಯಕ್ಕೆ ತಕ್ಕಂತೆ ಬದಲಾಗಬಹುದು.", vaccines: { title: "ಮಗುವಿನ ಲಸಿಕೆ ವಯಸ್ಸು", note: "ದಿನಾಂಕಗಳನ್ನು MCP ಕಾರ್ಡ್‌ನಲ್ಲಿ ನೋಡಿ ಅಥವಾ ANM ಅವರನ್ನು ಕೇಳಿ.", ages: ["ಹುಟ್ಟಿದಾಗ", "6, 10 ಮತ್ತು 14 ವಾರಗಳು", "9 ರಿಂದ 12 ತಿಂಗಳು", "16 ರಿಂದ 24 ತಿಂಗಳು", "5 ರಿಂದ 6, 10 ಮತ್ತು 16 ವರ್ಷ"] }, why: "ಏಕೆ?",
     goNow: "ಇವುಗಳಲ್ಲಿ ಯಾವುದಾದರೂ ಕಂಡರೆ ತಕ್ಷಣ ಆಸ್ಪತ್ರೆಗೆ ಹೋಗಿ ಅಥವಾ 108 ಗೆ ಕರೆ ಮಾಡಿ.", mother: "ತಾಯಿಯಲ್ಲಿ", baby: "ನವಜಾತ ಶಿಶುವಿನಲ್ಲಿ", schemeNote: "ನಿಯಮಗಳು ಬದಲಾಗಬಹುದು. ಆಶಾ ಅಥವಾ ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
     citizen: "ಕುಟುಂಬ ಆರೋಗ್ಯ ಮಾರ್ಗದರ್ಶಿ", citizenSub: "ಖಾತೆ ಮತ್ತು ಇಂಟರ್ನೆಟ್ ಬೇಡ.", enter: "ನಾನು ಕುಟುಂಬದವರು: ಆರೋಗ್ಯ ಮಾರ್ಗದರ್ಶಿ ತೆರೆಯಿರಿ", asha: "ಆಶಾ ಕಾರ್ಯಕರ್ತೆ? ಇಲ್ಲಿ ಲಾಗಿನ್ ಮಾಡಿ", privacy: "ಇಲ್ಲಿ ಯಾವುದೇ ಕುಟುಂಬದ ದಾಖಲೆ ಕಾಣುವುದಿಲ್ಲ.",
   },

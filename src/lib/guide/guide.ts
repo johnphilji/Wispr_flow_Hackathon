@@ -51,6 +51,10 @@ export interface GuideReply {
   say: string;
   pending: Pending | null;
   effect?: Effect;
+  /** Nothing matched. The online AI may be offered, if she allows it. */
+  unknown?: true;
+  /** From the online AI: shown with a warning. */
+  ai?: true;
   /** Buttons: every choice can also be tapped. */
   options?: string[];
 }
@@ -65,6 +69,8 @@ export interface GuideContext {
   /** Spoken summary of the last confirmed visit and open follow-ups; null if there is none. */
   describePrevious: (h: HouseholdProfile) => string | null;
   itemLine: (item: DueItem) => string;
+  /** Meaning of a glossary word ("BP kya hai"), or null. */
+  meaningOf?: (text: string) => string | null;
   safety: SafetyCopy;
   /** Set while the screen asks for a referral: what was found, in words. */
   referSummary: string | null;
@@ -283,8 +289,10 @@ function run(command: GuideCommand, ctx: GuideContext, utterance = ""): GuideRep
       return { say: command.why === "government" ? c.noGovernment : c.noDestructive, pending: null };
     case "help":
       return { say: c.help, pending: null };
-    default:
-      return { say: c.notUnderstood, pending: null };
+    default: {
+      const means = ctx.meaningOf?.(utterance);
+      return means ? { say: means, pending: null } : { say: c.notUnderstood, pending: null, unknown: true };
+    }
   }
 }
 

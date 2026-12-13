@@ -8,12 +8,17 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AudioLines, Mic, Pause, RotateCcw, Send, Square, X } from "lucide-react";
+import { AudioLines, HelpCircle, Mic, Pause, RotateCcw, Send, Square, X } from "lucide-react";
 import { Chip } from "@/components/ui";
 import { transact } from "@/lib/db/localStore";
 import { formatDisplayDate, todayISO } from "@/lib/dates";
 import { dueReason } from "@/lib/dueLabels";
 import { currentWorklist } from "@/lib/worklist";
+import { aiAllowed, aiCopy, aiReady, askOnline, setAiAllowed } from "@/lib/ai/ask";
+import { findTerms, meaning } from "@/lib/glossary";
+import { detectIntent } from "@/lib/spokenIntent";
+import { tourCopy } from "@/lib/tourCopy";
+import { getWorker } from "@/lib/worker";
 import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
 import { setVillageMode } from "@/lib/villageMode";
 import { getPendingFollowUps, listFollowUps } from "@/lib/followups";
@@ -43,7 +48,8 @@ interface Resume {
   focus: string | null;
 }
 
-export function VoiceGuideButton() {
+/** `quiet`: on pages with their own microphone, so there is still only one voice button. */
+export function VoiceGuideButton({ quiet = false }: { quiet?: boolean }) {
   const [lang] = useAppLang();
   const g = getTranslations(lang).guide;
   return (
@@ -52,9 +58,9 @@ export function VoiceGuideButton() {
       onClick={() => openGuide()}
       aria-label={g.open}
       title={g.open}
-      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-[var(--accent)] text-[var(--accent-ink)]"
+      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${quiet ? "border border-line bg-surface text-ink" : "bg-[var(--accent)] text-[var(--accent-ink)]"}`}
     >
-      <AudioLines size={19} aria-hidden="true" />
+      {quiet ? <HelpCircle size={19} aria-hidden="true" /> : <AudioLines size={19} aria-hidden="true" />}
     </button>
   );
 }
@@ -95,6 +101,7 @@ export function VoiceGuide() {
   const pendingRef = useRef<Pending | null>(null);
   const lastSaidRef = useRef("");
   const focusRef = useRef<string | null>(null);
+  const aiAskRef = useRef<string | null>(null); // the question waiting for "yes, ask online"
   const turnRef = useRef(0); // a newer turn makes every older callback harmless
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -165,6 +172,10 @@ export function VoiceGuide() {
         i.priority
           ? `${i.household_name}: ${spokenReasons(i.priority.hits, lang)}. ${i.priority.referred ? safety.notSeen : safety.notReferred}.`
           : `${i.household_name}: ${dueReason(i, t)}.`,
+      meaningOf: (text) => {
+        const r = findTerms(text);
+        return r.exact ? `${r.hits[0].term}: ${meaning(r.hits[0], lang)}` : null;
+      },
       safety,
       referSummary: actions.refer?.summary ?? null,
       draft: draft && {
@@ -202,12 +213,48 @@ export function VoiceGuide() {
     setReply(r);
   }
 
+  /** Nothing here knows the answer: ask online if she allowed it, offer it if not. */
+  async function tryOnline(question: string, r: GuideReply, agreed: boolean) {
+    const a = aiCopy(lang);
+    const turn = turnRef.current;
+    if (!agreed && !(await aiReady())) return turn === turnRef.current ? say(r.say, "speaking") : undefined;
+    if (turn !== turnRef.current) return;
+    if (!agreed && !aiAllowed()) {
+      aiAskRef.current = question;
+      show({ say: a.offer, pending: null, options: [g.yes, g.no] });
+      say(a.offer, "speaking");
+      return;
+    }
+    show({ say: a.wait, pending: null, options: [] });
+    const answer = await askOnline(question, lang, listHouseholds().map((h) => h.name));
+    if (turn !== turnRef.current) return;
+    show(answer ? { say: answer.reply, pending: null, ai: true } : { say: a.failed, pending: null });
+    say(answer?.spoken ?? a.failed, "speaking");
+  }
+
   async function handle(text: string) {
     newTurn();
     setHeard(text);
     setPhase("processing");
+    const question = aiAskRef.current;
+    aiAskRef.current = null;
+    const answered = question ? detectIntent(text) : null;
+    if (question && answered === "yes") {
+      setAiAllowed(true);
+      void tryOnline(question, { say: "", pending: null }, true);
+      return;
+    }
+    if (question && answered === "no") {
+      show({ say: g.cancelled, pending: null });
+      say(g.cancelled, "speaking");
+      return;
+    }
     const r = respond(text, pendingRef.current, context());
     show(r);
+    if (r.unknown) {
+      void tryOnline(text, r, false);
+      return;
+    }
     const actions = currentActions();
     const e = r.effect;
 
@@ -321,6 +368,7 @@ export function VoiceGuide() {
   function close() {
     newTurn();
     pendingRef.current = null;
+    aiAskRef.current = null;
     lastSaidRef.current = "";
     setPhase("idle");
     setOpen(false);
@@ -337,8 +385,10 @@ export function VoiceGuide() {
     }
     pendingRef.current = null;
     setHeard("");
-    setReply({ say: g.greeting, pending: null });
-    say(g.greeting, "greeting");
+    const name = getWorker().name.trim().split(/\s+/)[0];
+    const hello = name ? g.greeting.replace(/^[^!]+!/, tourCopy(lang).hello(name)) : g.greeting;
+    setReply({ say: hello, pending: null });
+    say(hello, "greeting");
     setTimeout(() => panelRef.current?.focus(), 0);
   };
   useEffect(() => connectGuide((command) => onOpen.current(command)), []);
@@ -406,6 +456,12 @@ export function VoiceGuide() {
 
       <div className="space-y-2 max-h-[38vh] overflow-y-auto" aria-live="polite">
         {reply?.say && <p className="text-[16px] leading-snug font-semibold text-ink break-words">{reply.say}</p>}
+        {reply?.ai && (
+          <p className="text-[13px] text-ink-soft">
+            {aiCopy(lang).tag}{" "}
+            <button type="button" className="underline min-h-[32px]" onClick={() => { setAiAllowed(false); pause(); }}>{aiCopy(lang).off}</button>
+          </p>
+        )}
         {heard && (
           <p className="text-[14px] text-ink-soft break-words">
             {g.heard}: &ldquo;{heard}&rdquo;

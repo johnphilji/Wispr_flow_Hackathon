@@ -12,7 +12,7 @@ Guidance for Claude Code when working in `c:\Github\Wispr_flow_Hackathon`.
 
 ### Local-First / Zero-Key Constraint
 - Built with **Next.js 14 (App Router)**, **React 18**, **TypeScript**, and **Tailwind CSS**.
-- **No backend, LLM or keys required.** Optional Supabase sync (`.env.example`, publishable key only); with nothing configured everything must still work.
+- **No backend, LLM or keys required** (an online AI answer is optional, see below). Optional Supabase sync (`.env.example`, publishable key only); with nothing configured everything must still work.
 - Voice: the browser's Web Speech API, or a downloaded Vosk model offline; typing always works.
 - Extraction and reconciliation run deterministically in the browser.
 - Records persist in IndexedDB (`src/lib/db`), read through an in-memory mirror. Never write record keys to `localStorage` directly.
@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 42 files, 654 tests)
+npm test                        # Vitest suite (currently 44 files, 681 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -117,6 +117,10 @@ npm run build                   # Production Next.js build
   - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speak()`, print-only monthly table).
   - `/sos`: call 112, location SMS (`emergency.ts`; she presses send), own contacts (on this phone only, erased by delete-all), glossary by voice (`glossary.ts`, meanings only). Copy in `sosCopy.ts`. No invented hospitals; GPS is read only on her tap.
   - `/citizen`: family health guide, no account, never touches household data (tested). Shares `HealthGuide` with `/sos`: words and schemes from `glossary.ts`, danger signs only from `referralRules.ts`. No medicine guidance, no scheme amounts. Opened from `/login`.
+  - Role choice is `/welcome` (after `/language`): ASHA → `/login`, family → `/citizen`; `asha.role` sends a returning family straight to `/citizen`.
+  - First login: `GuidedTour` (targets are `data-tour="…"`), then the Voice Guide. `askForGreeting()` is set by the login tap, read once by the dashboard.
+  - **Optional online AI** (`src/lib/ai/`, `POST /api/ai/chat`, server-only `GEMINI_API_KEY`): only for questions the guide and glossary cannot answer, only after a yes, never in offline mode. Only the question is sent: no records, names removed. `checkAnswer()` drops doses and diagnoses. It never fills or changes a visit.
+  - Glossary `kit` entries say what a thing is, never who takes it or how much.
   - Voice icons: a mic only where a tap starts listening, and one voice button per screen (`HAS_OWN_MIC` in `AppShell.tsx`). Links such as "Start visit" carry no mic.
   - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; linked from `/data`).
   - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.

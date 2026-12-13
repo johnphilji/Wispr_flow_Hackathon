@@ -5,11 +5,13 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { decidesLine, reasonLabel, sourceLine } from "@/lib/clinical/copy";
 import { RULES, type RuleId } from "@/lib/clinical/referralRules";
-import { findTerms, GLOSSARY, meaning } from "@/lib/glossary";
+import { findTerms, GLOSSARY, meaning, type GlossaryTerm } from "@/lib/glossary";
+import { aiCopy, aiReady, askOnline } from "@/lib/ai/ask";
+import type { AiAnswer } from "@/lib/ai/answer";
 import type { AppLang } from "@/lib/lang";
 import { guideCopy, sosCopy } from "@/lib/sosCopy";
 import { speak } from "@/lib/speak";
@@ -21,7 +23,8 @@ const DANGER = [
   { key: "baby", ids: URGENT.filter((id) => id.startsWith("newborn")) },
 ] as const;
 
-type Tab = "danger" | "words" | "schemes";
+type Tab = "danger" | "words" | "kit" | "schemes";
+const tabOf = (t: GlossaryTerm): Tab => (t.scheme ? "schemes" : t.kit ? "kit" : "words");
 
 export function HealthGuide({ lang, first = "words", listen = false }: { lang: AppLang; first?: Tab; listen?: boolean }) {
   const c = sosCopy(lang);
@@ -30,16 +33,34 @@ export function HealthGuide({ lang, first = "words", listen = false }: { lang: A
   const [tab, setTab] = useState<Tab>(first);
   const [query, setQuery] = useState("");
   const [asked, setAsked] = useState(0);
+  const a = aiCopy(lang);
+  const [online, setOnline] = useState<"no" | "offer" | "asking" | "failed" | AiAnswer>("no");
+  const askedRef = useRef(0); // an answer to an older question is dropped
 
   const hits = query ? findTerms(query).hits : [];
-  const terms = hits.length ? hits : GLOSSARY.filter((t) => Boolean(t.scheme) === (tab === "schemes"));
+  const terms = hits.length ? hits : GLOSSARY.filter((t) => tabOf(t) === tab);
 
   function ask(text: string) {
     setQuery(text);
     setAsked((n) => n + 1);
+    setOnline("no");
+    const turn = ++askedRef.current;
     const r = findTerms(text);
     if (r.exact) speak(meaning(r.hits[0], said), lang);
-    else if (!r.hits.length) speak(sosCopy(said).none, lang);
+    else if (!r.hits.length) {
+      speak(sosCopy(said).none, lang);
+      void aiReady().then((ok) => ok && turn === askedRef.current && setOnline("offer"));
+    }
+  }
+
+  /** Only on her tap, under the line that says where the question goes. */
+  async function goOnline() {
+    const turn = askedRef.current;
+    setOnline("asking");
+    const answer = await askOnline(query, lang);
+    if (turn !== askedRef.current) return;
+    setOnline(answer ?? "failed");
+    if (answer) speak(answer.spoken, lang);
   }
 
   const listenBtn = (label: string, text: string) => (
@@ -56,9 +77,26 @@ export function HealthGuide({ lang, first = "words", listen = false }: { lang: A
       </div>
       <VoiceAnswerBar lang={lang} answerKey={String(asked)} onAnswer={ask} placeholder={c.ask} inputLabel={c.ask} />
       {query && !hits.length && <p role="status" className="text-[15px]">“{query}” · {c.none}</p>}
+      {query && !hits.length && online !== "no" && (
+        <div className="rounded-2xl bg-bg-deep p-4 space-y-2" aria-live="polite">
+          {online === "offer" ? (
+            <>
+              <p className="text-[15px]">{a.offer}</p>
+              <button type="button" onClick={() => void goOnline()} className="btn-primary w-full !min-h-[48px]">{a.ask}</button>
+            </>
+          ) : typeof online === "string" ? (
+            <p className="text-[15px]">{online === "asking" ? a.wait : a.failed}</p>
+          ) : (
+            <>
+              <p className="text-[16px] leading-relaxed break-words">{online.reply}</p>
+              <p className="text-[13px] text-ink-soft">{a.tag}</p>
+            </>
+          )}
+        </div>
+      )}
 
-      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-bg-deep p-1" role="group" aria-label={g.title}>
-        {(["danger", "words", "schemes"] as const).map((k) => (
+      <div className="grid grid-cols-2 min-[440px]:grid-cols-4 gap-1 rounded-2xl bg-bg-deep p-1" role="group" aria-label={g.title}>
+        {(["danger", "words", "kit", "schemes"] as const).map((k) => (
           <button
             key={k}
             type="button"
@@ -66,6 +104,8 @@ export function HealthGuide({ lang, first = "words", listen = false }: { lang: A
             onClick={() => {
               setTab(k);
               setQuery("");
+              setOnline("no");
+              askedRef.current++;
             }}
             className={`min-h-[48px] min-w-0 px-1 rounded-xl text-[14px] font-semibold leading-tight ${!query && tab === k ? "bg-[var(--brand)] text-[var(--brand-text)]" : "text-ink-soft"}`}
           >
@@ -110,6 +150,7 @@ export function HealthGuide({ lang, first = "words", listen = false }: { lang: A
               </li>
             ))}
           </ul>
+          {terms.some((t) => t.kit) && <p className="text-[13.5px] text-ink-soft">{g.kitNote}</p>}
           {terms.some((t) => t.scheme) && <p className="text-[13.5px] text-ink-soft">{g.schemeNote}</p>}
         </>
       )}

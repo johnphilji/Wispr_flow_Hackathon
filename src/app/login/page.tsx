@@ -11,6 +11,9 @@ import { isSupabaseConfigured } from "@/lib/sync/supabase";
 import { getLangOption } from "@/lib/lang";
 import { setLocalAccess } from "@/lib/localAccess";
 import { guideCopy } from "@/lib/sosCopy";
+import { askForGreeting, tourCopy } from "@/lib/tourCopy";
+import { wakeAudio } from "@/lib/voice/ownVoice";
+import { getWorker, setWorker } from "@/lib/worker";
 import { PROMISE, welcomeCopy } from "@/lib/welcomeCopy";
 import { getLocaleStrings, getTranslations, useAppLang } from "@/lib/i18n";
 
@@ -28,6 +31,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
 
@@ -56,11 +60,16 @@ export default function LoginPage() {
 
   function enterLocalWorkspace() {
     setLocalAccess(true);
+    if (name.trim()) setWorker({ ...getWorker(), name: name.trim() });
+    askForGreeting();
+    wakeAudio(); // this tap is what lets the greeting on the next screen make sound
     router.replace("/dashboard");
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    askForGreeting();
+    wakeAudio();
     setError(null);
 
     if (!online) {
@@ -208,6 +217,10 @@ export default function LoginPage() {
         )}
 
         <div className="space-y-2.5 text-center">
+          <label className="block text-left space-y-1.5">
+            <span className="text-[14px] font-semibold text-ink">{tourCopy(lang).name}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="given-name" className="input-field w-full !min-h-[52px]" />
+          </label>
           <button
             type="button"
             onClick={enterLocalWorkspace}

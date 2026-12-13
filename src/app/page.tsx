@@ -23,6 +23,7 @@ export default function OpeningPage() {
   const sync = useSync();
   const [lang] = useAppLang();
   const [returning, setReturning] = useState<boolean | null>(null);
+  const [family, setFamily] = useState(false);
 
   useEffect(() => {
     registerServiceWorker();
@@ -31,12 +32,20 @@ export default function OpeningPage() {
       setReturning(true);
       return;
     }
+    if (localStorage.getItem("asha.role") === "citizen") {
+      setFamily(true);
+      setReturning(true);
+      return;
+    }
     const timer = window.setTimeout(() => setReturning((r) => r ?? false), AUTH_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [router]);
 
   useEffect(() => {
-    if (sync.user) setReturning(true);
+    if (sync.user) {
+      setFamily(false);
+      setReturning(true);
+    }
     else if (sync.authKnown) setReturning((r) => r ?? false);
   }, [sync.user, sync.authKnown]);
 
@@ -45,7 +54,7 @@ export default function OpeningPage() {
       returning={returning}
       lang={lang}
       greeting={welcomeCopy(lang).welcomeBack}
-      onStart={() => (returning ? router.replace("/dashboard") : router.push("/language"))}
+      onStart={() => (returning ? router.replace(family ? "/citizen" : "/dashboard") : router.push("/language"))}
     />
   );
 }
