@@ -4,13 +4,15 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Globe, Loader2, MailCheck, Smartphone, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Globe, HelpCircle, Loader2, MailCheck, Smartphone, Volume2, WifiOff } from "lucide-react";
 import { LogoMark } from "@/components/WelcomeScreen";
 import { lastEmail, requestPasswordReset, resendConfirmation, saveNewPassword, signIn, signUp, useSync } from "@/lib/sync/manager";
 import { authCopy } from "@/lib/authCopy";
 import { isSupabaseConfigured } from "@/lib/sync/supabase";
 import { getLangOption } from "@/lib/lang";
 import { setLocalAccess } from "@/lib/localAccess";
+import { lockReason } from "@/lib/sessionLock";
+import { speak, stopSpeaking } from "@/lib/speak";
 import { guideCopy } from "@/lib/sosCopy";
 import { askForGreeting, tourCopy } from "@/lib/tourCopy";
 import { wakeAudio } from "@/lib/voice/ownVoice";
@@ -41,6 +43,12 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
+  /** Wrong email or password: she may have no account yet. */
+  const [offerNew, setOfferNew] = useState(false);
+  const [locked, setLocked] = useState<string | null>(null);
+
+  useEffect(() => setLocked(lockReason()), [sync.user]);
+  useEffect(() => () => stopSpeaking(), []);
 
   useEffect(() => {
     setCloudReady(sync.configured || isSupabaseConfigured());
@@ -93,6 +101,7 @@ export default function LoginPage() {
 
   function go(next: Mode) {
     setMode(next);
+    setOfferNew(false);
     setError(null);
     setNote(null);
   }
@@ -109,6 +118,8 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setNote(null);
+    setOfferNew(false);
+    stopSpeaking();
     const address = email.trim();
     const needsEmail = mode !== "recover";
     const needsPassword = mode !== "forgot";
@@ -122,7 +133,7 @@ export default function LoginPage() {
       wakeAudio();
     }
     setSubmitting(true);
-    const result =
+    let result =
       mode === "signup"
         ? await signUp(address, password, name.trim())
         : mode === "forgot"
@@ -130,6 +141,12 @@ export default function LoginPage() {
         : mode === "recover"
         ? await saveNewPassword(password)
         : await signIn(address, password);
+    // She has an account already and typed its password: let her in instead of asking again.
+    if (mode === "signup" && result === "exists") {
+      const known = await signIn(address, password);
+      result = known === "bad_login" ? "exists" : known;
+      if (known === "not_confirmed") result = "confirm_email";
+    }
     setSubmitting(false);
 
     if (mode === "signup" && (result === null || result === "confirm_email") && name.trim()) {
@@ -141,6 +158,7 @@ export default function LoginPage() {
       return setError(a.err.not_confirmed);
     }
     if (result === "exists") go("signin"); // the email and password stay filled in
+    if (result === "bad_login") setOfferNew(true);
     if (result) return setError(a.err[result]);
     if (mode === "forgot") return go("sent");
     router.replace("/dashboard");
@@ -225,9 +243,13 @@ export default function LoginPage() {
             <WifiOff size={19} className="shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold">{L.offlineTitle}</p>
-              <p className="mt-0.5">{sync.user ? L.offlineOpening : L.offlineNeedNet}</p>
+              <p className="mt-0.5">{sync.user ? L.offlineOpening : locked ? L.errOffline : L.offlineNeedNet}</p>
             </div>
           </div>
+        )}
+
+        {cloudReady && locked === "idle" && mode === "signin" && (
+          <p role="status" className="rounded-2xl bg-surface border border-line px-4 py-3.5 text-[14.5px]">{a.timedOut}</p>
         )}
 
         {cloudReady && (mode === "check" || mode === "sent") && (
@@ -266,6 +288,22 @@ export default function LoginPage() {
                 <h2 className="text-[20px] font-bold">{mode === "recover" ? a.newTitle : a.forgotTitle}</h2>
                 {mode === "forgot" && <p className="text-[15px] text-ink-soft">{a.forgotHelp}</p>}
               </div>
+            )}
+
+            {mode === "signup" && online && (
+              <details className="rounded-2xl border border-line bg-surface px-4">
+                <summary className="min-h-[48px] flex items-center gap-2 cursor-pointer text-[15px] font-semibold">
+                  <HelpCircle size={18} className="shrink-0 text-ink-soft" aria-hidden="true" />
+                  {a.guideTitle}
+                </summary>
+                <ol className="list-decimal pl-5 space-y-1 text-[14.5px] leading-relaxed text-ink-soft">
+                  {a.steps.map((step) => <li key={step}>{step}</li>)}
+                </ol>
+                <button type="button" onClick={() => speak([a.guideTitle, ...a.steps].join(" "), lang)} className="btn-ghost min-h-[48px] -ml-3 px-3 text-[14.5px] gap-1.5">
+                  <Volume2 size={17} aria-hidden="true" />
+                  {a.listen}
+                </button>
+              </details>
             )}
 
             {mode === "signup" && nameField}
@@ -314,6 +352,9 @@ export default function LoginPage() {
             )}
 
             {alert}
+            {offerNew && (
+              <button type="button" onClick={() => go("signup")} className="btn-secondary w-full !min-h-[52px] !whitespace-normal">{a.makeOne}</button>
+            )}
 
             <button type="submit" disabled={submitting || !online} className="btn-accent w-full !min-h-[60px] !text-[18px]">
               {submitting ? <Loader2 size={20} className="animate-spin" aria-hidden="true" /> : null}
@@ -331,7 +372,7 @@ export default function LoginPage() {
         )}
 
         {mode !== "recover" && (<>
-        {cloudReady && (
+        {cloudReady && !locked && (
           <div className="flex items-center gap-3 text-[14px] text-ink-soft" aria-hidden="true">
             <span className="flex-1 border-t border-line" />
             {c.or}
@@ -339,6 +380,8 @@ export default function LoginPage() {
           </div>
         )}
         <div className="space-y-2.5 text-center">
+          {/* Not on a phone somebody logged out of: it would open their records without the password. */}
+          {!(cloudReady && locked) && (<>
           {!cloudReady && nameField}
           <button
             type="button"
@@ -348,7 +391,8 @@ export default function LoginPage() {
             <Smartphone size={19} className="shrink-0" aria-hidden="true" />
             {c.noAccount}
           </button>
-          <p className="text-[14px] leading-relaxed text-ink-soft">{c.noAccountHint}</p>
+          <p className="text-[14px] leading-relaxed text-ink-soft">{cloudReady ? c.noAccountHint : a.noAccounts}</p>
+          </>)}
           <button type="button" onClick={() => router.push("/citizen")} className="btn-ghost w-full min-h-[48px] justify-center !whitespace-normal">
             {guideCopy(lang).enter}
           </button>

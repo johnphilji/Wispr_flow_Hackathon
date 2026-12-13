@@ -45,6 +45,7 @@ import { SyncAttention } from "@/components/SyncStatus";
 import { VoiceGuideButton } from "@/components/VoiceGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { signOut, useSync } from "@/lib/sync/manager";
+import { lockReason } from "@/lib/sessionLock";
 
 let bootstrapped = false;
 /** One-time client bootstrap: schema migrations, offline service worker, persistent storage. */
@@ -452,6 +453,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const hideBottomNav = pathname.startsWith("/visit");
   useAppBootstrap();
+
+  // Logged out, by her or after a week away: every work page leads back to sign in.
+  const router = useRouter();
+  const sync = useSync();
+  const [locked, setLocked] = React.useState(false);
+  React.useEffect(() => {
+    const on = sync.configured && !sync.user && lockReason() !== null;
+    setLocked(on);
+    if (on) router.replace("/login");
+  }, [sync.configured, sync.user, router]);
+  if (locked) return null;
 
   return (
     <div className="app-layout">

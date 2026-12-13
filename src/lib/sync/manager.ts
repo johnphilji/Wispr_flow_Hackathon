@@ -22,6 +22,7 @@ import {
   type SyncOutcome,
 } from "./engine";
 import { isVillageMode, subscribeVillageMode } from "../villageMode";
+import { isIdle, lock, lockReason, markActive, unlock } from "../sessionLock";
 import { getSupabase, readCloudConfig, supabaseRemote } from "./supabase";
 
 export interface SyncState extends SyncCounts {
@@ -167,7 +168,8 @@ export function startSync(): void {
     void syncNow({ force: true });
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) void syncNow();
+    if (!document.hidden) void lockIfIdle().then(() => syncNow());
+    else if (!isIdle()) markActive();
   });
   // Changes made on another phone, while this one stays open.
   setInterval(() => {
@@ -179,11 +181,23 @@ export function startSync(): void {
   void connectAuth();
 }
 
+/**
+ * Not opened for a week: sign in again. With no internet she could not, and would be shut out of
+ * her own records in the field, so then it waits for the next opening with internet.
+ */
+async function lockIfIdle(): Promise<void> {
+  if (!isIdle()) return markActive();
+  if (!navigator.onLine || lockReason()) return;
+  if (!(await isLinkedToCloud())) return markActive();
+  await signOut("idle");
+}
+
 let connected = false;
 async function connectAuth() {
   if (connected) return;
   connected = true;
   try {
+    await lockIfIdle();
     const sb = await getSupabase()!;
     sb.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
@@ -208,7 +222,8 @@ async function onSession(
     await sb.auth.signOut({ scope: "local" });
     return;
   }
-  if (!user && !navigator.onLine) {
+  if (user) unlock();
+  if (!user && !navigator.onLine && !lockReason()) {
     // An expired token cannot be renewed offline. The worker is still who they were.
     set({ authKnown: true, user: (await d?.getMeta<string>("owner_label")) ?? null });
     return;
@@ -320,17 +335,19 @@ export async function lastEmail(): Promise<string> {
 }
 
 /** Local sign-out: works offline and leaves other devices signed in. Data stays on the phone. */
-export async function signOut(): Promise<void> {
-  const sb = await getSupabase();
-  await sb?.auth.signOut({ scope: "local" });
+export async function signOut(why: "logout" | "idle" = "logout"): Promise<void> {
+  lock(why);
   setRecovering(false);
   set({ user: null, lastOutcome: null });
+  const sb = await getSupabase();
+  await sb?.auth.signOut({ scope: "local" });
 }
 
 /** Remove everything from this phone. The session goes first, or a sync would bring it all back. */
 export async function wipeDevice(): Promise<void> {
   if (state.user) await signOut();
   await exclusively(wipeLocalData);
+  unlock(); // nothing is left to protect
   await refreshCounts();
 }
 

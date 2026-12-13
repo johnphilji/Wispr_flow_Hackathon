@@ -12,6 +12,7 @@ import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { useAppLang } from "@/lib/i18n";
 import { hasLocalAccess } from "@/lib/localAccess";
 import { registerServiceWorker } from "@/lib/pwa";
+import { lockReason } from "@/lib/sessionLock";
 import { useSync } from "@/lib/sync/manager";
 import { welcomeCopy } from "@/lib/welcomeCopy";
 
@@ -54,7 +55,7 @@ export default function OpeningPage() {
       returning={returning}
       lang={lang}
       greeting={welcomeCopy(lang).welcomeBack}
-      onStart={() => (returning ? router.replace(family ? "/citizen" : "/dashboard") : router.push("/language"))}
+      onStart={() => (returning ? router.replace(family ? "/citizen" : "/dashboard") : router.push(sync.configured && lockReason() ? "/login" : "/language"))}
     />
   );
 }

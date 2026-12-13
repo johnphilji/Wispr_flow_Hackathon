@@ -48,6 +48,7 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
+const pageEvents: Record<string, () => void> = {};
 const events: Record<string, () => void> = {};
 const nav = { onLine: true };
 let cloud: Cloud;
@@ -60,7 +61,7 @@ beforeAll(async () => {
   installMockStorage();
   localStorage.setItem("asha.demo_seeded.v1", "1");
   Object.assign(window, { addEventListener: (name: string, fn: () => void) => (events[name] = fn) });
-  vi.stubGlobal("document", { addEventListener: () => {}, hidden: false });
+  vi.stubGlobal("document", { addEventListener: (name: string, fn: () => void) => (pageEvents[name] = fn), hidden: false });
   vi.stubGlobal("navigator", nav);
 }, 60_000);
 afterAll(() => {
@@ -106,6 +107,32 @@ test("sign in, save, lose the internet, save, reconnect: each visit reaches the 
   events.online();
   await vi.waitFor(() => expect(syncStatusOf("visit", third)).toBe("synced"), 5000);
   expect(await visits()).toBe(3);
+
+  // A week without opening the app: sign in again, but never while she has no internet.
+  const { lockReason } = await import("../sessionLock");
+  const weekAgo = () => localStorage.setItem("asha.last_active", String(Date.now() - 8 * 86_400_000));
+  pageEvents.visibilitychange();
+  expect(lockReason()).toBeNull(); // used today
+  weekAgo();
+  nav.onLine = false;
+  pageEvents.visibilitychange();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(lockReason()).toBeNull();
+  nav.onLine = true;
+  pageEvents.visibilitychange();
+  await vi.waitFor(() => expect(lockReason()).toBe("idle"));
+  await vi.waitFor(() => expect(ctx.user).toBeNull());
+  expect(await getDb()!.visits.count()).toBe(3); // nothing is lost
+  expect(await manager.signIn("a@example.test", "test-only")).toBeNull();
+  expect(lockReason()).toBeNull();
+
+  // Logging out with no internet stays logged out.
+  nav.onLine = false;
+  await manager.signOut();
+  ctx.onAuth("SIGNED_OUT", null);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(lockReason()).toBe("logout");
+  nav.onLine = true;
 
   // Another worker cannot take over a phone that still holds this worker's records.
   await manager.signOut();

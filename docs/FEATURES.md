@@ -26,4 +26,5 @@
 - **Is it linked to government portals?** No. That needs their permission.
 - **Is real patient data in it?** No, made-up families only. It needs a security review first.
 - **How accurate is it?** Tested with our own sentences and synthetic voices. Not yet measured with real ASHAs; that is the first thing a pilot would do.
+- **Is the login safe?** Supabase handles it. Passwords travel over HTTPS and are stored hashed (bcrypt), so we never see them. Each worker can only read her own records. After 7 days without opening the app she signs in again.
 - **Something you don't know?** "We have not tested that yet. It is on our pilot list."

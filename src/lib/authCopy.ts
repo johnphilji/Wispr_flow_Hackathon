@@ -33,6 +33,15 @@ interface AuthCopy {
   newPassword: string;
   saveNew: string;
   openLogin: string;
+  /** Shown to someone making an account, and read aloud on a tap. */
+  steps: string[];
+  guideTitle: string;
+  listen: string;
+  /** After a wrong email or password: she may simply have no account yet. */
+  makeOne: string;
+  timedOut: string;
+  /** This copy of the app was built without cloud settings. */
+  noAccounts: string;
   err: Record<AuthErrorCode, string>;
 }
 
@@ -44,6 +53,10 @@ const COPY: Record<AppLang, AuthCopy> = {
     checkTitle: "अपना ईमेल देखें", checkHelp: (e) => `${e} पर एक लिंक भेजा है। उस पर टैप करें, फिर यहाँ वापस आएँ। न मिले तो स्पैम भी देखें।`,
     confirmed: "मैंने टैप कर दिया", resend: "ईमेल फिर भेजें", resent: "ईमेल फिर भेज दिया।",
     newTitle: "नया पासवर्ड लिखें", newPassword: "नया पासवर्ड", saveNew: "पासवर्ड सेव करें", openLogin: "साइन इन करें या खाता बनाएँ",
+    steps: ["अपना नाम लिखें।", "अपना ईमेल लिखें।", "एक पासवर्ड सोचकर लिखें, और उसे याद रखें।", "खाता बनाएँ दबाएँ। अगर ईमेल में लिंक आए, तो उस पर टैप करें।"],
+    guideTitle: "खाता ऐसे बनाएँ", listen: "सुनें", makeOne: "इस ईमेल से नया खाता बनाएँ",
+    timedOut: "आपने कई दिन ऐप नहीं खोला, इसलिए फिर से साइन इन करें। आपका डेटा इसी फ़ोन पर सुरक्षित है।",
+    noAccounts: "यहाँ खाते चालू नहीं हैं। सब कुछ इसी फ़ोन पर रहेगा।",
     err: {
       bad_login: "ईमेल या पासवर्ड सही नहीं है। नई हैं तो पहले खाता बनाएँ।", not_confirmed: "पहले ईमेल में आए लिंक पर टैप करें।",
       exists: "इस ईमेल का खाता पहले से है। साइन इन करें।", weak: "पासवर्ड कम से कम 6 अक्षर का रखें, जिसे कोई आसानी से न पहचाने।",
@@ -61,6 +74,10 @@ const COPY: Record<AppLang, AuthCopy> = {
     checkTitle: "Apna email dekhein", checkHelp: (e) => `${e} par ek link bheja hai. Us par tap karein, phir yahan wapas aayein. Na mile to spam bhi dekhein.`,
     confirmed: "Maine tap kar diya", resend: "Email phir bhejein", resent: "Email phir bhej diya.",
     newTitle: "Naya password likhein", newPassword: "Naya password", saveNew: "Password save karein", openLogin: "Sign in karein ya account banayein",
+    steps: ["Apna naam likhein.", "Apna email likhein.", "Ek password sochkar likhein, aur use yaad rakhein.", "Account banayein dabayein. Agar email mein link aaye, to us par tap karein."],
+    guideTitle: "Account aise banayein", listen: "Sunein", makeOne: "Is email se naya account banayein",
+    timedOut: "Aapne kai din app nahi khola, isliye phir se sign in karein. Aapka data isi phone par surakshit hai.",
+    noAccounts: "Yahan account chaalu nahi hain. Sab kuch isi phone par rahega.",
     err: {
       bad_login: "Email ya password sahi nahi hai. Nayi hain to pehle account banayein.", not_confirmed: "Pehle email mein aaye link par tap karein.",
       exists: "Is email ka account pehle se hai. Sign in karein.", weak: "Password kam se kam 6 akshar ka rakhein, jise koi aasani se na pehchane.",
@@ -78,6 +95,10 @@ const COPY: Record<AppLang, AuthCopy> = {
     checkTitle: "Check your email", checkHelp: (e) => `We sent a link to ${e}. Tap it, then come back here. If it is not there, look in spam.`,
     confirmed: "I have tapped it", resend: "Send the email again", resent: "The email was sent again.",
     newTitle: "Write a new password", newPassword: "New password", saveNew: "Save password", openLogin: "Sign in or create an account",
+    steps: ["Write your name.", "Write your email.", "Choose a password and remember it.", "Press Create account. If a link comes to your email, tap it."],
+    guideTitle: "How to make an account", listen: "Listen", makeOne: "Create a new account with this email",
+    timedOut: "You have not opened the app for many days, so please sign in again. Your data is safe on this phone.",
+    noAccounts: "Accounts are not switched on here. Everything stays on this phone.",
     err: {
       bad_login: "The email or password is not correct. If you are new, create an account first.", not_confirmed: "First tap the link we sent to your email.",
       exists: "This email already has an account. Please sign in.", weak: "Use at least 6 characters that are not easy to guess.",
@@ -95,6 +116,10 @@ const COPY: Record<AppLang, AuthCopy> = {
     checkTitle: "तुमचा ईमेल पाहा", checkHelp: (e) => `${e} वर एक लिंक पाठवली आहे. त्यावर टॅप करा, मग येथे परत या. नसेल तर स्पॅमही पाहा.`,
     confirmed: "मी टॅप केले", resend: "ईमेल पुन्हा पाठवा", resent: "ईमेल पुन्हा पाठवला.",
     newTitle: "नवीन पासवर्ड लिहा", newPassword: "नवीन पासवर्ड", saveNew: "पासवर्ड जतन करा", openLogin: "साइन इन करा किंवा खाते तयार करा",
+    steps: ["तुमचे नाव लिहा.", "तुमचा ईमेल लिहा.", "एक पासवर्ड ठरवून लिहा आणि तो लक्षात ठेवा.", "खाते तयार करा दाबा. ईमेलमध्ये लिंक आली, तर त्यावर टॅप करा."],
+    guideTitle: "खाते असे तयार करा", listen: "ऐका", makeOne: "या ईमेलने नवीन खाते तयार करा",
+    timedOut: "तुम्ही बरेच दिवस ॲप उघडले नाही, म्हणून पुन्हा साइन इन करा. तुमचा डेटा याच फोनवर सुरक्षित आहे.",
+    noAccounts: "येथे खाती सुरू नाहीत. सर्व काही याच फोनवर राहील.",
     err: {
       bad_login: "ईमेल किंवा पासवर्ड बरोबर नाही. नवीन असाल तर आधी खाते तयार करा.", not_confirmed: "आधी ईमेलमधील लिंकवर टॅप करा.",
       exists: "या ईमेलचे खाते आधीच आहे. साइन इन करा.", weak: "सहज ओळखता न येणारा किमान 6 अक्षरांचा पासवर्ड ठेवा.",
@@ -112,6 +137,10 @@ const COPY: Record<AppLang, AuthCopy> = {
     checkTitle: "ನಿಮ್ಮ ಇಮೇಲ್ ನೋಡಿ", checkHelp: (e) => `${e} ಗೆ ಲಿಂಕ್ ಕಳುಹಿಸಿದ್ದೇವೆ. ಅದರ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ, ನಂತರ ಇಲ್ಲಿಗೆ ಬನ್ನಿ. ಸಿಗದಿದ್ದರೆ ಸ್ಪ್ಯಾಮ್ ಕೂಡ ನೋಡಿ.`,
     confirmed: "ನಾನು ಟ್ಯಾಪ್ ಮಾಡಿದ್ದೇನೆ", resend: "ಇಮೇಲ್ ಮತ್ತೆ ಕಳುಹಿಸಿ", resent: "ಇಮೇಲ್ ಮತ್ತೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
     newTitle: "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಬರೆಯಿರಿ", newPassword: "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್", saveNew: "ಪಾಸ್‌ವರ್ಡ್ ಉಳಿಸಿ", openLogin: "ಸೈನ್ ಇನ್ ಮಾಡಿ ಅಥವಾ ಖಾತೆ ರಚಿಸಿ",
+    steps: ["ನಿಮ್ಮ ಹೆಸರು ಬರೆಯಿರಿ.", "ನಿಮ್ಮ ಇಮೇಲ್ ಬರೆಯಿರಿ.", "ಒಂದು ಪಾಸ್‌ವರ್ಡ್ ಆರಿಸಿ ಬರೆಯಿರಿ, ಅದನ್ನು ನೆನಪಿಡಿ.", "ಖಾತೆ ರಚಿಸಿ ಒತ್ತಿ. ಇಮೇಲ್‌ಗೆ ಲಿಂಕ್ ಬಂದರೆ, ಅದರ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ."],
+    guideTitle: "ಖಾತೆ ರಚಿಸುವುದು ಹೀಗೆ", listen: "ಕೇಳಿ", makeOne: "ಈ ಇಮೇಲ್‌ನಿಂದ ಹೊಸ ಖಾತೆ ರಚಿಸಿ",
+    timedOut: "ನೀವು ಹಲವು ದಿನ ಆ್ಯಪ್ ತೆರೆದಿಲ್ಲ, ಆದ್ದರಿಂದ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ. ನಿಮ್ಮ ಡೇಟಾ ಈ ಫೋನ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿದೆ.",
+    noAccounts: "ಇಲ್ಲಿ ಖಾತೆಗಳು ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. ಎಲ್ಲವೂ ಈ ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತದೆ.",
     err: {
       bad_login: "ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಸರಿಯಿಲ್ಲ. ಹೊಸಬರಾದರೆ ಮೊದಲು ಖಾತೆ ರಚಿಸಿ.", not_confirmed: "ಮೊದಲು ಇಮೇಲ್‌ನಲ್ಲಿ ಬಂದ ಲಿಂಕ್ ಮೇಲೆ ಟ್ಯಾಪ್ ಮಾಡಿ.",
       exists: "ಈ ಇಮೇಲ್‌ಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. ಸೈನ್ ಇನ್ ಮಾಡಿ.", weak: "ಸುಲಭವಾಗಿ ಊಹಿಸಲಾಗದ ಕನಿಷ್ಠ 6 ಅಕ್ಷರಗಳ ಪಾಸ್‌ವರ್ಡ್ ಇಡಿ.",

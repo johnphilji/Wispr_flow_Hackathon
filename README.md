@@ -206,7 +206,7 @@ docker-compose.yml              # Single "web" service on 3000:3000 (no .env req
 ```bash
 npx tsc --noEmit               # TypeScript typecheck
 npm run lint                   # ESLint
-npm test                       # Vitest unit & component tests (49 files, 777 tests)
+npm test                       # Vitest unit & component tests (49 files, 782 tests)
 npx tsx scripts/verify-demo.ts # Deterministic Live Register CLI replay
 npm run build                  # Production Next.js build
 ```

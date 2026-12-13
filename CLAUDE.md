@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 49 files, 777 tests)
+npm test                        # Vitest suite (currently 49 files, 782 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -118,6 +118,7 @@ npm run build                   # Production Next.js build
   - `/sos`: call 112, location SMS (`emergency.ts`; she presses send), own contacts (on this phone only, erased by delete-all), glossary by voice (`glossary.ts`, meanings only). Copy in `sosCopy.ts`. No invented hospitals: `NearbyCare` only opens a map search, with no position or record in the link; GPS is read only on her tap.
   - `/citizen`: family health guide, no account, never touches household data (tested). Shares `HealthGuide` with `/sos`: words and schemes from `glossary.ts`, danger signs only from `referralRules.ts`. No medicine guidance, no scheme amounts. Opened from `/login`.
   - `/login` is the only place to sign in (create account, sign in, forgot password, confirm email, new password). Words and error mapping in `authCopy.ts`; calls in `sync/manager.ts`. `signUp()` may answer `"confirm_email"`: that is not signed in. Try it with `scripts/fake-supabase.ts`.
+  - `sessionLock.ts`: logging out, or 7 days without opening the app, locks it: `AppShell` sends every work page to `/login`, and "Start without an account" is hidden. Records stay on the phone. Idle logout waits for internet, because offline she could not sign in again.
   - Role choice is `/welcome` (after `/language`): ASHA → `/login`, family → `/citizen`; `asha.role` sends a returning family straight to `/citizen`.
   - First login: `GuidedTour` (targets are `data-tour="…"`), then the Voice Guide. `askForGreeting()` is set by the login tap, read once by the dashboard.
   - **Optional online AI** (`src/lib/ai/`, `POST /api/ai/chat`, server-only `GEMINI_API_KEY`): only for questions the guide and glossary cannot answer, only after a yes, never in offline mode. Only the question is sent: no records, names removed. `checkAnswer()` drops doses and diagnoses. It never fills or changes a visit.

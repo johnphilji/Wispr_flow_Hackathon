@@ -170,7 +170,7 @@ describe("login", () => {
 
   test("an address already used moves to sign in with everything still filled in", async () => {
     auth.signUp.mockResolvedValue("exists");
-    auth.signIn.mockResolvedValue(null);
+    auth.signIn.mockResolvedValueOnce("bad_login").mockResolvedValueOnce(null);
     await start();
     fill();
     await submit("Create account");
@@ -178,6 +178,50 @@ describe("login", () => {
     await submit("Sign in");
     expect(auth.signIn).toHaveBeenCalledWith("meena@example.test", "sample-pass");
     expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+
+  test("an existing account with the right password opens straight from Create account", async () => {
+    auth.signUp.mockResolvedValue("exists");
+    auth.signIn.mockResolvedValue(null);
+    await start();
+    fill();
+    await submit("Create account");
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+
+  test("no account yet: one tap turns a failed sign in into a new account", async () => {
+    auth.lastEmail.mockResolvedValue("meena@example.test");
+    auth.signIn.mockResolvedValue("bad_login");
+    auth.signUp.mockResolvedValue(null);
+    await start();
+    fill();
+    await submit("Sign in");
+    fireEvent.click(screen.getByRole("button", { name: "Create a new account with this email" }));
+    await submit("Create account");
+    expect(auth.signUp).toHaveBeenCalledWith("meena@example.test", "sample-pass", "");
+    expect(nav.replace).toHaveBeenCalledWith("/dashboard");
+  });
+
+  test("the steps are shown and can be heard", async () => {
+    await start();
+    expect(screen.getByText("Choose a password and remember it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+    expect(voice.speak).toHaveBeenCalledWith(expect.stringContaining("Write your email."), "en");
+  });
+
+  test("after a week away: told why, and no way in without the password", async () => {
+    localStorage.setItem("asha.signed_out", "idle");
+    auth.lastEmail.mockResolvedValue("meena@example.test");
+    await start();
+    expect(screen.getByText(/have not opened the app for many days/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start without an account" })).toBeNull();
+  });
+
+  test("a logged-out phone opens on sign in, not on the language page", () => {
+    localStorage.setItem("asha.signed_out", "logout");
+    render(<OpeningPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(nav.push).toHaveBeenCalledWith("/login");
   });
 
   test("a short password or a broken address never leaves the phone", async () => {
