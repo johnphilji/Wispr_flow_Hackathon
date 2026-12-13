@@ -161,34 +161,20 @@ function RegisterDetailInner() {
           </div>
         ) : (
           <div className="space-y-6">
-            <Card raised className="no-print max-w-[480px] md:max-w-none space-y-3">
+            <Card raised className="no-print max-w-[480px] md:max-w-none">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-primary-tint text-primary-ink flex items-center justify-center shrink-0 check-scale-in">
-                  <Icon name="check" size={22} />
+                <div className="w-12 h-12 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center shrink-0 check-scale-in">
+                  <Icon name="check" size={24} />
                 </div>
-                <div>
-                  <h2 className="text-h2 font-bold text-ink">
-                    {t.registers.savedTitle}
-                  </h2>
+                <div className="min-w-0">
+                  <h2 className="text-h2 font-bold text-ink">{t.registers.savedTitle}</h2>
+                  <RecordSyncBadge recordId={record.id} />
                 </div>
               </div>
-
-              <div className="inline-flex items-center rounded-full bg-primary-tint text-primary-ink px-3.5 py-1.5 text-caption font-semibold">
-                {t.registers.bothGenerated(record.id.slice(0, 8))}
-              </div>
-              <div>
-                <RecordSyncBadge recordId={record.id} />
-              </div>
-
               {record.household_id && (
-                <div>
-                  <Link
-                    href={householdHref(record.household_id)}
-                    className="inline-flex items-center gap-1.5 text-secondary font-bold text-primary-ink underline min-h-[48px]"
-                  >
-                    <span>View household timeline →</span>
-                  </Link>
-                </div>
+                <Link href={householdHref(record.household_id)} className="btn-secondary w-full mt-4 min-h-[52px] justify-center">
+                  {t.finale.cont.title}
+                </Link>
               )}
             </Card>
 

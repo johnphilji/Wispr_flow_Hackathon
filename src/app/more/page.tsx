@@ -16,18 +16,18 @@ import {
   ChevronRight,
   ClipboardList,
   HeartPulse,
-  Mic,
   NotebookPen,
   ShieldCheck,
+  Siren,
   Volume2,
 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
-import { openGuide } from "@/lib/guide/bus";
 import { getLocaleStrings, useAppLang } from "@/lib/i18n";
 import { useLocalData } from "@/lib/localData";
 import { listActivities } from "@/lib/activities";
 import { getOpenReferrals } from "@/lib/referrals";
 import { listCommunityEvents } from "@/lib/community";
+import { sosCopy } from "@/lib/sosCopy";
 import { listWorkEntries } from "@/lib/worklog";
 
 export default function MoreHubPage() {
@@ -49,6 +49,12 @@ export default function MoreHubPage() {
   });
 
   const sections = [
+    {
+      href: "/sos",
+      title: sosCopy(lang).title,
+      sub: [sosCopy(lang).call, sosCopy(lang).sms, sosCopy(lang).glossary].join(" · "),
+      icon: <Siren size={20} />,
+    },
     {
       href: "/programmes",
       title: lang === "en" ? "Health Programmes & CBAC" : lang === "mr" ? "आरोग्य कार्यक्रम व CBAC" : "Swasthya Programmes & CBAC",
@@ -143,10 +149,6 @@ export default function MoreHubPage() {
                 : "Bina internet bhi kaam karta hai. Voice Guide se bolkar kahin bhi jaayein."}
             </p>
           </div>
-          <button type="button" onClick={() => openGuide()} className="btn-accent min-h-[48px] shrink-0">
-            <Mic size={17} aria-hidden="true" />
-            <span>{lang === "en" ? "Speak Command" : lang === "mr" ? "आवाजाने बोला" : "Bolkar Kholien"}</span>
-          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -6,6 +6,7 @@
 "use client";
 
 import React from "react";
+import { Keyboard, Mic, Pencil, TriangleAlert } from "lucide-react";
 import type { InputMode } from "@/lib/types";
 import { inputModeLabel } from "@/lib/utils";
 
@@ -21,14 +22,10 @@ const modeStyles: Record<InputMode, string> = {
   simulated: "bg-[var(--amber-soft)] text-[var(--amber-dk)] border-[var(--amber-dk)]/30",
 };
 
-const modeIcons: Record<InputMode, string> = {
-  microphone: "🎤",
-  microphone_edited: "🎤✏️",
-  typed: "⌨️",
-  simulated: "⚠️",
-};
+const modeIcons = { microphone: Mic, microphone_edited: Pencil, typed: Keyboard, simulated: TriangleAlert };
 
 export function InputModeTag({ mode, size = "md" }: InputModeTagProps) {
+  const ModeIcon = modeIcons[mode];
   return (
     <span
       className={[
@@ -38,7 +35,7 @@ export function InputModeTag({ mode, size = "md" }: InputModeTagProps) {
       ].join(" ")}
       aria-label={`Input mode: ${inputModeLabel(mode)}`}
     >
-      <span aria-hidden="true">{modeIcons[mode]}</span>
+      <ModeIcon size={size === "sm" ? 13 : 15} aria-hidden="true" />
       {inputModeLabel(mode)}
     </span>
   );

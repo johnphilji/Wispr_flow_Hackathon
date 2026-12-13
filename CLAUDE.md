@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 41 files, 628 tests)
+npm test                        # Vitest suite (currently 42 files, 654 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -115,6 +115,9 @@ npm run build                   # Production Next.js build
   - `/followups`: Pending/All/Completed management (`md+` table, `< md` stacked cards).
   - `/registers` & `/registers/view?id=`: Search/filter register (`md+` table, `< md` cards) and dual-view printable/editable record detail (`RegisterView`, `DigitalRecordView`, `VisitComparisonCard`).
   - `/due`: Smart due list (tabs today/week/all, village groups, read-aloud via `speak()`, print-only monthly table).
+  - `/sos`: call 112, location SMS (`emergency.ts`; she presses send), own contacts (on this phone only, erased by delete-all), glossary by voice (`glossary.ts`, meanings only). Copy in `sosCopy.ts`. No invented hospitals; GPS is read only on her tap.
+  - `/citizen`: family health guide, no account, never touches household data (tested). Shares `HealthGuide` with `/sos`: words and schemes from `glossary.ts`, danger signs only from `referralRules.ts`. No medicine guidance, no scheme amounts. Opened from `/login`.
+  - Voice icons: a mic only where a tap starts listening, and one voice button per screen (`HAS_OWN_MIC` in `AppShell.tsx`). Links such as "Start visit" carry no mic.
   - `/stress-test`: the likely tricky phrases through the real engine, expected vs actual (synthetic, labelled; linked from `/data`).
   - `/data`: `BackupPanel` (download / Web Share file, validated restore) + privacy & delete-all.
   - Household profile overview includes `DeliveryCard` (HBNC scheduling).

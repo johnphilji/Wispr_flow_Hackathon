@@ -167,3 +167,5 @@ export const spokenSafetyText = (lang: AppLang): string[] => [
   ...Object.values(FIELDS).map((t) => pick(t, lang)),
   ...Object.values(LINES).map((t) => pick(t, lang)),
 ];
+
+export const decidesLine = (lang: AppLang): string => safetyCopy(lang).decides;

@@ -21,10 +21,12 @@ import {
   HeartPulse,
   Mic,
   ShieldAlert,
+  Siren,
   Sparkles,
   UserPlus,
   Users,
-  Volume2,
+  Plus,
+  ClipboardPen,
 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { PrivacySheet } from "@/components/PrivacySheet";
@@ -38,6 +40,7 @@ import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { countByBucket, type DueItem } from "@/lib/dueList";
 import { currentWorklist } from "@/lib/worklist";
+import { sosCopy } from "@/lib/sosCopy";
 import { PriorityStrip } from "@/components/PriorityStrip";
 import { bucketBadge, dueReason } from "@/lib/dueLabels";
 import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
@@ -198,15 +201,14 @@ export default function DashboardPage() {
   ];
 
   const quickActions = [
-    { href: "/visit", label: loc.dashboard.startVisit, icon: <Mic size={18} />, tone: "bg-[var(--accent)] text-[var(--accent-ink)]" },
+    { href: "/visit", label: loc.dashboard.startVisit, icon: <Plus size={18} />, tone: "bg-[var(--accent)] text-[var(--accent-ink)]" },
     { href: "/households", label: loc.dashboard.registerHousehold, icon: <UserPlus size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
     { href: "/households", label: loc.dashboard.findPerson, icon: <Users size={18} />, tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]" },
     { href: "/followups", label: loc.dashboard.viewFollowups, icon: <CheckCircle2 size={18} />, tone: "bg-[var(--peach)] text-[var(--peach-dk)]" },
     { href: "/referrals", label: loc.dashboard.createReferral, icon: <ArrowRightLeft size={18} />, tone: "bg-[var(--bg-cream)] text-ink" },
-    { href: "/record", label: formCopy(lang).title, icon: <Mic size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
+    { href: "/record", label: formCopy(lang).title, icon: <ClipboardPen size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
     { href: "/programmes", label: loc.dashboard.immunisationTasks, icon: <HeartPulse size={18} />, tone: "bg-[var(--mint)] text-[var(--accent-text)]" },
     { href: "/community", label: loc.dashboard.communityActivities, icon: <CalendarDays size={18} />, tone: "bg-[var(--lavender)] text-[var(--lavender-dk)]" },
-    { href: "/voice-test", label: loc.dashboard.voiceSettings, icon: <Volume2 size={18} />, tone: "bg-[var(--bg-cream)] text-ink" },
   ];
 
   return (
@@ -243,6 +245,13 @@ export default function DashboardPage() {
         )}
 
         <PriorityStrip items={dueItems} />
+        <Link href="/sos" className="card p-4 flex items-center gap-3 min-h-[60px] min-w-0">
+          <Siren size={21} className="shrink-0 text-[var(--red-dk)]" aria-hidden="true" />
+          <span className="flex-1 min-w-0">
+            <span className="block font-semibold text-[16px] text-ink">{sosCopy(lang).title}</span>
+            <span className="block text-[13.5px] text-ink-soft">{sosCopy(lang).call} · {sosCopy(lang).sms}</span>
+          </span>
+        </Link>
 
         {/* Welcome + Prominent Voice Assistant Card + Today's Work */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -310,14 +319,6 @@ export default function DashboardPage() {
                   </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => openGuide()}
-                aria-label={loc.dashboard.startVoice}
-                className="self-start sm:self-center shrink-0 h-20 w-20 rounded-full bg-[#101010] text-[#8AF0A7] flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-transform"
-              >
-                <Mic size={30} strokeWidth={2.2} />
-              </button>
             </div>
           </section>
 

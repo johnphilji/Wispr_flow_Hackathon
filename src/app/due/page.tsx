@@ -9,7 +9,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Check, ClipboardList, MapPin, Mic, Printer, Square, Volume2 } from "lucide-react";
+import { Check, ClipboardList, MapPin, Printer, Square, Volume2 } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { WorklistVoice } from "@/components/WorklistVoice";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
@@ -255,7 +255,6 @@ function DueListInner() {
                       <div className="flex gap-2 mt-auto">
                         <Link href={`/visit?householdId=${encodeURIComponent(it.household_id)}`} className="flex-1">
                           <span className="btn-primary w-full text-[14px] gap-1.5 min-h-[44px] !px-3 whitespace-nowrap">
-                            <Mic size={15} aria-hidden="true" />
                             <span>{d.startVisitBtn}</span>
                           </span>
                         </Link>

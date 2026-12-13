@@ -12,7 +12,7 @@ import type { AppLang } from "@/lib/lang";
 import { getTranslations } from "@/lib/i18n";
 import { canSpeak, getReadAloud, setReadAloud, speak, stopSpeaking } from "@/lib/speak";
 import { openGuide, useGuideActions } from "@/lib/guide/bus";
-import { Button, Card, Chip } from "@/components/ui";
+import { Card, Chip } from "@/components/ui";
 import { VoiceAnswerBar } from "./VoiceAnswerBar";
 
 interface ChatThreadProps {
@@ -119,19 +119,11 @@ export function ChatThread({
               key={m.id}
               className={`flex items-end gap-2 ${isUser ? "justify-end" : "justify-start"}`}
             >
-              {!isUser && (
-                <div
-                  aria-hidden="true"
-                  className="w-8 h-8 rounded-full bg-primary-tint text-primary-ink font-bold text-caption flex items-center justify-center shrink-0"
-                >
-                  A
-                </div>
-              )}
               <div
                 className={[
                   "max-w-[82%] rounded-card px-4 py-3 text-body leading-snug break-words",
                   isUser
-                    ? "bg-primary-tint text-ink rounded-br-[6px]"
+                    ? "bg-[var(--accent-soft)] text-ink rounded-br-[6px]"
                     : "bg-bg-deep text-ink rounded-bl-[6px]",
                 ].join(" ")}
               >
@@ -160,10 +152,10 @@ export function ChatThread({
       )}
 
       {done ? (
-        <div className="border-t border-line p-4 bg-primary-tint/40">
-          <Button size="lg" fullWidth onClick={onProceedToConfirm}>
+        <div className="border-t border-line p-4">
+          <button type="button" className="btn-accent w-full !min-h-[60px] !text-[18px]" onClick={onProceedToConfirm}>
             {t.visit.proceedToConfirm}
-          </Button>
+          </button>
         </div>
       ) : (
         <div

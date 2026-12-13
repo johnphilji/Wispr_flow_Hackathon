@@ -526,31 +526,36 @@ function VisitFlowInner() {
     />
   );
 
+  const voiceNeedsSpace = voice.active || !!voice.error || !voice.supported;
+  const voicePanel = (
+    <VoiceStatusPanel
+      voice={voice}
+      lang={lang}
+      variant="full"
+      hasText={hasTranscript}
+      onRetry={handleStartMic}
+      onTypeInstead={() => setEditRequest((n) => n + 1)}
+    />
+  );
+
+  const previousVisitCard = household && previousVisit ? (
+    <div className="card px-4 py-3 min-w-0">
+      <p className="text-[13.5px] text-ink-soft">
+        {t.visitExtra.prevVisitPrefix} · {formatDisplayDate(previousVisit.values?.visit_date ?? previousVisit.visit_date)}
+      </p>
+      <p className="text-[15px] text-ink break-words">
+        {t.fields.pregnancy_month}: {previousVisit.values?.pregnancy_month ?? "—"} · {t.fields.weight_kg}:{" "}
+        {previousVisit.values?.weight_kg !== undefined ? `${previousVisit.values.weight_kg} kg` : "—"} · {t.fields.hemoglobin}:{" "}
+        {previousVisit.values?.hemoglobin === "not_recorded" ? t.values.notChecked : previousVisit.values?.hemoglobin ?? "—"}
+      </p>
+    </div>
+  ) : null;
+
   /** What the last visit left open. In Step 2 it stands below the question being asked. */
   const lastVisitCards =
     household && (previousVisit || pendingFollowUps.length > 0) ? (
     <div className="space-y-3 min-w-0">
-      {previousVisit && (
-        <Card className="bg-surface space-y-1.5">
-          <p className="text-caption font-bold text-primary-ink uppercase tracking-wide">
-            {t.visitExtra.prevVisitPrefix} ·{" "}
-            {formatDisplayDate(
-              previousVisit.values?.visit_date ?? previousVisit.visit_date
-            )}
-          </p>
-          <p className="text-secondary text-ink break-words">
-            {t.fields.pregnancy_month}: {previousVisit.values?.pregnancy_month ?? "—"} ·{" "}
-            {t.fields.weight_kg}:{" "}
-            {previousVisit.values?.weight_kg !== undefined
-              ? `${previousVisit.values.weight_kg} kg`
-              : "—"}{" "}
-            · {t.fields.hemoglobin}:{" "}
-            {previousVisit.values?.hemoglobin === "not_recorded"
-              ? t.values.notChecked
-              : previousVisit.values?.hemoglobin ?? "—"}
-          </p>
-        </Card>
-      )}
+      {previousVisitCard}
 
       {pendingFollowUps.length > 0 && (
         <Card className="bg-[var(--amber-soft)] border-[var(--amber-dk)]/30 space-y-2.5">
@@ -602,32 +607,10 @@ function VisitFlowInner() {
             : t.visit.headerTitle
         }
         showBack
-        actions={
-          <button
-            type="button"
-            onClick={() => setPrivacySheetOpen(true)}
-            className="btn-ghost text-[13px] px-2 py-1.5"
-          >
-            {t.visitExtra.privacyBtn}
-          </button>
-        }
       />
 
       <main className="page-content space-y-5">
-        <div className="space-y-1">
-          <p className="label-caps">
-            {t.nav.visits}
-            {household ? (
-              <>
-                <span className="sep">/</span>
-                {household.name}
-              </>
-            ) : null}
-          </p>
-          <h1 className="page-title">{t.visit.headerTitle}</h1>
-        </div>
-
-        <div className="max-w-xl mx-auto">
+        <div className="max-w-xl mx-auto w-full">
           <Stepper currentStep={step} />
         </div>
 
@@ -647,16 +630,11 @@ function VisitFlowInner() {
 
         {/* Household Selection Card (Step 1) */}
         {step === 1 && (
-          <div className="card p-4 sm:p-5 space-y-3 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="font-bold text-[15px] text-ink">
-                  {t.visitExtra.householdLabel}
-                </h2>
-                <p className="text-[13px] text-ink-soft">
-                  {t.visitExtra.householdHint}
-                </p>
-              </div>
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold text-[15px] text-ink min-w-0">
+                {t.visitExtra.householdLabel}
+              </h2>
               <button
                 type="button"
                 onClick={() => setAddingHousehold((v) => !v)}
@@ -693,7 +671,7 @@ function VisitFlowInner() {
             ) : (
               <select
                 aria-label={t.visitExtra.householdLabel}
-                className="input-field max-w-full"
+                className="input-field max-w-full !min-h-[52px] !rounded-2xl"
                 value={household?.id ?? ""}
                 onChange={(e) => handleSelectHousehold(e.target.value)}
               >
@@ -710,36 +688,16 @@ function VisitFlowInner() {
           </div>
         )}
 
-        {step === 1 && lastVisitCards}
+        {step === 1 && previousVisitCard}
 
         {/* ── STEP 1: LIVE REGISTER ──────────────────────────────────────── */}
         {step === 1 && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start voice-dock-space">
             <div className="lg:col-span-7 space-y-4 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
                 <h2 className="text-h1 text-ink">{t.visit.step1Title}</h2>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => handleReplayTimeline(ASR_TIMELINES[0])}
-                  disabled={isReplaying}
-                >
-                  {isReplaying
-                    ? t.visitExtra.replayingBtn
-                    : t.visitExtra.replayBtn}
-                </Button>
+                <p className="text-[15px] text-ink-soft mt-1">{t.visit.step1Hint}</p>
               </div>
-
-              <Card className="space-y-2 bg-bg-deep/55">
-                <p className="text-secondary text-ink">{t.visit.step1Hint}</p>
-                <button
-                  type="button"
-                  onClick={() => setDemoSheetOpen(true)}
-                  className="inline-flex items-center min-h-[44px] text-secondary font-bold text-primary-ink underline hover:text-primary-press text-left"
-                >
-                  {t.visit.tryExample}
-                </button>
-              </Card>
 
               {!online && (
                 <div
@@ -841,18 +799,9 @@ function VisitFlowInner() {
                 </p>
               )}
 
-              <div ref={voicePanelRef} className="card p-3.5 sm:p-4">
-                <VoiceStatusPanel
-                  voice={voice}
-                  lang={lang}
-                  variant="full"
-                  hasText={hasTranscript}
-                  onRetry={handleStartMic}
-                  onTypeInstead={() => setEditRequest((n) => n + 1)}
-                />
+              <div ref={voicePanelRef} className={voiceNeedsSpace ? "" : "hidden"}>
+                {voiceNeedsSpace && <div className="card p-3.5 sm:p-4">{voicePanel}</div>}
               </div>
-
-              <VillageMode />
 
               {/* ActionBar (Voice + Continue) – sticky dock on phones/tablets */}
               <div className="card voice-dock p-3.5 sm:p-5 space-y-3 sm:space-y-4">
@@ -875,7 +824,7 @@ function VisitFlowInner() {
                         type="button"
                         disabled={!hasTranscript}
                         onClick={handleContinueToStep2}
-                        className="btn-primary flex-1 !min-h-[44px] !px-3 whitespace-nowrap"
+                        className="btn-primary flex-1 !min-h-[48px] !px-3 whitespace-nowrap"
                       >
                         {t.visit.continueBtn}
                       </button>
@@ -921,6 +870,20 @@ function VisitFlowInner() {
                   setLiveState((prev) => resolveAmbiguity(prev, field, val))
                 }
               />
+            </div>
+
+            {/* Settings and extras, after the work itself */}
+            <div className="lg:col-span-12 space-y-3 min-w-0">
+              <VillageMode />
+              {!voiceNeedsSpace && <div className="card p-3.5 sm:p-4">{voicePanel}</div>}
+              <div className="flex flex-wrap justify-center gap-x-6">
+                <button type="button" onClick={() => setDemoSheetOpen(true)} disabled={isReplaying} className="btn-ghost min-h-[48px] text-[14px]">
+                  {isReplaying ? t.visitExtra.replayingBtn : t.visitExtra.replayBtn}
+                </button>
+                <button type="button" onClick={() => setPrivacySheetOpen(true)} className="btn-ghost min-h-[48px] text-[14px]">
+                  {t.visitExtra.privacyBtn}
+                </button>
+              </div>
             </div>
 
             <BottomSheet

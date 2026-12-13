@@ -4,7 +4,8 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import type { CorrectionEntry, FieldKey, Status, VisitDraft, VisitRecord } from "@/lib/types";
 import { applyCorrectionUtterance, type QuickReplyChip } from "@/lib/dialogue";
 import { formatDisplayDate } from "@/lib/dates";
@@ -50,6 +51,10 @@ export function ConfirmScreen({
   } | null>(null);
   const [hasSynthesisVoice, setHasSynthesisVoice] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** Save was tapped and something is still open: ask for it here, then save. */
+  const [askKey, setAskKey] = useState<"next_visit" | "visit_date" | null>(null);
+  const saveAfterEdit = useRef(false);
 
   useEffect(() => {
     setHasSynthesisVoice(canSpeak());
@@ -108,9 +113,39 @@ export function ConfirmScreen({
     onUpdateDraft(nextDraft);
     setEditingField(null);
     flashHighlight([key]);
+    if (saveAfterEdit.current) void trySave(nextDraft);
   }
 
-  function handleConfirmAssumed(key: FieldKey) {
+  /** Never a dead button: saves, or asks for the one thing that is missing. */
+  async function trySave(d: VisitDraft) {
+    if (saving) return;
+    stopSpeaking();
+    const named = Boolean(d.values.woman_name?.trim()) && d.meta.woman_name.status !== "missing";
+    const toAsk = (["visit_date", "next_visit"] as const).find((k) => d.meta[k].status === "assumed");
+    if (!named || !d.values.visit_date) {
+      saveAfterEdit.current = true;
+      setEditingField(named ? "visit_date" : "woman_name");
+      return;
+    }
+    saveAfterEdit.current = false;
+    if (toAsk) {
+      setAskKey(toAsk);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onConfirmSave(d);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function closeEditor() {
+    saveAfterEdit.current = false;
+    setEditingField(null);
+  }
+
+  function handleConfirmAssumed(key: FieldKey): VisitDraft {
     const nextDraft: VisitDraft = {
       ...draft,
       values: { ...draft.values },
@@ -123,6 +158,7 @@ export function ConfirmScreen({
     };
     onUpdateDraft(nextDraft);
     flashHighlight([key]);
+    return nextDraft;
   }
 
   function handleCorrectionSubmit(text: string, source: "voice" | "typed") {
@@ -213,7 +249,7 @@ export function ConfirmScreen({
       : hasWomanName && assumedKey
       ? {
           text: `${t.fields[assumedKey]}: ${formatRowValue(assumedKey, draft.values[assumedKey])}. ${t.guide.yesNoAgain}`,
-          confirm: () => handleConfirmAssumed(assumedKey),
+          confirm: () => void handleConfirmAssumed(assumedKey),
         }
       : { text: blockingMessage },
     correct: (text) => handleCorrectionSubmit(text, "voice"),
@@ -222,12 +258,23 @@ export function ConfirmScreen({
 
   return (
     <section aria-label="Review and confirm visit record" className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-h1 text-ink">{t.confirm.title}</h2>
-          <p className="text-secondary text-ink-soft">{t.confirm.subtitle}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-h1 text-ink">{t.confirm.subtitle}</h2>
+          <div className="mt-2">
+            <InputModeTag mode={draft.input_mode} size="sm" />
+          </div>
         </div>
-        <InputModeTag mode={draft.input_mode} size="sm" />
+        {hasSynthesisVoice && (
+          <button
+            type="button"
+            onClick={handleReadBack}
+            aria-label={isSpeaking ? t.confirm.readingBack : t.confirm.readBackBtn}
+            className="btn-secondary shrink-0 !p-0 !w-12 !min-h-[48px] justify-center"
+          >
+            <Icon name="speaker" size={20} />
+          </button>
+        )}
       </div>
 
       {draft.input_mode === "simulated" && (
@@ -236,14 +283,59 @@ export function ConfirmScreen({
         </div>
       )}
 
-      {/* Factual comparison with previous confirmed visit */}
-      {previousVisit && (
-        <VisitComparisonCard previousVisit={previousVisit} current={draft} />
-      )}
+      {groups.map((group) => (
+        <div key={group.title} className="space-y-2">
+          <h3 className="text-[14px] font-semibold text-ink-soft">{group.title}</h3>
+          <Card className="p-0 overflow-hidden divide-y divide-line">
+            {group.keys.map((key) => {
+              const meta = draft.meta[key];
+              const isAssumed = meta.status === "assumed";
+              // A plain heard value needs no label; only what is open or unusual is marked.
+              const plain = meta.status === "extracted" || meta.status === "confirmed";
+              return (
+                <div
+                  key={key}
+                  className={`px-4 py-3 transition-colors ${
+                    highlightedKeys.includes(key) ? "bg-primary-tint/35" : isAssumed ? "bg-[var(--amber-soft)]" : ""
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13.5px] text-ink-soft">{t.fields[key]}</p>
+                      <p className={`text-[19px] leading-snug font-semibold break-words ${draft.values[key] === undefined ? "text-ink-faint" : "text-ink"}`}>
+                        {formatRowValue(key, draft.values[key])}
+                      </p>
+                      {plain && meta.source_phrase && (
+                        <p className="text-[13px] text-ink-soft break-words">
+                          {t.registers.heardLabel} &ldquo;{meta.source_phrase}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                    {!plain && <StatusPill status={meta.status} />}
+                    <button
+                      type="button"
+                      onClick={() => setEditingField(key)}
+                      aria-label={`${t.confirm.editBtn}: ${t.fields[key]}`}
+                      className="shrink-0 inline-flex items-center justify-center w-12 h-12 -mr-2 rounded-full text-ink-soft hover:text-ink hover:bg-bg-deep press-feedback"
+                    >
+                      <Icon name="edit" size={18} />
+                    </button>
+                  </div>
+                  {isAssumed && (
+                    <Button size="md" fullWidth className="mt-2 !min-h-[48px]" onClick={() => handleConfirmAssumed(key)}>
+                      {t.confirm.theekHai}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </Card>
+        </div>
+      ))}
 
       {/* Voice/text correction bar */}
       <Card className="space-y-2.5">
-        <p className="text-secondary font-bold text-ink">
+        <p className="text-[15px] font-semibold text-ink">
           {t.confirm.correctionPrompt}
         </p>
         <VoiceAnswerBar
@@ -286,126 +378,61 @@ export function ConfirmScreen({
         )}
       </Card>
 
-      {/* Grouped Cards */}
-      {groups.map((group) => (
-        <div key={group.title} className="space-y-2">
-          <div>
-            <h3 className="text-h2 font-bold text-ink">{group.title}</h3>
-            <p className="text-caption text-ink-soft">{group.subtitle}</p>
-          </div>
+      {previousVisit && <VisitComparisonCard previousVisit={previousVisit} current={draft} />}
 
-          <Card className="p-0 overflow-hidden divide-y divide-line">
-            {group.keys.map((key) => {
-              const meta = draft.meta[key];
-              const isAssumed = meta.status === "assumed";
-              const isHighlighted = highlightedKeys.includes(key);
+      <button type="button" onClick={onBackToChat} className="btn-ghost w-full min-h-[48px] justify-center">
+        {t.confirm.backToChat}
+      </button>
 
-              return (
-                <div
-                  key={key}
-                  className={[
-                    "p-4 space-y-2 transition-colors",
-                    isHighlighted
-                      ? "bg-primary-tint/35"
-                      : isAssumed
-                      ? "bg-[var(--amber-soft)]/50"
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-body font-bold text-ink leading-tight">
-                      {t.fields[key]}
-                    </p>
-                    <StatusPill status={meta.status} />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-h2 font-semibold text-ink">
-                      {formatRowValue(key, draft.values[key])}
-                    </p>
-
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                      {isAssumed && (
-                        <Button
-                          size="md"
-                          onClick={() => handleConfirmAssumed(key)}
-                        >
-                          {t.confirm.theekHai}
-                        </Button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setEditingField(key)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-bg-deep border border-line px-3.5 py-2 min-h-[48px] text-caption font-semibold text-primary-ink hover:border-primary press-feedback"
-                      >
-                        <Icon name="edit" size={15} />
-                        <span>{t.confirm.editBtn}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {meta.source_phrase && (
-                    <p className="text-caption text-ink-soft bg-bg rounded-input px-3 py-1.5 border border-line">
-                      <span className="font-semibold">
-                        {t.registers.heardLabel}
-                      </span>{" "}
-                      &ldquo;{meta.source_phrase}&rdquo;
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </Card>
-        </div>
-      ))}
-
-      {/* ActionBar */}
-      <div className="space-y-3 pt-2">
+      <div className="save-dock space-y-2">
         {!canSave && blockingMessage && (
-          <p className="text-secondary font-semibold text-[var(--amber-dk)] text-center">
-            {blockingMessage}
-          </p>
+          <p role="status" className="text-[14px] font-semibold text-[var(--amber-dk)] text-center">{blockingMessage}</p>
         )}
-
-        {hasSynthesisVoice && (
-          <Button
-            variant="secondary"
-            size="md"
-            fullWidth
-            onClick={handleReadBack}
-          >
-            <Icon name="speaker" size={20} />
-            <span>
-              {isSpeaking ? t.confirm.readingBack : t.confirm.readBackBtn}
-            </span>
-          </Button>
-        )}
-
-        <Button
-          size="lg"
-          fullWidth
-          disabled={!canSave}
-          onClick={() => void onConfirmSave(draft)}
+        <button
+          type="button"
+          aria-busy={saving}
+          onClick={() => void trySave(draft)}
+          className="btn-accent w-full !min-h-[60px] !text-[18px]"
         >
+          {saving && <Loader2 size={20} className="animate-spin" aria-hidden="true" />}
           {t.confirm.saveBtn}
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="md"
-          fullWidth
-          onClick={onBackToChat}
-        >
-          {t.confirm.backToChat}
-        </Button>
+        </button>
       </div>
+
+      <BottomSheet open={askKey !== null} onClose={() => setAskKey(null)} title={askKey ? t.fields[askKey] : ""}>
+        {askKey && (
+          <div className="space-y-4">
+            <p className="font-display text-[30px] font-bold text-ink">{formatRowValue(askKey, draft.values[askKey])}</p>
+            <button
+              type="button"
+              className="btn-accent w-full !min-h-[60px] !text-[18px]"
+              onClick={() => {
+                const next = handleConfirmAssumed(askKey);
+                setAskKey(null);
+                void trySave(next);
+              }}
+            >
+              {t.confirm.theekHai}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary w-full min-h-[52px]"
+              onClick={() => {
+                saveAfterEdit.current = true;
+                setEditingField(askKey);
+                setAskKey(null);
+              }}
+            >
+              {t.confirm.editBtn}
+            </button>
+          </div>
+        )}
+      </BottomSheet>
 
       {/* BottomSheet field editor */}
       <BottomSheet
         open={editingField !== null}
-        onClose={() => setEditingField(null)}
+        onClose={closeEditor}
         title={editingField ? t.fields[editingField] : t.confirm.editBtn}
       >
         {editingField && (
@@ -415,7 +442,7 @@ export function ConfirmScreen({
             onSave={(val, status, note) =>
               handleSaveFieldEdit(editingField, val, status, note)
             }
-            onCancel={() => setEditingField(null)}
+            onCancel={closeEditor}
           />
         )}
       </BottomSheet>

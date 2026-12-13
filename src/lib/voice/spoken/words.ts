@@ -19,7 +19,7 @@ ka का ki की ke के ko को se से me में mein में pa
 is इस in इन isi इसी isse इससे isliye इसलिए iska इसका iski इसकी iske इसके ise इसे us उस use उसे un उन uska उसका uski उसकी uske उसके unke उनके yeh यह ye ये yah यह woh वह wo वो wahi वही yahi यही yahin यहीं yahan यहाँ wahan वहाँ
 main मैं maine मैंने mera मेरा meri मेरी mere मेरे mujhe मुझे hum हम humein हमें hamein हमें aap आप aapka आपका aapki आपकी aapke आपके aapko आपको aapne आपने apna अपना apni अपनी apne अपने khud खुद
 kya क्या kab कब kaun कौन kaunsa कौनसा kaunsi कौनसी kaunse कौनसे kis किस kisi किसी kiske किसके kiska किसका kisko किसको kahan कहाँ kahani कहानी kaise कैसे kyon क्यों kyun क्यों kitna कितना kitni कितनी kitne कितने koi कोई kuch कुछ kul कुल
-aaj आज kal कल parso परसों parson परसों ab अब abhi अभी phir फिर fir फिर pehle पहले pehla पहला pehli पहली baad बाद baar बार tab तब jab जब tabhi तभी hamesha हमेशा kabhi कभी der देर jald जल्द jaldi जल्दी
+emergency इमरजेंसी aaj आज kal कल parso परसों parson परसों ab अब abhi अभी phir फिर fir फिर pehle पहले pehla पहला pehli पहली baad बाद baar बार tab तब jab जब tabhi तभी hamesha हमेशा kabhi कभी der देर jald जल्द jaldi जल्दी
 din दिन hafte हफ्ते hafta हफ्ता mahina महीना mahine महीने saal साल samay समय taareekh तारीख tareekh तारीख taareekhon तारीखों subah सुबह shaam शाम raat रात suprabhat सुप्रभात shubh शुभ sandhya संध्या
 naya नया naye नए nayi नई nai नई purana पुराना purane पुराने purani पुरानी agla अगला agli अगली agle अगले pichhla पिछला pichhli पिछली pichhle पिछले pichli पिछली aakhri आखिरी aakhiri आखिरी doosra दूसरा doosri दूसरी doosre दूसरे dusri दूसरी dusra दूसरा
 ek एक do दो teen तीन char चार chaar चार paanch पाँच chhah छह chhe छह saat सात aath आठ nau नौ das दस dono दोनों saatva सातवाँ saatve सातवें aathva आठवाँ nauva नौवाँ

@@ -7,7 +7,7 @@
 
 import React from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
@@ -228,3 +228,18 @@ test("internet goes away in the middle: the words stay and the visit can be save
   await waitFor(() => expect(listRecords()).toHaveLength(before + 1));
   vi.restoreAllMocks();
 }, 15_000);
+
+test("save is never a dead button: it asks for the open date, then saves", async () => {
+  render(<VisitPage />);
+  tap(t.visit.micIdle);
+  say("Aathva mahina hai. Wajan 56 kilo hai. Iron ki goli di. Hemoglobin 10.5 hai. Agli visit 7 din baad.");
+  const before = listRecords().length;
+  tap(t.visit.continueBtn);
+  tap(t.visit.proceedToConfirm);
+  tap(t.confirm.saveBtn); // today's date was never spoken
+  const dialog = screen.getByRole("dialog");
+  expect(listRecords()).toHaveLength(before); // asked first, not saved behind her back
+  fireEvent.click(within(dialog).getByRole("button", { name: t.confirm.theekHai }));
+  await waitFor(() => expect(listRecords()).toHaveLength(before + 1));
+  await waitFor(() => expect(nav.push).toHaveBeenCalled());
+});

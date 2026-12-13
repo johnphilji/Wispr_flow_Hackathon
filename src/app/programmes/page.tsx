@@ -206,7 +206,6 @@ function ProgrammesInner() {
             </button>
             {voiceForm && (
               <Link href={recordFormHref(voiceForm.id)} className="btn-accent min-h-[48px]" style={{ textDecoration: "none" }}>
-                <Mic size={17} aria-hidden="true" />
                 <span>{formCopy(lang).title}</span>
               </Link>
             )}

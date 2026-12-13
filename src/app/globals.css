@@ -1273,3 +1273,8 @@ button, a[role="button"] {
 @media (prefers-reduced-motion: reduce) {
   .welcome *, .opening *, .opening-body { animation: none !important; }
 }
+
+/* Step 3: saving is always within reach */
+@layer components {
+  .save-dock { position: sticky; bottom: 0; z-index: 20; margin-inline: -8px; padding: 12px 8px max(14px, env(safe-area-inset-bottom)); background: var(--bg-base); border-top: 1px solid var(--border); }
+}

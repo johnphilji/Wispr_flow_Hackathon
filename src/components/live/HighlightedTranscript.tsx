@@ -124,9 +124,8 @@ export function HighlightedTranscript({
 
   return (
     <Card raised className="p-0 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line bg-bg/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line">
         <span className="inline-flex items-center gap-1.5 text-secondary font-bold text-ink">
-          <Icon name="mic" size={16} className="text-primary-ink" />
           <span>{t.visitExtra.liveTranscriptTitle}</span>
         </span>
 

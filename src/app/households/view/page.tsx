@@ -8,7 +8,7 @@
 import React, { Suspense, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { MapPin, Mic, Plus, UserPlus, Users } from "lucide-react";
+import { MapPin, Plus, UserPlus, Users } from "lucide-react";
 import { AppShell, TopBar } from "@/components/AppShell";
 import { BottomSheet } from "@/components/ui";
 import { FollowUpPanel } from "@/components/FollowUpPanel";
@@ -201,7 +201,6 @@ function HouseholdDetailInner() {
                 className="btn-accent w-full sm:w-auto shrink-0"
                 style={{ textDecoration: "none" }}
               >
-                <Mic size={17} aria-hidden="true" />
                 <span>{t.households.startVisitBtn}</span>
               </Link>
             </div>

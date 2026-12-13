@@ -188,7 +188,7 @@ export function LiveRecord({
                 data-field={field}
                 data-status={fs.status}
                 className={[
-                  "rounded-card p-4 space-y-2 bg-surface min-w-0",
+                  "rounded-card px-4 py-3 space-y-0.5 bg-surface min-w-0",
                   isTentative
                     ? "border-2 border-dashed border-ink-faint"
                     : isNeedsCheck
@@ -200,7 +200,7 @@ export function LiveRecord({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-body font-bold text-ink leading-tight break-words">
+                    <p className="text-[13.5px] text-ink-soft leading-tight break-words">
                       {label}
                     </p>
                   </div>
@@ -225,7 +225,7 @@ export function LiveRecord({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-h2 font-bold text-ink break-words min-w-0">
+                  <p className="text-[19px] font-semibold text-ink break-words min-w-0">
                     {formatLiveVal(field, fs.value, t)}
                   </p>
 
@@ -234,16 +234,15 @@ export function LiveRecord({
                       type="button"
                       aria-label={`${t.visitExtra.editFieldLabel}: ${label}`}
                       onClick={() => setEditingField(field)}
-                      className="inline-flex items-center gap-1 rounded-full bg-bg-deep border border-line px-3 py-1.5 min-h-[44px] text-caption font-semibold text-primary-ink hover:border-primary shrink-0"
+                      className="inline-flex items-center justify-center w-11 h-11 -mr-2 rounded-full text-ink-soft hover:text-ink hover:bg-bg-deep shrink-0"
                     >
-                      <Icon name="edit" size={14} />
-                      <span>{t.visitExtra.editFieldLabel}</span>
+                      <Icon name="edit" size={17} />
                     </button>
                   )}
                 </div>
 
                 {fs.phrase && (
-                  <p className="text-caption text-ink-soft bg-bg rounded-input px-2.5 py-1 border border-line break-words">
+                  <p className="text-[13px] text-ink-soft break-words">
                     {t.registers.heardLabel} &ldquo;{fs.phrase}&rdquo;
                   </p>
                 )}

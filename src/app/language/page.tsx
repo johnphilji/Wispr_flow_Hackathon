@@ -4,7 +4,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { stopIntro } from "@/lib/introVoice";
 import { getLocaleStrings, useAppLang } from "@/lib/i18n";
 import { getLang, LANG_OPTIONS, type AppLang } from "@/lib/lang";
@@ -62,7 +62,7 @@ export default function LanguagePage() {
                   {picked === o.code ? LANGUAGE_CARD[o.code].greeting : o.nativeHint}
                 </span>
               </span>
-              <span className="lang-check" aria-hidden="true">{picked === o.code ? <Check size={18} strokeWidth={3} /> : <Volume2 size={18} />}</span>
+              <span className="lang-check" aria-hidden="true">{picked === o.code ? <Check size={18} strokeWidth={3} /> : null}</span>
             </label>
           ))}
         </fieldset>

@@ -16,6 +16,7 @@ export type GuidePage =
   | "referrals"
   | "community"
   | "worklog"
+  | "sos"
   | "more";
 
 export type GuideCommand =
@@ -148,6 +149,9 @@ export function parseGuideCommand(utterance: string): GuideCommand {
 
   if (has(text, "high risk|highrisk|khatra|khatre|priority|sabse pehle|हाई रिस्क|खतरा|खतरे|सबसे पहले|प्रायोरिटी|जोखीम|आधी कोणाकडे")) {
     return { kind: "list", scope: "priority", open: has(text, OPEN) };
+  }
+  if (has(text, "sos|s o s|emergency|helpline|ambulance|glossary|shabdkosh|इमरजेंसी|एमरजेंसी|आपातकाल|हेल्पलाइन|एंबुलेंस|एम्बुलेंस|शब्दकोश|आपत्कालीन|रुग्णवाहिका|ತುರ್ತು|ಆಂಬ್ಯುಲೆನ್ಸ್") && !has(text, VISIT)) {
+    return { kind: "page", page: "sos" };
   }
   if (has(text, "schedule|shedule|brief|briefing|route|aaj ka plan|today's plan|my day|शेड्यूल|शेड्युल|ब्रीफ|रूट|आज का प्लान|वेळापत्रक")) {
     return { kind: "list", scope: "today", open: has(text, OPEN) };

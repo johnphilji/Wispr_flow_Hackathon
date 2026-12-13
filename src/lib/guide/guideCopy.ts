@@ -65,6 +65,7 @@ export interface GuideCopy {
     | "referrals"
     | "community"
     | "worklog"
+    | "sos"
     | "more",
     string
   >;
@@ -153,6 +154,7 @@ const GUIDE_BASE = {
       referrals: "Referrals",
       community: "Samudayik karyakram",
       worklog: "ASHA Diary aur yojna",
+      sos: "emergency aur madad",
       more: "Aur sevaein",
     },
     newName: "Naye ghar ka naam boliye.",
@@ -238,6 +240,7 @@ const GUIDE_BASE = {
       referrals: "referrals",
       community: "community activities",
       worklog: "diary and schemes",
+      sos: "emergency help",
       more: "all tools",
     },
     newName: "Please say the name for the new household.",
@@ -323,6 +326,7 @@ const GUIDE_BASE = {
       referrals: "संदर्भ (Referrals)",
       community: "सामुदायिक उपक्रम",
       worklog: "ASHA डायरी व योजना",
+      sos: "आपत्कालीन मदत",
       more: "इतर सेवा",
     },
     newName: "नवीन घराचे नाव सांगा.",
@@ -415,6 +419,7 @@ const GUIDE_BASE = {
       referrals: "ರೆಫರಲ್‌ಗಳು",
       community: "ಸಮುದಾಯ ಚಟುವಟಿಕೆ",
       worklog: "ಡೈರಿ ಮತ್ತು ಯೋಜನೆ",
+      sos: "ತುರ್ತು ಸಹಾಯ",
       more: "ಇನ್ನಷ್ಟು",
     },
     newName: "ಹೊಸ ಮನೆಯ ಹೆಸರು ಹೇಳಿ.",

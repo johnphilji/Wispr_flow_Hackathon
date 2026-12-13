@@ -14,7 +14,8 @@ export function Card({ children, raised = false, className = "" }: CardProps) {
   return (
     <div
       className={[
-        "rounded-card border border-line p-4 sm:p-5",
+        "rounded-card border border-line",
+        /(?:^| )p-0(?: |$)/.test(className) ? "" : "p-4 sm:p-5", // both classes at once would keep the padding
         raised ? "bg-surface-raised shadow-warm" : "bg-surface shadow-soft",
         className,
       ]

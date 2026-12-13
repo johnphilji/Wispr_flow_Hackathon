@@ -4,7 +4,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { AlertTriangle, FileText, Mic } from "lucide-react";
+import { AlertTriangle, FileText } from "lucide-react";
 import { levelLabel, reasonText, safetyCopy } from "@/lib/clinical/copy";
 import { priorityItems, type DueItem } from "@/lib/dueList";
 import { formatDisplayDate } from "@/lib/dates";
@@ -42,7 +42,6 @@ export function PriorityStrip({ items, showEmpty = false }: { items: DueItem[]; 
             </p>
             <div className="flex flex-wrap gap-2">
               <Link href={`/visit?householdId=${encodeURIComponent(it.household_id)}`} className="btn-accent gap-1.5 !min-h-[48px]" style={{ textDecoration: "none" }}>
-                <Mic size={16} aria-hidden="true" />
                 {t.ops.due.startVisitBtn}
               </Link>
               {it.priority!.referred && (

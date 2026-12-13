@@ -10,6 +10,7 @@ import { signIn, signUp, useSync } from "@/lib/sync/manager";
 import { isSupabaseConfigured } from "@/lib/sync/supabase";
 import { getLangOption } from "@/lib/lang";
 import { setLocalAccess } from "@/lib/localAccess";
+import { guideCopy } from "@/lib/sosCopy";
 import { PROMISE, welcomeCopy } from "@/lib/welcomeCopy";
 import { getLocaleStrings, getTranslations, useAppLang } from "@/lib/i18n";
 
@@ -216,6 +217,9 @@ export default function LoginPage() {
             {c.noAccount}
           </button>
           <p className="text-[14px] leading-relaxed text-ink-soft">{c.noAccountHint}</p>
+          <button type="button" onClick={() => router.push("/citizen")} className="btn-ghost w-full min-h-[48px] justify-center !whitespace-normal">
+            {guideCopy(lang).enter}
+          </button>
         </div>
       </div>
     </main>

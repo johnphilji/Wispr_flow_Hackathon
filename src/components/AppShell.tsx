@@ -5,6 +5,7 @@
 
 "use client";
 
+import { sosCopy } from "@/lib/sosCopy";
 import { setLocalAccess } from "@/lib/localAccess";
 import React, { useState } from "react";
 import Link from "next/link";
@@ -23,8 +24,8 @@ import {
   Home,
   LayoutGrid,
   LogOut,
-  Mic,
   NotebookPen,
+  Siren,
   Plus,
   Search,
   ShieldCheck,
@@ -71,13 +72,8 @@ function useAppBootstrap() {
 
 function LogoTile({ size = 32 }: { size?: number }) {
   return (
-    <div
-      aria-hidden="true"
-      className="rounded-full bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center shrink-0"
-      style={{ width: size, height: size }}
-    >
-      <Mic size={Math.round(size * 0.5)} strokeWidth={2.2} />
-    </div>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/logo-mark.webp" alt="" width={740} height={602} className="shrink-0 object-contain" style={{ width: size * 1.25, height: size }} />
   );
 }
 
@@ -132,6 +128,7 @@ export function Sidebar() {
     { href: "/programmes", label: navLabels.programmes, icon: <HeartPulse size={18} />,     exact: false },
     { href: "/referrals",  label: navLabels.referrals,  icon: <ArrowRightLeft size={18} />, badge: referrals, alert: false, exact: false },
     { href: "/community",  label: navLabels.community,  icon: <CalendarDays size={18} />,   exact: false },
+    { href: "/sos",        label: sosCopy(lang).title,  icon: <Siren size={18} />,          exact: false },
     { href: "/worklog",    label: navLabels.worklog,    icon: <NotebookPen size={18} />,    exact: false },
     { href: "/followups",  label: t.nav.followups,      icon: <CheckSquare size={18} />,    badge: pending, alert: false, exact: false },
     { href: "/registers",  label: navLabels.registers,  icon: <BookOpen size={18} />,       exact: false },
@@ -244,7 +241,7 @@ export function BottomNav() {
     <nav className="bottom-nav" aria-label="Mobile navigation">
       {left.map(renderItem)}
       <Link href="/visit" className="bottom-nav-fab" aria-label={t.ops.ui.newVisitShort}>
-        <Mic size={22} strokeWidth={2.2} />
+        <Plus size={26} strokeWidth={2.2} />
       </Link>
       {right.map(renderItem)}
     </nav>
@@ -260,7 +257,11 @@ interface TopBarProps {
   search?: { value: string; onChange: (v: string) => void; placeholder?: string };
 }
 
+/** One voice button per screen: these have their own. */
+const HAS_OWN_MIC = /^\/(?:dashboard|visit|due|record)(?:\/|$)/;
+
 export function TopBar({ title, showBack, backHref, actions, search }: TopBarProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const [lang, setLang] = useAppLang();
   const t = getTranslations(lang);
@@ -312,7 +313,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
           {actions}
-          <VoiceGuideButton />
+          {!HAS_OWN_MIC.test(pathname ?? "") && <VoiceGuideButton />}
 
           {/* Animated Light / Dark Theme Toggle */}
           <ThemeToggle variant="topbar" />

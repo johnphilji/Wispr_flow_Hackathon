@@ -61,3 +61,5 @@ Books: [ASHA Module 6](https://nhm.gov.in/images/pdf/communitisation/asha/book-n
 ## Next 30 days
 Ten ASHAs and one ANM, with consent and made-up cases: word errors, time per visit against paper,
 and which alerts they would have acted on.
+
+Judge questions and the roadmap slide: [JUDGE-QA.md](JUDGE-QA.md).
