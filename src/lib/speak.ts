@@ -27,6 +27,8 @@ import {
 
 const READ_ALOUD_KEY = "asha.read_aloud.v1";
 let speechGeneration = 0;
+let speakingNow = false;
+export const isSpeaking = () => speakingNow;
 
 export function canSpeak(): boolean {
   return typeof window !== "undefined" && ("speechSynthesis" in window || ownVoiceSupported());
@@ -50,6 +52,7 @@ export function setReadAloud(on: boolean): void {
 
 export function stopSpeaking(): void {
   speechGeneration += 1;
+  speakingNow = false;
   stopOwnVoice();
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
@@ -92,8 +95,10 @@ export function speak(
   const done = (finished: boolean) => {
     if (called || mine !== speechGeneration) return;
     called = true;
+    speakingNow = false;
     onDone?.(finished);
   };
+  speakingNow = true;
   releaseMicrophone(); // never transcribe the app's own voice
   wakeAudio();
 

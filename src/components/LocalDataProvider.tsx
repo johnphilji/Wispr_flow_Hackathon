@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { VoiceGuide } from "@/components/VoiceGuide";
+import { WakeListener } from "@/components/WakeWord";
 import { openLocalData } from "@/lib/localData";
 import { subscribeWriteFailures } from "@/lib/db/localStore";
 import { startSync } from "@/lib/sync/manager";
@@ -60,6 +61,7 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       <VoiceGuide />
+      <WakeListener />
       {writeFailed && (
         <div
           role="alert"

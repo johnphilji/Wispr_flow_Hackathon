@@ -215,7 +215,7 @@ export interface VoskRecognizer {
   remove(): void;
 }
 export interface VoskModel {
-  KaldiRecognizer: new (sampleRate: number) => VoskRecognizer;
+  KaldiRecognizer: new (sampleRate: number, grammar?: string) => VoskRecognizer;
   on(event: "load" | "error", fn: (m: { result?: boolean; error?: string }) => void): void;
   terminate(): void;
 }

@@ -209,6 +209,10 @@ export function parseGuideCommand(utterance: string): GuideCommand {
   if (has(text, "register|registers|records|रजिस्टर|नोंदवही") && has(text, OPEN)) return { kind: "page", page: "registers" };
 
   const open = has(text, OPEN);
+  // "Parivar ki soochi kholo": all families, not a family of that name
+  if (open && has(text, `${HOME}|families|households`) && has(text, "soochi|suchi|list|सूची|लिस्ट|यादी")) {
+    return { kind: "page", page: "households" };
+  }
   if (has(text, "overdue|over due|late|purane|chhoote|chhute|ओवरड्यू|पुराने|छूटे|जुनी|थकीत|राहिलेली")) {
     return { kind: "list", scope: "overdue", open };
   }

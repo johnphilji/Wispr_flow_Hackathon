@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 49 files, 782 tests)
+npm test                        # Vitest suite (currently 51 files, 786 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -93,6 +93,7 @@ npm run build                   # Production Next.js build
 - Guide: `parseMisheard()` may only open screens, lists and forms, never save or change. Spellings the offline model really writes are in the tests.
 - **`voice/ownVoice.ts`** + `voice/tts-engine/`: the app's own Indian voices (ONNX in a worker, files in `public/voices`, engine copied by `npm run voice`, which runs before `dev` and `build`). `speak()` is the only way to say something: own voice, then an Indian device voice, then silence with the text on screen. Never a foreign voice. Only lines in `commonLines.ts` are kept as sound: no names or values there.
 - **`voice/spoken/`**: screen text to Hindi/Marathi/Kannada script for the voice (dates, units, BP, names). A new Roman word in Hindi copy must be added to `words.ts`; a test lists the missing ones.
+- **`voice/wakeWord.ts`** + `WakeWord.tsx`: "Hey Saathi" (off by default, switch on the home screen). Only the downloaded Hindi model listens, in every app language, on the phone; a small grammar hears the call, the full recogniser then reads the rest of the sentence. It gives the microphone up through `onMicrophoneNeeded()`. Works only while the app is on screen: never claim otherwise.
 - `docs/DEMO-SCRIPT.md`: stage script and what not to claim.
 - `speak()` closes the microphone first; a starting session cancels speech. Keep it that way.
 

@@ -25,6 +25,7 @@ import { type DueItem } from "@/lib/dueList";
 import { currentWorklist } from "@/lib/worklist";
 import { sosCopy } from "@/lib/sosCopy";
 import { GuidedTour } from "@/components/GuidedTour";
+import { WakeSwitch } from "@/components/WakeWord";
 import { PriorityStrip } from "@/components/PriorityStrip";
 import { bucketBadge, dueReason } from "@/lib/dueLabels";
 import { getBackupStatus, getLastBackupAt } from "@/lib/backup";
@@ -123,6 +124,7 @@ export default function DashboardPage() {
                 {loc.dashboard.startVoice}
               </button>
             </div>
+            <WakeSwitch />
           </div>
         </div>
         <PriorityStrip items={dueItems} />

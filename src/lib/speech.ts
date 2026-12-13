@@ -153,8 +153,17 @@ const LOCAL_STOP_TIMEOUT_MS = 15_000;
 
 /** Only one session may hold the microphone, whichever screen opened it. */
 let micOwner: { yieldMic: () => void } | null = null;
+/** "Hey Saathi" gives the microphone up the moment anything else needs it, or the app speaks. */
+const waitingMics = new Set<() => void>();
+export function onMicrophoneNeeded(fn: () => void): () => void {
+  waitingMics.add(fn);
+  return () => {
+    waitingMics.delete(fn);
+  };
+}
 /** Close whatever is listening, keeping the words heard so far. Also called before speaking. */
 export function releaseMicrophone(): void {
+  waitingMics.forEach((fn) => fn());
   const owner = micOwner;
   micOwner = null;
   owner?.yieldMic();

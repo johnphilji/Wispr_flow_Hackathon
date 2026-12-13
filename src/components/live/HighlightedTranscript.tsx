@@ -108,6 +108,8 @@ export function HighlightedTranscript({
   const [lang] = useAppLang();
   const t = getTranslations(lang);
   const [editing, setEditing] = useState(false);
+  /** What she typed, with the space at the end that the tidied transcript does not keep. */
+  const [typed, setTyped] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -120,6 +122,7 @@ export function HighlightedTranscript({
   const fullText = [state.finalText, state.interimText]
     .filter(Boolean)
     .join(" ");
+  const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
   const segments = buildHighlightedSegments(state);
 
   return (
@@ -155,8 +158,11 @@ export function HighlightedTranscript({
       {editing ? (
         <textarea
           ref={textareaRef}
-          value={fullText}
-          onChange={(e) => onManualTextChange(e.target.value)}
+          value={tidy(typed) === tidy(fullText) ? typed : fullText}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            onManualTextChange(e.target.value);
+          }}
           placeholder={t.visit.transcriptPlaceholder}
           aria-label="Editable visit transcript"
           rows={4}

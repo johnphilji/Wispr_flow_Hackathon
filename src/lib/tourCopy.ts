@@ -73,3 +73,13 @@ const FREE = {
   kn: { free: "ಮುಟ್ಟದೆ ಮಾತನಾಡಿ", sounds: "ಸಣ್ಣ ಶಬ್ದಗಳು", next: (n: string) => `ಈಗ ${n} ಅವರ ಮನೆ.` },
 };
 export const handsFreeCopy = (lang: AppLang) => langPick(FREE, lang);
+
+/** "Hey Saathi". `yes` is spoken; the rest is on the home screen. */
+const WAKE_WORDS = {
+  hi: { yes: "जी, बोलिए।", off: "“हे साथी” बोलकर बुलाएँ", on: "“हे साथी” बोलिए, मैं सुन रही हूँ", size: "एक बार 51 MB डाउनलोड होगा।", loading: (n: number) => `डाउनलोड हो रहा है… ${n}%`, failed: "डाउनलोड नहीं हो पाया। इंटरनेट देखकर फिर करें।", note: "केवल जब ऐप खुला हो। आवाज़ इसी फ़ोन पर रहती है।" },
+  hinglish: { yes: "Ji, boliye.", off: "“Hey Saathi” bolkar bulayein", on: "“Hey Saathi” boliye, main sun rahi hoon", size: "Ek baar 51 MB download hoga.", loading: (n: number) => `Download ho raha hai… ${n}%`, failed: "Download nahi ho paya. Internet dekhkar phir karein.", note: "Sirf jab app khula ho. Awaaz isi phone par rehti hai." },
+  en: { yes: "Yes, tell me.", off: "Call me with “Hey Saathi”", on: "Say “Hey Saathi”, I am listening", size: "Downloads 51 MB once.", loading: (n: number) => `Downloading… ${n}%`, failed: "Could not download. Check your internet and try again.", note: "Only while the app is open. Sound stays on this phone." },
+  mr: { yes: "हो, बोला.", off: "“हे साथी” म्हणून बोलवा", on: "“हे साथी” म्हणा, मी ऐकत आहे", size: "एकदाच 51 MB डाउनलोड होईल.", loading: (n: number) => `डाउनलोड होत आहे… ${n}%`, failed: "डाउनलोड झाले नाही. इंटरनेट तपासून पुन्हा करा.", note: "फक्त ॲप उघडे असताना. आवाज याच फोनवर राहतो." },
+  kn: { yes: "ಹೇಳಿ.", off: "“ಹೇ ಸಾಥಿ” ಎಂದು ಕರೆಯಿರಿ", on: "“ಹೇ ಸಾಥಿ” ಎನ್ನಿ, ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ", size: "ಒಮ್ಮೆ 51 MB ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತದೆ.", loading: (n: number) => `ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ… ${n}%`, failed: "ಡೌನ್‌ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಮತ್ತೆ ಮಾಡಿ.", note: "ಆ್ಯಪ್ ತೆರೆದಿರುವಾಗ ಮಾತ್ರ. ಧ್ವನಿ ಈ ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತದೆ." },
+};
+export const wakeCopy = (lang: AppLang) => langPick(WAKE_WORDS, lang);

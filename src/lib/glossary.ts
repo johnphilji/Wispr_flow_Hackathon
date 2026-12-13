@@ -34,7 +34,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   t("CBAC", "सीबैक सीबीएसी checklist", "Community based assessment checklist", "एनसीडी के जोखिम के बारे में पूछने का फ़ॉर्म।", "NCD ke jokhim ke baare mein poochne ka form.", "The form used to ask about the risk of NCDs.", "एनसीडीच्या धोक्याबद्दल विचारण्याचा फॉर्म.", "ಎನ್‌ಸಿಡಿ ಅಪಾಯದ ಬಗ್ಗೆ ಕೇಳುವ ನಮೂನೆ."),
   t("ANM", "एएनएम ए एन एम nurse", "Auxiliary nurse midwife", "उपकेंद्र की नर्स, जो आशा के साथ काम करती हैं।", "Sub-centre ki nurse, jinke saath ASHA kaam karti hain.", "The nurse at the sub-centre who works with the ASHA.", "उपकेंद्रातील परिचारिका, ज्या आशासोबत काम करतात.", "ಉಪಕೇಂದ್ರದ ನರ್ಸ್, ಆಶಾ ಜೊತೆ ಕೆಲಸ ಮಾಡುತ್ತಾರೆ."),
   t("PHC", "पीएचसी पी एच सी hospital", "Primary health centre", "गाँवों के लिए सरकारी प्राथमिक स्वास्थ्य केंद्र।", "Gaon ke liye sarkari prathmik swasthya kendra.", "The government health centre serving a group of villages.", "गावांसाठी सरकारी प्राथमिक आरोग्य केंद्र.", "ಹಳ್ಳಿಗಳಿಗಾಗಿ ಸರ್ಕಾರಿ ಪ್ರಾಥಮಿಕ ಆರೋಗ್ಯ ಕೇಂದ್ರ."),
-  t("Anaemia", "khoon ki kami खून की कमी रक्ताल्पता anemia", "Low haemoglobin", "ख़ून में हीमोग्लोबिन कम होना।", "Khoon mein hemoglobin kam hona.", "Too little haemoglobin in the blood.", "रक्तात हिमोग्लोबिन कमी असणे.", "ರಕ್ತದಲ್ಲಿ ಹಿಮೋಗ್ಲೋಬಿನ್ ಕಡಿಮೆ ಇರುವುದು."),
+  t("Anaemia", "khoon ki kami खून की कमी एनीमिया रक्ताल्पता anemia", "Low haemoglobin", "ख़ून में हीमोग्लोबिन कम होना।", "Khoon mein hemoglobin kam hona.", "Too little haemoglobin in the blood.", "रक्तात हिमोग्लोबिन कमी असणे.", "ರಕ್ತದಲ್ಲಿ ಹಿಮೋಗ್ಲೋಬಿನ್ ಕಡಿಮೆ ಇರುವುದು."),
   t("Pre-eclampsia", "preeclampsia प्रीक्लेम्पसिया", "High BP illness in pregnancy", "गर्भावस्था में बीपी बढ़ने की गंभीर बीमारी। डॉक्टर ही इसकी पहचान करते हैं।", "Pregnancy mein BP badhne ki gambhir bimari. Doctor hi iski pehchaan karte hain.", "A serious illness with high BP in pregnancy. Only a doctor can confirm it.", "गरोदरपणात बीपी वाढण्याचा गंभीर आजार. डॉक्टरच निदान करतात.", "ಗರ್ಭಾವಸ್ಥೆಯಲ್ಲಿ ಬಿಪಿ ಹೆಚ್ಚಾಗುವ ಗಂಭೀರ ಕಾಯಿಲೆ. ವೈದ್ಯರೇ ಇದನ್ನು ಖಚಿತಪಡಿಸುತ್ತಾರೆ."),
   t("Hypothermia", "thanda padna ठंडा पड़ना", "Baby's body too cold", "बच्चे का शरीर बहुत ठंडा पड़ जाना।", "Bachche ka shareer bahut thanda pad jana.", "When a baby's body becomes too cold.", "बाळाचे शरीर खूप थंड पडणे.", "ಮಗುವಿನ ದೇಹ ತುಂಬಾ ತಣ್ಣಗಾಗುವುದು."),
   t("Jaundice", "peeliya piliya पीलिया कावीळ ಕಾಮಾಲೆ", "Yellow eyes or skin", "आँखों या त्वचा का पीला दिखना।", "Aankhon ya twacha ka peela dikhna.", "Eyes or skin looking yellow.", "डोळे किंवा त्वचा पिवळी दिसणे.", "ಕಣ್ಣು ಅಥವಾ ಚರ್ಮ ಹಳದಿಯಾಗಿ ಕಾಣುವುದು."),
@@ -78,7 +78,7 @@ export const GLOSSARY: GlossaryTerm[] = [
 
 const tidy = (s: string) => s.normalize("NFC").toLowerCase().replace(/[।.,!?]/g, " ").replace(/\s+/g, " ").trim();
 const ASKING = new Set(
-  "what is the meaning of does mean meaning ka ki matlab kya hai hota batao means का की मतलब अर्थ क्या है होता बताओ म्हणजे काय अर्थ सांगा ಎಂದರೆ ಏನು ಅರ್ಥ".split(" ")
+  "what is the meaning of does mean meaning ka ki matlab kya hai hota batao means का की मतलब अर्थ क्या है होता होती बताओ म्हणजे काय अर्थ सांगा ಎಂದರೆ ಏನು ಅರ್ಥ".split(" ")
 );
 
 const keyWords = (s: string) => tidy(s).split(" ").filter((w) => !ASKING.has(w)).join(" ");

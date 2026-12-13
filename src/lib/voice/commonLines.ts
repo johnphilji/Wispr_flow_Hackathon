@@ -3,6 +3,7 @@
  * kept as sound on the device (see ownVoice.ts), so nothing here may contain a name or a value.
  */
 
+import { wakeCopy } from "../tourCopy";
 import { formCopy } from "../forms/copy";
 import { FORMS, pick } from "../forms/schemas";
 import { getTranslations } from "../i18n";
@@ -14,6 +15,7 @@ export function commonLines(lang: AppLang): string[] {
   const c = formCopy(lang);
   return [
     g.greeting,
+    wakeCopy(lang).yes,
     g.beginSpeaking,
     g.startAsk,
     g.saveAsk,

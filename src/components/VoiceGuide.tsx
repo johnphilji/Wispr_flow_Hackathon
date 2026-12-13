@@ -23,13 +23,13 @@ import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
 import { setVillageMode } from "@/lib/villageMode";
 import { OnlineVoiceButton } from "./OnlineVoiceButton";
 import { getPendingFollowUps, listFollowUps } from "@/lib/followups";
-import { BRIEFING, connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
+import { BRIEFING, WAKE, connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
 import { buildBriefing } from "@/lib/briefing";
 import { membersToCheck } from "@/lib/idScans";
 import { getOpenReferrals } from "@/lib/referrals";
 import { handsFree, watchForSpeech } from "@/lib/voice/bargeIn";
 import { tone } from "@/lib/voice/tones";
-import { handsFreeCopy } from "@/lib/tourCopy";
+import { handsFreeCopy, wakeCopy } from "@/lib/tourCopy";
 import { afterCreated, isEcho, respond, type GuideContext, type GuideReply, type Pending } from "@/lib/guide/guide";
 import type { GuidePhase } from "@/lib/guide/guideCopy";
 import { createHousehold, getHousehold, getPreviousConfirmedVisit, listHouseholds } from "@/lib/households";
@@ -402,8 +402,15 @@ export function VoiceGuide() {
     setOpen(true);
     setTyped("");
     silentRef.current = 0;
-    if (command && command !== BRIEFING) {
+    if (command && command !== BRIEFING && command !== WAKE) {
       void handle(command);
+      return;
+    }
+    if (command === WAKE) {
+      // Called by name: a short answer, and whatever was being asked stays open.
+      const yes = wakeCopy(lang).yes;
+      setReply((r) => (pendingRef.current && r ? r : { say: yes, pending: null }));
+      say(yes, "greeting");
       return;
     }
     pendingRef.current = null;
