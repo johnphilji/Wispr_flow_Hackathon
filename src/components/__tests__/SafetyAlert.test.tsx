@@ -11,7 +11,6 @@ const voice = vi.hoisted(() => ({ speak: vi.fn() }));
 vi.mock("@/lib/speak", async (load) => ({ ...(await load<object>()), speak: voice.speak }));
 
 import { SafetyAlert } from "../SafetyAlert";
-import { VillageMode } from "../VillageMode";
 import { currentActions } from "@/lib/guide/bus";
 import { safetyCopy } from "@/lib/clinical/copy";
 import { screenPregnancy } from "@/lib/clinical/referralRules";
@@ -26,8 +25,6 @@ import { setLang } from "@/lib/lang";
 import { pregnancyRows, toCsv } from "@/lib/pregnancyRegister";
 import { listReferrals, updateReferralStatus } from "@/lib/referrals";
 import { listRecords } from "@/lib/storage";
-import { isVillageMode, setVillageMode } from "@/lib/villageMode";
-import { getOnlyDevice, setOnlyDevice } from "@/lib/voice/providers";
 import { currentWorklist } from "@/lib/worklist";
 
 const c = safetyCopy("en");
@@ -144,22 +141,6 @@ describe("the morning route", () => {
     await act(async () => void (await resetDemoData()));
     expect(listReferrals().some((r) => r.flags)).toBe(false);
     expect(priorityItems(currentWorklist())[0]).toMatchObject({ household_name: "Kamla Devi", priority: { referred: false } });
-  });
-});
-
-describe("village offline mode", () => {
-  test("keeps voice on the phone, and gives the old setting back", () => {
-    render(<VillageMode />);
-    fireEvent.click(screen.getByRole("switch"));
-    expect([isVillageMode(), getOnlyDevice()]).toEqual([true, true]);
-    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("switch"));
-    expect([isVillageMode(), getOnlyDevice()]).toEqual([false, false]);
-
-    setOnlyDevice(true); // chosen by the worker before
-    setVillageMode(true);
-    setVillageMode(false);
-    expect(getOnlyDevice()).toBe(true);
   });
 });
 

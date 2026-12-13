@@ -16,13 +16,11 @@ import { eraseOldPhotos, finishCheck, getPhoto, membersToCheck, readCard } from 
 import { useLocalData } from "@/lib/localData";
 import { useOnlineStatus } from "@/lib/pwa";
 import type { MemberProfile } from "@/lib/types";
-import { useVillageMode } from "@/lib/villageMode";
 
 export default function VerifyQueuePage() {
   const [lang] = useAppLang();
   const c = idCopy(lang);
-  const village = useVillageMode();
-  const online = useOnlineStatus() && !village;
+  const online = useOnlineStatus();
   const [list, setList] = useState<MemberProfile[] | null>(null);
   const [found, setFound] = useState<Record<string, IdPerson | "busy" | "failed">>({});
   const [editing, setEditing] = useState<MemberProfile | null>(null);

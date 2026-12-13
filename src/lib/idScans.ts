@@ -9,7 +9,6 @@ import { todayISO } from "./dates";
 import { companionSaved, getDb, StorageWriteError } from "./db/localStore";
 import { deleteMember, getMember, listMembers, updateMember } from "./members";
 import type { MemberProfile } from "./types";
-import { isVillageMode } from "./villageMode";
 
 const MAX_DAYS = 7;
 const READY = "asha.id_scan.v1";
@@ -74,7 +73,7 @@ export function scanKnownReady(): boolean {
 }
 
 async function post(body: object, ms: number): Promise<{ ready?: boolean; person?: unknown } | null> {
-  if (typeof navigator === "undefined" || !navigator.onLine || isVillageMode()) return null;
+  if (typeof navigator === "undefined" || !navigator.onLine) return null;
   try {
     const res = await fetch("/api/ai/id-ocr", {
       method: "POST",

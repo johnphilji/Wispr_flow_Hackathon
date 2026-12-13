@@ -78,7 +78,6 @@ describe("commands and names", () => {
   test.each([
     ["मेरे शेड्यूल बताओ", { kind: "list", scope: "today", open: false }],
     ["सबसे पहले कहां जाना है", { kind: "list", scope: "priority", open: false }],
-    ["ऑफलाइन मोड चालू करो", { kind: "offline", on: true }],
     ["रेफरल बनाओ", { kind: "refer" }],
     ["make reference", { kind: "refer" }],
     ["generic referral", { kind: "refer" }],

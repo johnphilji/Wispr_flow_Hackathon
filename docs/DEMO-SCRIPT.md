@@ -18,12 +18,11 @@ into a phone yet. Do that tonight**, and drop any sentence your phone gets wrong
 | # | Say or do | Judges see |
 |---|---|---|
 | 1 | Show airplane mode. Wave button: **"Mera schedule batao"** / "Read my schedule" | Kamla Devi is read first: BP 146/94, no referral yet. Then Kavita's newborn visit and Sunita |
-| 2 | **"Offline mode chalu karo"** / "Offline mode on" | Voice and records stay on this phone |
-| 3 | **"Sunita ki visit shuru karo"** (in English offline, tap Sunita instead) | Her last visit, and what was left open |
-| 4 | One breath: see below | Fields fill, 56 becomes 54, the red card appears while you are still speaking |
-| 5 | Stop the mic. Wave button: **"Referral banao"**, then **"Haan"** | The slip: reasons, the book and page for each, readings, time |
-| 6 | Answer the two questions, confirm, save | What changed since last time |
-| 7 | Hand the phone over: "now you try" | |
+| 2 | **"Sunita ki visit shuru karo"** (in English offline, tap Sunita instead) | Her last visit, and what was left open |
+| 3 | One breath: see below | Fields fill, 56 becomes 54, the red card appears while you are still speaking |
+| 4 | Stop the mic. Wave button: **"Referral banao"**, then **"Haan"** | The slip: reasons, the book and page for each, readings, time |
+| 5 | Answer the two questions, confirm, save | What changed since last time |
+| 6 | Hand the phone over: "now you try" | |
 
 **Hindi:** "Aaj Sunita ke ghar gayi. Battis hafte. Wajan chhappan kilo, nahi nahi, wajan chauvan kilo. Blood pressure ek sau
 adtalis bata chhiyanve. Hemoglobin chhah point aath. Dhundhla dikh raha hai aur sir mein dard hai."

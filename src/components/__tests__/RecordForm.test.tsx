@@ -94,7 +94,7 @@ test("asks for what is left and takes short spoken answers", async () => {
 test("the example is marked simulated for good, and gives a real household no follow-up", async () => {
   render(<RecordPage />);
   fireEvent.click(screen.getByRole("button", { name: c.tryExample }));
-  fireEvent.change(screen.getByDisplayValue(/Baccha 6 mahine/), { target: { value: "Wajan 7 kilo. Agli visit 15 din baad." } });
+  fireEvent.change(screen.getByDisplayValue(/बच्चा 6 महीने/), { target: { value: "Wajan 7 kilo. Agli visit 15 din baad." } });
   fireEvent.click(screen.getByRole("button", { name: c.save }));
   await tick();
   expect(listActivities()[0].input_mode).toBe("simulated");

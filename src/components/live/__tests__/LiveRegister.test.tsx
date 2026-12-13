@@ -27,7 +27,7 @@ describe("Live Register components", () => {
       })
     );
 
-    expect(screen.getByText("sun raha hoon")).toBeTruthy();
+    expect(screen.getByText("सुन रहा हूँ")).toBeTruthy();
     const weightCard = container.querySelector('[data-field="weight_kg"]');
     expect(weightCard?.getAttribute("data-status")).toBe("tentative");
     expect(weightCard?.className).toContain("border-dashed");
@@ -70,7 +70,7 @@ describe("Live Register components", () => {
       })
     );
 
-    const correctionsRegion = screen.getByLabelText("Detected corrections");
+    const correctionsRegion = screen.getByLabelText("सुधार");
     const delEl = within(correctionsRegion).getByText("7");
     expect(delEl.tagName.toLowerCase()).toBe("del");
     const newEl = within(correctionsRegion).getByText("8");

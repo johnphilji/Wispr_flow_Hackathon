@@ -7,12 +7,13 @@
  * the tongue or recogniser only. They are never a statement about anyone's health.
  */
 
+import { hindiText } from "../hindiCopy";
 import type { AppLang } from "../lang";
 import type { ActivityModule } from "../types";
 
 export type FormId = "newborn" | "child" | "general" | "ncd";
 export type Text = { hi: string; en: string; mr: string; kn: string };
-export const pick = (t: Text, lang: AppLang): string => (lang === "hinglish" ? t.hi : t[lang]);
+export const pick = (t: Text, lang: AppLang): string => (lang === "hinglish" ? t.hi : lang === "hi" ? hindiText(t.hi) : t[lang]);
 
 interface BaseField {
   id: string;

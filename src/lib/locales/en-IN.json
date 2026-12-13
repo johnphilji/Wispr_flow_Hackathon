@@ -15,14 +15,14 @@
     "voiceTest": "Voice & Language"
   },
   "dashboard": {
-    "greeting": "Namaste, ASHA Ji",
+    "greeting": "Hello",
     "subtitle": "Your community, your daily work, all in one place.",
     "todayVisits": "Today's visits",
     "followupsDue": "Follow-ups due",
     "pendingReferrals": "Pending referrals",
     "completedActivities": "Completed activities",
     "voicePromptTitle": "How can I help you today?",
-    "voicePromptExample": "\"Aaj mujhe kya kaam karna hai?\"",
+    "voicePromptExample": "\"What work do I have today?\"",
     "startVoice": "Tap to speak",
     "quickActions": "Quick actions",
     "todaysWork": "Today's work",

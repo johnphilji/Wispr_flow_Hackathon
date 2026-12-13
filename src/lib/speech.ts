@@ -12,7 +12,7 @@
  */
 
 import { SPEECH_TAG, type AppLang } from "./lang";
-import { createRecogniser, currentProvider, nativeRecognition } from "./voice/providers";
+import { createRecogniser, currentProvider } from "./voice/providers";
 import { checkInstalled, modelsChecked } from "./voice/models";
 import type { InputMode } from "./types";
 import type { AsrEvent } from "./live/types";
@@ -46,8 +46,6 @@ export type VoiceErrorCode =
   | "service_unavailable"
   | "language_unsupported"
   | "unsupported_browser"
-  /** The browser can listen, but voice must stay on this phone and no offline voice is here. */
-  | "offline_voice_missing"
   | "interrupted"
   | "start_failed"
   | "unknown";
@@ -118,8 +116,8 @@ export function isSpeechSupported(lang: AppLang): boolean {
   return typeof window !== "undefined" && currentProvider(lang) !== "manual";
 }
 
-/** Why isSpeechSupported() is false: never blame the browser for a setting in this app. */
-export const noVoiceReason = (): VoiceErrorCode => (nativeRecognition() ? "offline_voice_missing" : "unsupported_browser");
+/** Why isSpeechSupported() is false: no recogniser in this browser and none downloaded. */
+export const noVoiceReason = (): VoiceErrorCode => "unsupported_browser";
 
 /** Browser error code -> our own code. "aborted" is our doing or a blip, so it maps to null. */
 export function classifySpeechError(code: string): VoiceErrorCode | null {

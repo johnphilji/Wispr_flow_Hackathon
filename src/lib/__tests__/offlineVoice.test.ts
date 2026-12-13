@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AsrEvent } from "../live/types";
 import { createVoiceSession, type VoiceErrorCode, type VoiceStatus } from "../speech";
 import * as models from "../voice/models";
-import { chooseProvider, currentProvider, setOnlyDevice, voiceMode, type Capabilities } from "../voice/providers";
+import { chooseProvider, currentProvider, voiceMode, type Capabilities } from "../voice/providers";
 import { FakeRecognition, installFakeRecognition, removeRecognition } from "@/test/fakeRecognition";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("choosing the recogniser", () => {
-  const base: Capabilities = { api: true, device: false, local: false, online: true, onlyDevice: false };
+  const base: Capabilities = { api: true, device: false, local: false, online: true };
   test.each<[Partial<Capabilities>, string, string]>([
     [{}, "browser_online", "online"],
     [{ online: false }, "browser_online", "unavailable"],
@@ -56,21 +56,17 @@ describe("choosing the recogniser", () => {
     [{ online: false, device: true, local: true }, "browser_device", "offline"],
     [{ api: false }, "manual", "manual"],
     [{ api: false, local: true }, "local_offline", "offline"],
-    [{ onlyDevice: true }, "manual", "manual"],
-    [{ onlyDevice: true, local: true }, "local_offline", "offline"],
   ])("%o -> %s (%s)", (c, provider, mode) => {
     const all = { ...base, ...c };
     expect(chooseProvider(all)).toBe(provider);
     expect(voiceMode(chooseProvider(all), all.online)).toBe(mode);
   });
 
-  test("'only on this phone' never reaches the online recogniser", () => {
+  test("an offline switch left on by an older version no longer blocks the voice", () => {
     installFakeRecognition();
-    setOnlyDevice(true);
-    const errors: Array<VoiceErrorCode | null> = [];
-    createVoiceSession({ lang: "hi", onEvent: () => {}, onStatus: () => {}, onError: (e) => errors.push(e) }).start();
-    expect(FakeRecognition.instances).toHaveLength(0);
-    expect(errors).toContain("offline_voice_missing"); // the browser is fine: never "use Chrome"
+    localStorage.setItem("asha.village_mode", "1");
+    localStorage.setItem("asha.voice.only_device", "1");
+    expect(currentProvider("en")).toBe("browser_online");
   });
 });
 
@@ -78,24 +74,21 @@ describe("just after opening the app", () => {
   test("the downloaded voice is found first, so voice is not called missing", async () => {
     await models.installModel("hi");
     vi.resetModules(); // a new page: nothing has been looked up yet
-    installFakeRecognition();
+    removeRecognition();
     const speech = await import("../speech");
     const fresh = await import("../voice/models");
-    setOnlyDevice(true);
     expect(fresh.modelsChecked()).toBe(false);
     const errors: Array<VoiceErrorCode | null> = [];
     const session = speech.createVoiceSession({ lang: "hinglish", onEvent: () => {}, onStatus: () => {}, onError: (e) => errors.push(e) });
     session.start();
     while (!fresh.modelsChecked()) await settle();
     await settle();
-    expect(errors).not.toContain("offline_voice_missing");
-    expect(FakeRecognition.instances).toHaveLength(0); // and still never the online service
+    expect(errors).not.toContain("unsupported_browser");
     session.abort();
   });
 
   test("Hinglish uses the downloaded Hindi voice", async () => {
-    installFakeRecognition();
-    setOnlyDevice(true);
+    removeRecognition();
     expect(currentProvider("hinglish")).toBe("manual");
     await models.installModel("hi");
     expect(currentProvider("hinglish")).toBe("local_offline");

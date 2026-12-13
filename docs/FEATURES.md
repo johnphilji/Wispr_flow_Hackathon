@@ -7,7 +7,7 @@
 2. **Family memory.** Each family shows last visit, this visit, what changed and what is next.
 3. **Who to visit first.** Families past a limit in the ASHA training book come first, with the book and page. It is not a diagnosis; the ANM or doctor decides.
 4. **Referral slip.** Made from the visit. The family stays on the list until somebody confirms she was seen.
-5. **Ask Saathi (green button).** "Read my schedule", "Start Sunita's visit", "Offline mode on". With the switch on the home screen turned on, she can just call "Hey Saathi" and say it in the same breath. It listens only while the app is open, and the sound stays on the phone.
+5. **Ask Saathi (green button).** "Read my schedule", "Start Sunita's visit". With the switch on the home screen turned on, she can just call "Hey Saathi" and say it in the same breath. It listens only while the app is open, and the sound stays on the phone.
 6. **Works offline.** Records stay on the phone and upload later if she is signed in. Offline speech: Hindi and English, after one download.
 7. **Emergency and health words.** Call 112 or 108, send location by SMS, find a hospital on the map, ask what "ANC" means. Families can use this part without an account.
 

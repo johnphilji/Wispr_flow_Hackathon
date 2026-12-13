@@ -12,7 +12,6 @@ import { Wifi, WifiOff } from "lucide-react";
 import { idCopy } from "@/lib/idCopy";
 import { eraseOldPhotos, membersToCheck } from "@/lib/idScans";
 import { useLocalData } from "@/lib/localData";
-import { useVillageMode } from "@/lib/villageMode";
 import { useOnlineStatus } from "@/lib/pwa";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 
@@ -23,7 +22,6 @@ export function ConnectivityBanner() {
   const wasOffline = useRef(false);
   const [showBack, setShowBack] = useState(false);
   const pathname = usePathname() ?? "";
-  const village = useVillageMode();
   const [names, setNames] = useState(0);
   const [returned, setReturned] = useState(false); // stays until she opens the list
   useLocalData(() => setNames(membersToCheck().length));
@@ -55,7 +53,7 @@ export function ConnectivityBanner() {
     );
   }
   // Never over a visit she is dictating.
-  if (names > 0 && !village && (returned || pathname === "/dashboard") && !/^\/(?:visit|record|verify-queue)/.test(pathname)) {
+  if (names > 0 && (returned || pathname === "/dashboard") && !/^\/(?:visit|record|verify-queue)/.test(pathname)) {
     const c = idCopy(lang);
     return (
       <Link href="/verify-queue" role="status" className="online-banner !min-h-[48px] !text-[14.5px]">

@@ -31,8 +31,6 @@ export interface OfflineCopy {
     packOffer: string;
     packInstall: string;
     packLoading: string;
-    onlyDevice: string;
-    onlyDeviceHelp: string;
     note: string;
     err: Record<Exclude<InstallError, "cancelled">, string>;
   };
@@ -113,8 +111,6 @@ const OFFLINE_BASE = {
       packOffer: "Aapka browser is bhasha ka offline pack download kar sakta hai. Size browser batata nahi hai.",
       packInstall: "Browser ka pack download karein",
       packLoading: "Browser pack download kar raha hai…",
-      onlyDevice: "Awaaz sirf isi phone par rakhein",
-      onlyDeviceHelp: "Online awaaz pehchaan kabhi use nahi hogi. Offline awaaz na ho to likhkar bharein.",
       note: "Online awaaz mein browser aapki awaaz apni seva ko bhej sakta hai. ASHA Saathi awaaz ki recording save nahi karta.",
       err: {
         network: "Download nahi hua. Internet dekhkar phir se karein.",
@@ -202,8 +198,6 @@ const OFFLINE_BASE = {
       packOffer: "Your browser can download an offline pack for this language. It does not tell us the size.",
       packInstall: "Download the browser's pack",
       packLoading: "The browser is downloading the pack…",
-      onlyDevice: "Keep my voice on this phone",
-      onlyDeviceHelp: "Online recognition is never used. If there is no offline voice, please type.",
       note: "With online voice, the browser may send your speech to its own service. ASHA Saathi never saves recordings.",
       err: {
         network: "The download failed. Check the internet and try again.",
@@ -291,8 +285,6 @@ const OFFLINE_BASE = {
       packOffer: "तुमचा ब्राउझर या भाषेचा ऑफलाइन पॅक डाउनलोड करू शकतो. आकार ब्राउझर सांगत नाही.",
       packInstall: "ब्राउझरचा पॅक डाउनलोड करा",
       packLoading: "ब्राउझर पॅक डाउनलोड करत आहे…",
-      onlyDevice: "माझा आवाज याच फोनवर ठेवा",
-      onlyDeviceHelp: "ऑनलाइन आवाज ओळख कधीही वापरली जाणार नाही. ऑफलाइन आवाज नसल्यास लिहून भरा.",
       note: "ऑनलाइन आवाजात ब्राउझर तुमचा आवाज त्याच्या सेवेकडे पाठवू शकतो. ASHA Saathi रेकॉर्डिंग जतन करत नाही.",
       err: {
         network: "डाउनलोड झाले नाही. इंटरनेट तपासून पुन्हा करा.",

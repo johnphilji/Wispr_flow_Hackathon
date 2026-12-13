@@ -14,6 +14,7 @@ import { listHouseholds } from "@/lib/households";
 import { addDaysISO, formatDisplayDate, todayISO } from "@/lib/dates";
 import { useLocalData } from "@/lib/localData";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
+import { titleIn } from "@/lib/uiWords";
 import type { FollowUpAction, HouseholdProfile } from "@/lib/types";
 import { householdHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
@@ -152,7 +153,7 @@ export default function FollowUpsPage() {
                             </Link>
                           </td>
                           <td className="py-3.5 px-4 text-[14px] text-ink-soft">
-                            {fu.title}
+                            {titleIn(lang, fu.title)}
                           </td>
                           <td className="py-3.5 px-4 text-[14px] text-ink-soft">
                             {formatDisplayDate(fu.due_date)}
@@ -218,7 +219,7 @@ export default function FollowUpsPage() {
                             <span className={`${cls} shrink-0`}>{label}</span>
                           )}
                         </div>
-                        <p className="text-[14px] text-ink-soft">{fu.title}</p>
+                        <p className="text-[14px] text-ink-soft">{titleIn(lang, fu.title)}</p>
                         {fu.note && (
                           <p className="text-[13px] mt-1 italic text-ink-faint">
                             {fu.note}

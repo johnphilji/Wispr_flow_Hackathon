@@ -24,7 +24,6 @@ import { listRecords } from "@/lib/storage";
 import { listFollowUps } from "@/lib/followups";
 import { addDaysISO, todayISO } from "@/lib/dates";
 import { getTranslations } from "@/lib/i18n";
-import { isVillageMode, setVillageMode } from "@/lib/villageMode";
 
 const t = getTranslations("hi");
 const voice = t.finale.voice;
@@ -61,7 +60,7 @@ describe("a visit by voice", () => {
 
     // Only the next visit is left to ask
     answerByVoice("Parso.");
-    expect(screen.getByText(/Sahi hai\?/)).toBeTruthy();
+    expect(screen.getByText(/सही है\?/)).toBeTruthy();
     expect(listRecords()).toHaveLength(before); // nothing is saved before confirmation
     answerByVoice("Haan.");
 
@@ -139,18 +138,6 @@ describe("when the microphone fails", () => {
     say("Iron ki goli di hai.");
     expect(box.value).toContain("Wajan 57 kilo hai.");
     expect(box.value).toContain("Iron ki goli di hai.");
-  });
-
-  test("offline mode without an offline voice: says so, and one tap brings voice back", () => {
-    act(() => void setVillageMode(true));
-    render(<VisitPage />);
-    const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain(voice.err.offline_voice_missing);
-    expect(alert.textContent).not.toContain("Chrome");
-    tap(voice.useOnline);
-    expect(isVillageMode()).toBe(false);
-    say("Wajan 54 kilo hai.");
-    expect(document.body.textContent).toContain("54 kilo");
   });
 
   test("unsupported browser: explained, and the visit can still be typed", () => {

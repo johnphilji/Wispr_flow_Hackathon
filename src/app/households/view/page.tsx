@@ -40,6 +40,7 @@ import type {
   ReferralRecord,
   VisitRecord,
 } from "@/lib/types";
+import { REFERRAL_STATUS_WORD, ui } from "@/lib/uiWords";
 
 type ProfileTab = "overview" | "members" | "history";
 
@@ -178,7 +179,7 @@ function HouseholdDetailInner() {
               {(
                 [
                   { id: "overview", label: t.households.tabOverview },
-                  { id: "members", label: `${lang === "en" ? "Members" : "Sadasya"} (${members.length})` },
+                  { id: "members", label: `${ui(lang, "Members")} (${members.length})` },
                   { id: "history", label: t.households.tabHistory(timeline.length) },
                 ] as const
               ).map((tab) => (
@@ -200,11 +201,11 @@ function HouseholdDetailInner() {
               <div className="space-y-5">
                 {(profile.household_code || profile.head_name || profile.address || profile.vulnerability_notes) && (
                   <div className="card p-4 text-[13.5px] text-ink-soft flex flex-wrap gap-x-4 gap-y-1.5">
-                    {profile.household_code && <span><strong className="text-ink">ID:</strong> {profile.household_code}</span>}
-                    {profile.head_name && <span><strong className="text-ink">Head:</strong> {profile.head_name}</span>}
-                    {profile.address && <span><strong className="text-ink">Address:</strong> {profile.address}</span>}
+                    {profile.household_code && <span><strong className="text-ink">{ui(lang, "House number")}:</strong> {profile.household_code}</span>}
+                    {profile.head_name && <span><strong className="text-ink">{ui(lang, "Head of family")}:</strong> {profile.head_name}</span>}
+                    {profile.address && <span><strong className="text-ink">{ui(lang, "Address")}:</strong> {profile.address}</span>}
                     {profile.vulnerability_notes && (
-                      <span className="text-[var(--amber-dk)]">Note: {profile.vulnerability_notes}</span>
+                      <span className="text-[var(--amber-dk)]">{ui(lang, "Notes")}: {profile.vulnerability_notes}</span>
                     )}
                   </div>
                 )}
@@ -234,13 +235,13 @@ function HouseholdDetailInner() {
                 {referrals.length > 0 && (
                   <div className="card p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <h2 className="font-bold text-[15px] text-ink">Referrals ({referrals.length})</h2>
-                      <Link href="/referrals" className="link-more">Manage</Link>
+                      <h2 className="font-bold text-[15px] text-ink">{ui(lang, "Referrals")} ({referrals.length})</h2>
+                      <Link href="/referrals" className="link-more">{ui(lang, "See")}</Link>
                     </div>
                     {referrals.slice(0, 3).map((r) => (
                       <div key={r.id} className="text-[13px] text-ink-soft flex justify-between gap-2 border-t border-line pt-2">
                         <span>{r.person_name} — {r.facility}</span>
-                        <span className="badge badge-grey">{r.status.replace(/_/g, " ")}</span>
+                        <span className="badge badge-grey">{ui(lang, REFERRAL_STATUS_WORD[r.status])}</span>
                       </div>
                     ))}
                   </div>
@@ -252,7 +253,7 @@ function HouseholdDetailInner() {
             {activeTab === "members" && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-bold text-[16px] text-ink">Family Folder Members ({members.length})</h2>
+                  <h2 className="font-bold text-[16px] text-ink">{ui(lang, "Members")} ({members.length})</h2>
                   <button type="button" onClick={() => setAddMemberOpen(true)} className="btn-accent min-h-[44px] text-[13.5px]">
                     <UserPlus size={16} />
                     <span>{ID.addMember}</span>
@@ -261,7 +262,7 @@ function HouseholdDetailInner() {
 
                 {members.length === 0 ? (
                   <div className="card p-6 text-center text-[14px] text-ink-soft">
-                    No family members added yet.
+                    {ui(lang, "No family members added yet.")}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -274,7 +275,7 @@ function HouseholdDetailInner() {
                               {[m.relation, m.age !== undefined ? `${m.age} ${ID.years}` : "", m.sex === "F" ? ID.female : m.sex === "M" ? ID.male : m.sex ? ID.other : ""].filter(Boolean).join(" · ")}
                             </p>
                           </div>
-                          {m.is_demo && <span className="badge badge-grey">Demo</span>}
+                          {m.is_demo && <span className="badge badge-grey">{ui(lang, "Demo")}</span>}
                           {needsCheck(m) && <Link href="/verify-queue" className="badge badge-orange">{ID.toCheck}</Link>}
                           {m.check_status === "verified_id" && <span className="badge badge-green">{ID.checked}</span>}
                         </div>

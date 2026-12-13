@@ -9,6 +9,8 @@
 import React from "react";
 import Link from "next/link";
 import { Icon } from "./Icon";
+import { useAppLang } from "@/lib/i18n";
+import { ui } from "@/lib/uiWords";
 
 interface PageShellProps {
   title: string;
@@ -29,6 +31,7 @@ export function PageShell({
   actionBar,
   children,
 }: PageShellProps) {
+  const [lang] = useAppLang();
   return (
     <div className="min-h-dvh flex flex-col bg-bg text-ink">
       {/* Sticky header */}
@@ -42,7 +45,7 @@ export function PageShell({
               <button
                 type="button"
                 onClick={() => (onBack ? onBack() : window.history.back())}
-                aria-label="Wapas / Go back"
+                aria-label={ui(lang, "Go back")}
                 className="inline-flex items-center justify-center rounded-full min-w-[48px] min-h-[48px] text-ink hover:bg-bg-deep press-feedback"
               >
                 <Icon name="back" size={22} />
@@ -50,7 +53,7 @@ export function PageShell({
             ) : (
               <Link
                 href="/dashboard"
-                aria-label="Home"
+                aria-label={ui(lang, "Home")}
                 className="inline-flex items-center justify-center rounded-full min-w-[48px] min-h-[48px] text-ink hover:bg-bg-deep press-feedback"
               >
                 <Icon name="home" size={20} />

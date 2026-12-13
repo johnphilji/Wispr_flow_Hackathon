@@ -19,6 +19,7 @@ import { getTranslations, useAppLang } from "@/lib/i18n";
 import type { HouseholdProfile } from "@/lib/types";
 import { householdHref } from "@/lib/routes";
 import { avatarTone, initials } from "@/lib/avatarTone";
+import { ui } from "@/lib/uiWords";
 
 export default function HouseholdsPage() {
   const [lang] = useAppLang();
@@ -94,11 +95,11 @@ export default function HouseholdsPage() {
             <button
               type="button"
               onClick={() => setRegisterOpen(true)}
-              aria-label={lang === "en" ? "Add Home" : "Naya Ghar"}
+              aria-label={ui(lang, "Add home")}
               className="btn-secondary !min-h-[40px] !py-1.5 !px-3 text-[13px] gap-1 whitespace-nowrap"
             >
               <UserPlus size={17} aria-hidden="true" />
-              <span className="hidden sm:inline">{lang === "en" ? "Add Home" : "Naya Ghar"}</span>
+              <span className="hidden sm:inline">{ui(lang, "Add home")}</span>
             </button>
           </div>
         }
@@ -187,7 +188,7 @@ export default function HouseholdsPage() {
 
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-soft">
                         {p.household_code && <span className="badge badge-grey">{p.household_code}</span>}
-                        {memberCounts[p.id] > 0 && <span>{memberCounts[p.id]} members</span>}
+                        {memberCounts[p.id] > 0 && <span>{ui(lang, "Members")}: {memberCounts[p.id]}</span>}
                         <span>{t.households.visitsCount(visits.length)}</span>
                         {lastDate && (
                           <span>
@@ -215,40 +216,40 @@ export default function HouseholdsPage() {
       <BottomSheet
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}
-        title={lang === "en" ? "Register Household (Family Folder)" : "Naya Ghar Register Karein"}
+        title={ui(lang, "Add home")}
       >
         <form onSubmit={handleRegisterHousehold} className="space-y-3.5">
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Primary Name / Household Label</span>
-            <input className="input-field" value={newName} onChange={(e) => setNewName(e.target.value)} required placeholder="e.g. Sunita Sharma" />
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Family name")}</span>
+            <input className="input-field" value={newName} onChange={(e) => setNewName(e.target.value)} required placeholder={`${ui(lang, "e.g.")} Sunita Sharma`} />
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Household ID / Code</span>
-              <input className="input-field" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="e.g. RMP-015" />
+              <span className="text-[13px] font-semibold text-ink">{ui(lang, "House number")}</span>
+              <input className="input-field" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder={`${ui(lang, "e.g.")} RMP-015`} />
             </label>
             <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Village / Ward</span>
-              <input className="input-field" value={newVillage} onChange={(e) => setNewVillage(e.target.value)} placeholder="e.g. Rampur" />
+              <span className="text-[13px] font-semibold text-ink">{ui(lang, "Village")}</span>
+              <input className="input-field" value={newVillage} onChange={(e) => setNewVillage(e.target.value)} placeholder={`${ui(lang, "e.g.")} Rampur`} />
             </label>
           </div>
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Head of Household</span>
-            <input className="input-field" value={newHead} onChange={(e) => setNewHead(e.target.value)} placeholder="Head of family name" />
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Head of family")}</span>
+            <input className="input-field" value={newHead} onChange={(e) => setNewHead(e.target.value)} placeholder={ui(lang, "Head of family")} />
           </label>
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Address / Landmark</span>
-            <input className="input-field" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="e.g. East lane near school" />
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Address")}</span>
+            <input className="input-field" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} />
           </label>
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Vulnerability / Access-Barrier Notes (optional)</span>
-            <input className="input-field" value={newVuln} onChange={(e) => setNewVuln(e.target.value)} placeholder="e.g. Seasonal migrant, transport barrier" />
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Anything to remember (optional)")}</span>
+            <input className="input-field" value={newVuln} onChange={(e) => setNewVuln(e.target.value)} />
           </label>
           <label className="flex items-start gap-2.5 text-[13.5px] text-ink bg-bg-deep rounded-xl p-3 cursor-pointer">
             <input type="checkbox" checked={newConsent} onChange={(e) => setNewConsent(e.target.checked)} className="w-5 h-5 mt-0.5 shrink-0" />
-            <span>Household consented to local follow-up record keeping on this device.</span>
+            <span>{ui(lang, "The family agreed to have this kept on this phone.")}</span>
           </label>
-          <button type="submit" className="btn-accent w-full min-h-[52px]">Save Household</button>
+          <button type="submit" className="btn-accent w-full min-h-[52px]">{ui(lang, "Save")}</button>
         </form>
       </BottomSheet>
     </AppShell>

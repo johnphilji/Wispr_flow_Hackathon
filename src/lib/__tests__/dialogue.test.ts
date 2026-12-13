@@ -11,11 +11,11 @@ import type { VisitDraft } from "../types";
 const FIXED_NOW = new Date(2026, 10, 28, 12, 0, 0);
 
 function makeDraft(transcript: string): VisitDraft {
-  const { values, meta } = extractDraft(transcript, "hi", FIXED_NOW);
+  const { values, meta } = extractDraft(transcript, "hinglish", FIXED_NOW);
   return {
     transcript,
     input_mode: "simulated",
-    lang: "hi",
+    lang: "hinglish",
     values,
     meta,
   };

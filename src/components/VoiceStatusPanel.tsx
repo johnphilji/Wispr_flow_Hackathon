@@ -14,7 +14,6 @@ import { getTranslations } from "@/lib/i18n";
 import { useOnlineStatus } from "@/lib/pwa";
 import { SPEECH_LANG_MAP, noVoiceReason } from "@/lib/speech";
 import { useMicLevel } from "@/lib/useMicLevel";
-import { OnlineVoiceButton } from "./OnlineVoiceButton";
 import type { UseVoiceSession } from "@/lib/useVoiceSession";
 
 interface VoiceStatusPanelProps {
@@ -106,7 +105,6 @@ export function VoiceStatusPanel({
             {hasText && <> {v.kept}</>}
           </p>
           <div className="flex flex-wrap gap-2">
-            {error === "offline_voice_missing" && <OnlineVoiceButton label={v.useOnline} onDone={onRetry} />}
             {voice.supported && (
               <button type="button" onClick={onRetry} className="btn-secondary gap-1.5 !min-h-[44px]">
                 <RotateCcw size={16} aria-hidden="true" />

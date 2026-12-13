@@ -46,6 +46,7 @@ import { VoiceGuideButton } from "@/components/VoiceGuide";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { signOut, useSync } from "@/lib/sync/manager";
 import { lockReason } from "@/lib/sessionLock";
+import { ui } from "@/lib/uiWords";
 
 let bootstrapped = false;
 /** One-time client bootstrap: schema migrations, offline service worker, persistent storage. */
@@ -156,7 +157,7 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav className="flex-1 py-2" aria-label="Main navigation">
+      <nav className="flex-1 py-2" aria-label={ui(lang, "Main menu")}>
         {navItems.map((item) => (
           <Link
             key={item.href}
@@ -230,7 +231,7 @@ export function BottomNav() {
   );
 
   return (
-    <nav className="bottom-nav" aria-label="Mobile navigation">
+    <nav className="bottom-nav" aria-label={ui(lang, "Main menu")}>
       {left.map(renderItem)}
       <Link href="/visit" data-tour="/visit" className="bottom-nav-fab" aria-label={t.ops.ui.newVisitShort}>
         <Plus size={26} strokeWidth={2.2} />
@@ -269,7 +270,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
             type="button"
             onClick={() => (backHref ? router.push(backHref) : router.back())}
             className="btn-ghost p-2 -ml-1 shrink-0 min-w-[40px]"
-            aria-label="Go back"
+            aria-label={ui(lang, "Go back")}
           >
             <ArrowLeft size={20} />
           </button>
@@ -316,7 +317,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
               type="button"
               onClick={() => setLangOpen((o) => !o)}
               className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-ink hover:bg-bg-deep min-h-[36px]"
-              aria-label="Change language"
+              aria-label={ui(lang, "Change language")}
             >
               <Globe size={14} className="text-ink-soft" />
               <span className="uppercase">{LANG_OPTIONS.find((o) => o.code === lang)?.short ?? lang}</span>
@@ -364,7 +365,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
             <button
               type="button"
               onClick={() => setProfileOpen((o) => !o)}
-              aria-label="User profile menu"
+              aria-label={ui(lang, "Your account")}
               className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-bg-deep transition-colors min-h-[36px]"
             >
               <div className="avatar avatar-sm bg-bg-deep text-ink-soft">
@@ -397,7 +398,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
                     className="w-full text-left px-3 py-2 rounded-xl text-[14px] font-semibold text-[var(--red-dk)] hover:bg-[var(--red-soft)] transition-colors flex items-center gap-2 min-h-[40px]"
                   >
                     <LogOut size={15} />
-                    <span>Log out</span>
+                    <span>{ui(lang, "Log out")}</span>
                   </button>
                 </div>
               </>
@@ -427,6 +428,7 @@ export function TopBar({ title, showBack, backHref, actions, search }: TopBarPro
 }
 
 function SidebarLogoutButton() {
+  const [lang] = useAppLang();
   const router = useRouter();
   const sync = useSync();
   if (!sync.configured || !sync.user) return null;
@@ -439,8 +441,8 @@ function SidebarLogoutButton() {
         await signOut();
         router.replace("/");
       }}
-      title="Log out"
-      aria-label="Log out"
+      title={ui(lang, "Log out")}
+      aria-label={ui(lang, "Log out")}
       className="btn-ghost p-2 text-ink-soft hover:text-ink shrink-0 min-h-[36px] min-w-[36px]"
     >
       <LogOut size={16} />

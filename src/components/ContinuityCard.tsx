@@ -12,6 +12,7 @@ import type { Continuity, ContinuityChange } from "@/lib/continuity";
 import type { FieldKey, FollowUpAction } from "@/lib/types";
 import { formatDisplayDate } from "@/lib/dates";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
+import { titleIn } from "@/lib/uiWords";
 import { recordHref } from "@/lib/routes";
 import { InputModeTag } from "./InputModeTag";
 
@@ -73,6 +74,7 @@ function ActionRow({
   icon: React.ReactNode;
   t: Translations;
 }) {
+  const [lang] = useAppLang();
   return (
     <li className="cont-row">
       <div className="min-w-0 flex items-start gap-2">
@@ -80,7 +82,7 @@ function ActionRow({
           {icon}
         </span>
         <div className="min-w-0">
-          <p className="font-semibold text-[14px] text-ink break-words">{action.title}</p>
+          <p className="font-semibold text-[14px] text-ink break-words">{titleIn(lang, action.title)}</p>
           {action.due_date && (
             <p className="cont-heard">
               {t.finale.cont.due}: {formatDisplayDate(action.due_date)}
@@ -154,7 +156,7 @@ export function ContinuityCard({
                   {previous.openFollowUps.map((f) => (
                     <li key={f.id} className="text-[14px] text-ink flex gap-2">
                       <Circle size={12} aria-hidden="true" className="mt-1 shrink-0" />
-                      <span className="min-w-0 break-words">{f.title}</span>
+                      <span className="min-w-0 break-words">{titleIn(lang, f.title)}</span>
                     </li>
                   ))}
                 </ul>

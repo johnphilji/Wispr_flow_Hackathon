@@ -8,7 +8,7 @@ import type { HouseholdProfile } from "../types";
 import { safetyCopy } from "../clinical/copy";
 import type { DueItem } from "../dueList";
 
-const c = GUIDE_COPY.hi;
+const c = GUIDE_COPY.hinglish;
 const home = (id: string, name: string, village?: string): HouseholdProfile => ({
   id, name, village, normalized_name: name.toLowerCase(), created_at: "", updated_at: "",
 });
@@ -23,7 +23,7 @@ const ctx = (over: Partial<GuideContext> = {}): GuideContext => ({
   lastSaid: "",
   describePrevious: (h) => (h.id === "h1" ? "Sunita Sharma, pichhli visit 12 Nov 2026." : null),
   itemLine: (i) => i.household_name,
-  safety: safetyCopy("hi"),
+  safety: safetyCopy("hinglish"),
   referSummary: null,
   draft: null,
   onVisitPage: false,
@@ -278,10 +278,6 @@ describe("the morning route, referrals and offline mode", () => {
     ["Sabse pehle kahan jana hai", { kind: "list", scope: "priority", open: false }],
     ["Start Sunita's visit", { kind: "start_visit", name: "sunita" }],
     ["Start Sunita's checkup", { kind: "start_visit", name: "sunita" }],
-    ["Offline mode on", { kind: "offline", on: true }],
-    ["Turn off offline mode", { kind: "offline", on: false }],
-    ["Gaon offline mode band karo", { kind: "offline", on: false }],
-    ["ऑफलाइन मोड चालू करो", { kind: "offline", on: true }],
     ["Referral banao", { kind: "refer" }],
     ["Generate referral", { kind: "refer" }],
   ];
@@ -298,7 +294,7 @@ describe("the morning route, referrals and offline mode", () => {
     const [r] = talk(["Read my schedule"], ctx({ items: [due({}), flagged] }));
     expect(r.say).toMatch(/Pehle yahan jayein\. Kamla Devi Sunita Sharma$/);
     expect(talk(["Open high risk patients"], ctx({ items: [flagged] }))[0].effect).toEqual({ kind: "navigate", href: "/due?tab=priority" });
-    expect(talk(["Open high risk patients"])[0].say).toBe(safetyCopy("hi").noneFirst);
+    expect(talk(["Open high risk patients"])[0].say).toBe(safetyCopy("hinglish").noneFirst);
   });
   test("a referral is made only after yes", () => {
     const asked = talk(["Referral banao", "nahi"], ctx({ referSummary: "Abhi refer karein. BP 148/96." }));

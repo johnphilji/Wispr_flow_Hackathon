@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { getLang, setLang, type AppLang } from "./lang";
+import { hindiCopy } from "./hindiCopy";
 import type { FieldKey, Status } from "./types";
 import { FINALE_COPY, type FinaleCopy } from "./finaleCopy";
 import { GUIDE_COPY, type GuideCopy } from "./guide/guideCopy";
@@ -1085,7 +1086,7 @@ const TRANSLATIONS_BASE = {
       title: "Confirm record",
       subtitle: "Please review all details before saving",
       correctionPrompt: "Need to change something? Speak or type",
-      correctionPlaceholder: "e.g. Weight 56 kilo hai",
+      correctionPlaceholder: "e.g. Weight is 56 kg",
       updateBtn: "Update",
       theekHai: "Confirm",
       editBtn: "Edit",
@@ -1851,6 +1852,6 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
 };
 
 export function getTranslations(lang: AppLang): Translations {
-  return TRANSLATIONS[lang] ?? TRANSLATIONS.hinglish;
+  return lang === "hi" ? hindiCopy(TRANSLATIONS.hi) : TRANSLATIONS[lang] ?? TRANSLATIONS.hinglish;
 }
 

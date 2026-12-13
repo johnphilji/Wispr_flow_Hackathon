@@ -8,6 +8,8 @@
 import React from "react";
 import { Keyboard, Mic, Pencil, TriangleAlert } from "lucide-react";
 import type { InputMode } from "@/lib/types";
+import { useAppLang } from "@/lib/i18n";
+import { titleIn } from "@/lib/uiWords";
 import { inputModeLabel } from "@/lib/utils";
 
 interface InputModeTagProps {
@@ -25,6 +27,8 @@ const modeStyles: Record<InputMode, string> = {
 const modeIcons = { microphone: Mic, microphone_edited: Pencil, typed: Keyboard, simulated: TriangleAlert };
 
 export function InputModeTag({ mode, size = "md" }: InputModeTagProps) {
+  const [lang] = useAppLang();
+  const label = titleIn(lang, inputModeLabel(mode));
   const ModeIcon = modeIcons[mode];
   return (
     <span
@@ -33,10 +37,10 @@ export function InputModeTag({ mode, size = "md" }: InputModeTagProps) {
         modeStyles[mode],
         size === "sm" ? "text-xs px-2 py-0.5" : "text-sm px-3 py-1",
       ].join(" ")}
-      aria-label={`Input mode: ${inputModeLabel(mode)}`}
+      aria-label={label}
     >
       <ModeIcon size={size === "sm" ? 13 : 15} aria-hidden="true" />
-      {inputModeLabel(mode)}
+      {label}
     </span>
   );
 }

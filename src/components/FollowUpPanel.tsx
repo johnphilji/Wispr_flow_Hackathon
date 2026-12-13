@@ -18,6 +18,7 @@ import { getTranslations, useAppLang } from "@/lib/i18n";
 import { useVoiceSession } from "@/lib/useVoiceSession";
 import { VoiceStatusPanel } from "./VoiceStatusPanel";
 import { Button, Card, Chip, Icon } from "./ui";
+import { titleIn, ui } from "@/lib/uiWords";
 
 interface FollowUpPanelProps {
   householdId: string;
@@ -95,21 +96,13 @@ export function FollowUpPanel({
     <Card className="space-y-4">
       <div>
         <h3 className="text-h2 font-bold text-ink">
-          {lang === "en"
-            ? "Follow-up actions"
-            : lang === "mr"
-            ? "पुढील कामे (Follow-up)"
-            : "Agle kaam / Follow-ups"}
+          {ui(lang, "Follow-up actions")}
         </h3>
       </div>
 
       {actions.length === 0 ? (
         <p className="text-secondary text-ink-soft">
-          {lang === "en"
-            ? "No follow-up actions recorded yet."
-            : lang === "mr"
-            ? "अजून कोणतेही पुढील काम नोंदवलेले नाही."
-            : "Abhi koi follow-up darj nahi hai."}
+          {ui(lang, "No follow-up actions recorded yet.")}
         </p>
       ) : (
         <ul className="space-y-3">
@@ -120,10 +113,10 @@ export function FollowUpPanel({
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-body font-bold text-ink">{act.title}</p>
+                  <p className="text-body font-bold text-ink">{titleIn(lang, act.title)}</p>
                   {act.due_date && (
                     <p className="text-caption text-ink-soft">
-                      Due: {formatDisplayDate(act.due_date)}
+                      {ui(lang, "Due")}: {formatDisplayDate(act.due_date)}
                     </p>
                   )}
                 </div>
@@ -138,22 +131,10 @@ export function FollowUpPanel({
                   ].join(" ")}
                 >
                   {act.status === "completed"
-                    ? lang === "en"
-                      ? "Completed"
-                      : lang === "mr"
-                      ? "पूर्ण"
-                      : "Poora hua"
+                    ? ui(lang, "Completed")
                     : act.status === "not_completed"
-                    ? lang === "en"
-                      ? "Not completed"
-                      : lang === "mr"
-                      ? "नाही झाले"
-                      : "Nahi hua"
-                    : lang === "en"
-                    ? "Pending"
-                    : lang === "mr"
-                    ? "बाकी"
-                    : "Baaki"}
+                    ? ui(lang, "Not completed")
+                    : ui(lang, "Pending")}
                 </span>
               </div>
 
@@ -162,19 +143,19 @@ export function FollowUpPanel({
                   selected={act.status === "completed"}
                   onClick={() => handleStatusChange(act.id, "completed")}
                 >
-                  {lang === "en" ? "Completed" : lang === "mr" ? "पूर्ण" : "Poora hua"}
+                  {ui(lang, "Completed")}
                 </Chip>
                 <Chip
                   selected={act.status === "pending"}
                   onClick={() => handleStatusChange(act.id, "pending")}
                 >
-                  {lang === "en" ? "Pending" : lang === "mr" ? "बाकी" : "Baaki"}
+                  {ui(lang, "Pending")}
                 </Chip>
                 <Chip
                   selected={act.status === "not_completed"}
                   onClick={() => handleStatusChange(act.id, "not_completed")}
                 >
-                  {lang === "en" ? "Not completed" : lang === "mr" ? "नाही झाले" : "Nahi hua"}
+                  {ui(lang, "Not completed")}
                 </Chip>
               </div>
             </li>
@@ -185,11 +166,7 @@ export function FollowUpPanel({
       {/* Create next follow-up (voice or manual) */}
       <form onSubmit={handleAddFollowUp} className="space-y-3 pt-2 border-t border-line">
         <p className="text-secondary font-bold text-ink">
-          {lang === "en"
-            ? "Add next follow-up (speak or type)"
-            : lang === "mr"
-            ? "पुढील काम जोडा (बोला किंवा लिहा)"
-            : "Agla follow-up jodein (bolein ya likhein)"}
+          {ui(lang, "Add next follow-up (speak or type)")}
         </p>
 
         <VoiceStatusPanel
@@ -226,13 +203,9 @@ export function FollowUpPanel({
               setClarification(null);
             }}
             placeholder={
-              lang === "en"
-                ? "e.g. Check Hb next week"
-                : lang === "mr"
-                ? "उदा. पुढच्या आठवड्यात Hb तपासा"
-                : "Jaise: Agle hafte Hb check karwana hai"
+              ui(lang, "e.g. Check Hb next week")
             }
-            aria-label="Follow-up action description"
+            aria-label={ui(lang, "Follow-up")}
             className="flex-1 min-w-0 rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
@@ -254,15 +227,11 @@ export function FollowUpPanel({
               setDateInput(e.target.value);
               setClarification(null);
             }}
-            aria-label="Follow-up due date"
+            aria-label={ui(lang, "Follow-up date")}
             className="flex-1 min-w-[160px] rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <Button type="submit" size="md" disabled={!text.trim()}>
-            {lang === "en"
-              ? "+ Add follow-up"
-              : lang === "mr"
-              ? "+ काम जोडा"
-              : "+ Follow-up jodein"}
+            {ui(lang, "Add follow-up")}
           </Button>
         </div>
       </form>

@@ -33,6 +33,20 @@ export function addDaysISO(baseISO: string, days: number): string {
   return toLocalISO(date);
 }
 
+/** Month names in the language chosen on this phone; English until one is chosen. */
+const MONTHS_IN: Record<string, string[]> = {
+  hi: "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(" "),
+  mr: "जानेवारी फेब्रुवारी मार्च एप्रिल मे जून जुलै ऑगस्ट सप्टेंबर ऑक्टोबर नोव्हेंबर डिसेंबर".split(" "),
+  kn: "ಜನವರಿ ಫೆಬ್ರವರಿ ಮಾರ್ಚ್ ಏಪ್ರಿಲ್ ಮೇ ಜೂನ್ ಜುಲೈ ಆಗಸ್ಟ್ ಸೆಪ್ಟೆಂಬರ್ ಅಕ್ಟೋಬರ್ ನವೆಂಬರ್ ಡಿಸೆಂಬರ್".split(" "),
+};
+function shownMonth(index: number): string | undefined {
+  try {
+    return MONTHS_IN[localStorage.getItem("asha.lang") ?? ""]?.[index];
+  } catch {
+    return undefined;
+  }
+}
+
 /** Format YYYY-MM-DD as "dd MMM yyyy" (e.g. "28 Nov 2026"). */
 export function formatDisplayDate(iso: string | undefined): string {
   if (!iso) return "—";
@@ -43,7 +57,7 @@ export function formatDisplayDate(iso: string | undefined): string {
   const d = parts[2].padStart(2, "0");
   const month = MONTH_NAMES[mIdx];
   if (!month) return iso;
-  return `${d} ${month} ${y}`;
+  return `${d} ${shownMonth(mIdx) ?? month} ${y}`;
 }
 
 /** Today's local date formatted as "dd MMM yyyy". */

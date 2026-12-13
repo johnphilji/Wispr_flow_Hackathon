@@ -76,7 +76,6 @@ import type {
 } from "@/lib/types";
 import { recordHref } from "@/lib/routes";
 import { SafetyAlert } from "@/components/SafetyAlert";
-import { VillageMode } from "@/components/VillageMode";
 import { PregnancyFacts } from "@/components/PregnancyFacts";
 import { findSigns } from "@/lib/clinical/signs";
 import { monthFromWeeks, readPregnancyDetails } from "@/lib/clinical/pregnancy";
@@ -874,7 +873,6 @@ function VisitFlowInner() {
 
             {/* Settings and extras, after the work itself */}
             <div className="lg:col-span-12 space-y-3 min-w-0">
-              <VillageMode />
               {!voiceNeedsSpace && <div className="card p-3.5 sm:p-4">{voicePanel}</div>}
               <div className="flex flex-wrap justify-center gap-x-6">
                 <button type="button" onClick={() => setDemoSheetOpen(true)} disabled={isReplaying} className="btn-ghost min-h-[48px] text-[14px]">

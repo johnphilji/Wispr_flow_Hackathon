@@ -7,6 +7,7 @@
  */
 
 import { addDaysISO } from "./dates";
+import { hindiText } from "./hindiCopy";
 import type { AppLang } from "./lang";
 import type { ActivityModule } from "./types";
 
@@ -48,7 +49,7 @@ function expandLangMap(
   knOverride?: string
 ): Record<AppLang, string> {
   return {
-    hi: m.hi,
+    hi: hindiText(m.hi),
     hinglish: m.hi,
     en: m.en,
     mr: m.mr,

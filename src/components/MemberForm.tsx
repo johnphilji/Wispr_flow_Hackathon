@@ -20,7 +20,6 @@ import { parseNameAge } from "@/lib/memberSpeech";
 import { PROGRAMMES } from "@/lib/programmes";
 import { useOnlineStatus } from "@/lib/pwa";
 import type { ActivityModule, MemberProfile } from "@/lib/types";
-import { useVillageMode } from "@/lib/villageMode";
 
 export function MemberForm({ lang, householdId, member, onDone }: {
   lang: AppLang;
@@ -30,8 +29,7 @@ export function MemberForm({ lang, householdId, member, onDone }: {
   onDone: () => void;
 }) {
   const c = idCopy(lang);
-  const village = useVillageMode();
-  const online = useOnlineStatus() && !village;
+  const online = useOnlineStatus();
   const [canScan, setCanScan] = useState(false);
   const [name, setName] = useState(member?.name ?? "");
   const [age, setAge] = useState(member?.age?.toString() ?? "");

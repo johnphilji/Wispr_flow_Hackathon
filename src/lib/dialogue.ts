@@ -15,6 +15,7 @@ import { addDaysISO, formatDisplayDate, todayISO } from "./dates";
 import { detectIntent, saysNotRecorded } from "./spokenIntent";
 import { parseSpokenDate, type SpokenDate } from "./spokenDate";
 import { addMonthsClamped } from "./live/grounder";
+import { hindiCopy, hindiText } from "./hindiCopy";
 
 /** "confirm_date": a spoken next-visit date was read back and waits for yes or no. */
 export type PendingKind = "confirm_not_recorded" | "confirm_typo" | "bulk_offer" | "confirm_date";
@@ -53,6 +54,14 @@ export const QUESTION_ORDER: FieldKey[] = [
   "next_visit",
 ];
 
+/** Kannada has no dialogue of its own yet and uses the English one, not Hinglish. */
+function byLang<T>(map: Partial<Record<AppLang, T>> & Record<"hi" | "en" | "mr", T>, lang: AppLang): T {
+  return lang === "hi" ? hindiCopy(map.hi) : lang === "kn" ? map.kn ?? map.en : map[lang] ?? map.hi;
+}
+/** Only the label is shown in Hindi letters; the value is what the engine reads. */
+const inScript = (chips: QuickReplyChip[] | undefined, lang: AppLang) =>
+  lang === "hi" ? chips?.map((c) => ({ ...c, label: hindiText(c.label) })) : chips;
+
 const QUESTIONS_BY_LANG: Partial<Record<AppLang, Record<FieldKey, string>>> & Record<"hi" | "en" | "mr", Record<FieldKey, string>> = {
   hi: {
     woman_name: "Kis ka record bana rahi hoon? Naam bataiye.",
@@ -87,7 +96,7 @@ const QUESTIONS_BY_LANG: Partial<Record<AppLang, Record<FieldKey, string>>> & Re
 };
 
 function getQuestion(lang: AppLang, field: FieldKey): string {
-  return (QUESTIONS_BY_LANG[lang] ?? QUESTIONS_BY_LANG.hi)[field];
+  return byLang(QUESTIONS_BY_LANG, lang)[field];
 }
 
 const DONE_MSG_BY_LANG: Partial<Record<AppLang, string>> & Record<"hi" | "en" | "mr", string> = {
@@ -216,11 +225,11 @@ const TEXT: Partial<Record<AppLang, DialogueText>> & Record<"hi" | "en" | "mr", 
 };
 
 function copyFor(lang: AppLang): DialogueText {
-  return TEXT[lang] ?? TEXT.hi;
+  return byLang(TEXT, lang);
 }
 
 function shortName(lang: AppLang, field: FieldKey): string {
-  return (SHORT_NAMES_BY_LANG[lang] ?? SHORT_NAMES_BY_LANG.hi)[field];
+  return byLang(SHORT_NAMES_BY_LANG, lang)[field];
 }
 
 /** "14 Dec 2026, Somvar": the weekday makes a wrong date easy to hear. */
@@ -254,7 +263,7 @@ const CHIPS_FOR_FIELD: Partial<Record<FieldKey, QuickReplyChip[]>> = {
 };
 
 function getChipsForField(lang: AppLang, field: FieldKey): QuickReplyChip[] | undefined {
-  if (lang === "en") {
+  if (lang === "en" || lang === "kn") {
     const enMap: Partial<Record<FieldKey, QuickReplyChip[]>> = {
       pregnancy_month: [
         { label: "5th month", value: "5va mahina" },
@@ -306,7 +315,7 @@ function getChipsForField(lang: AppLang, field: FieldKey): QuickReplyChip[] | un
     };
     return mrMap[field];
   }
-  return CHIPS_FOR_FIELD[field];
+  return inScript(CHIPS_FOR_FIELD[field], lang);
 }
 
 const YES_NO_CHIPS: QuickReplyChip[] = [
@@ -315,9 +324,9 @@ const YES_NO_CHIPS: QuickReplyChip[] = [
 ];
 
 function getYesNoChips(lang: AppLang): QuickReplyChip[] {
-  if (lang === "en") return [{ label: "Yes", value: "Haan" }, { label: "No", value: "Nahi" }];
+  if (lang === "en" || lang === "kn") return [{ label: "Yes", value: "Haan" }, { label: "No", value: "Nahi" }];
   if (lang === "mr") return [{ label: "होय", value: "Haan" }, { label: "नाही", value: "Nahi" }];
-  return YES_NO_CHIPS;
+  return inScript(YES_NO_CHIPS, lang)!;
 }
 
 const BULK_OFFER_CHIPS: QuickReplyChip[] = [
@@ -326,9 +335,9 @@ const BULK_OFFER_CHIPS: QuickReplyChip[] = [
 ];
 
 function getBulkOfferChips(lang: AppLang): QuickReplyChip[] {
-  if (lang === "en") return [{ label: "Yes", value: "Haan" }, { label: "No, ask one by one", value: "Nahi, ek ek poochho" }];
+  if (lang === "en" || lang === "kn") return [{ label: "Yes", value: "Haan" }, { label: "No, ask one by one", value: "Nahi, ek ek poochho" }];
   if (lang === "mr") return [{ label: "होय", value: "Haan" }, { label: "नाही, एक एक विचारा", value: "Nahi, ek ek poochho" }];
-  return BULK_OFFER_CHIPS;
+  return inScript(BULK_OFFER_CHIPS, lang)!;
 }
 
 // The prefix keeps ids unique when a restored visit adds to messages from before a reload.
@@ -395,7 +404,7 @@ function finishState(state: DialogueState): {
       done: true,
     },
     messages: [
-      makeMsg("assistant", DONE_MSG_BY_LANG[lang] ?? DONE_MSG_BY_LANG.hi),
+      makeMsg("assistant", byLang(DONE_MSG_BY_LANG, lang)),
     ],
   };
 }
@@ -455,7 +464,7 @@ function advanceToNextQuestion(state: DialogueState): {
       messages: [
         makeMsg(
           "assistant",
-          BULK_MSG_BY_LANG[lang] ?? BULK_MSG_BY_LANG.hi,
+          byLang(BULK_MSG_BY_LANG, lang),
           getBulkOfferChips(lang)
         ),
       ],
@@ -967,7 +976,7 @@ function formatCorrectionLabel(field: FieldKey, draft: VisitDraft): string {
   if (draft.meta[field]?.status === "not_recorded" || val === "not_recorded") {
     return `${name} ${copyFor(lang).notRecorded.toLowerCase()}`;
   }
-  if (field === "weight_kg") return lang === "hi" ? `Weight ${val} kilo` : `${name} ${val} kg`;
+  if (field === "weight_kg") return lang === "hi" ? `${name} ${val} किलो` : lang === "hinglish" ? `Weight ${val} kilo` : `${name} ${val} kg`;
   if (field === "iron_given") {
     return `${name} ${getYesNoChips(lang)[val ? 0 : 1].label.toLowerCase()}`;
   }

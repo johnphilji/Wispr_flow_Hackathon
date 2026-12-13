@@ -8,6 +8,8 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
+import { useAppLang } from "@/lib/i18n";
+import { ui } from "@/lib/uiWords";
 
 interface BottomSheetProps {
   open: boolean;
@@ -24,6 +26,7 @@ export function BottomSheet({
   subtitle,
   children,
 }: BottomSheetProps) {
+  const [lang] = useAppLang();
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -105,7 +108,7 @@ export function BottomSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Band karein / Close"
+            aria-label={ui(lang, "Close")}
             className="inline-flex items-center justify-center rounded-full min-w-[48px] min-h-[48px] text-ink-soft hover:bg-bg-deep press-feedback"
           >
             <Icon name="close" size={22} />

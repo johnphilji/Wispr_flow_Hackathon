@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { checkAnswer, systemPrompt } from "../ai/answer";
 import { aiReady, askOnline, withoutNames } from "../ai/ask";
 import { findTerms, GLOSSARY } from "../glossary";
-import { setVillageMode } from "../villageMode";
 import { POST } from "@/app/api/ai/chat/route";
 
 const ask = (body: object, origin = "https://app.test") =>
@@ -77,13 +76,9 @@ describe("on the phone", () => {
     expect(out).not.toMatch(/सुनीता|Sunita|Sharma|98765/);
     expect(out).toContain("150/96");
   });
-  test("offline mode sends nothing; a dead network is just no answer", async () => {
+  test("a dead network is just no answer", async () => {
     const f = vi.fn(async () => Promise.reject(new Error("down")));
     vi.stubGlobal("fetch", f);
-    setVillageMode(true);
-    expect(await aiReady()).toBe(false);
-    expect(f).not.toHaveBeenCalled();
-    setVillageMode(false);
     expect(await aiReady()).toBe(false);
     expect(await askOnline("x", "en")).toBeNull();
   });

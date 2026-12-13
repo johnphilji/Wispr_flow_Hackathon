@@ -26,7 +26,7 @@ Always run these after code changes (PowerShell uses `;` rather than `&&` if old
 ```bash
 npx tsc --noEmit                # TypeScript typecheck
 npm run lint                    # Next.js ESLint
-npm test                        # Vitest suite (currently 51 files, 786 tests)
+npm test                        # Vitest suite (currently 52 files, 785 tests)
 npx tsx scripts/verify-demo.ts  # Deterministic CLI replay check
 npm run build                   # Production Next.js build
 ```
@@ -87,7 +87,7 @@ npm run build                   # Production Next.js build
 - **`db/localStore.ts`**: `readAll` is synchronous; wrap multi-record changes in `await transact(() => …)` (atomic, durable, rolls back). Pages render behind `LocalDataProvider` and use `useLocalData(refresh)`.
 - **`sync/`**: `engine.ts` (outbox, conflicts), `manager.ts` (UI state, login), `integrations.ts` (empty on purpose). Server rules are in `supabase/migrations`; `src/test/pgRemote.ts` runs them in tests. All eight kinds in `SYNC_TYPES` sync (households, visits, follow-ups, members, activities, referrals, community, worklog); a new kind needs a table, a line in `apply_change` and `sync_pull_all`, and a Dexie version. `remote.everything()` holds the five newer kinds back while the cloud lacks `20261213000100_sync_everything.sql`. Demo households, simulated visits and `idScans` never sync. Never call a cloud upload a government submission.
 - **`guide/`** + **`VoiceGuide.tsx`**: app-wide voice. `respond()` is pure; screens offer actions with `useGuideActions()`. Offline page changes are full reloads, so conversation state must survive one (`asha.guide.resume`).
-- **`voice/providers.ts`**: picks the recogniser. "Only on this phone" must never fall back to the online service. `voice/models.ts` downloads only on a tap and checks SHA-256. `npm run speech:models` fills the git-ignored `public/models`. On Vercel `vercel.json` runs it before the build. Hinglish uses the Hindi model (`modelLang()`). `offline_voice_missing` (a setting) is not `unsupported_browser`.
+- **`voice/providers.ts`**: picks the recogniser. `voice/models.ts` downloads only on a tap and checks SHA-256. `npm run speech:models` fills the git-ignored `public/models`. On Vercel `vercel.json` runs it before the build. Hinglish uses the Hindi model (`modelLang()`).
 - **`forms/`** + `/record`: schema-driven voice forms (`schemas.ts` fields, `parse.ts` one parser for all, `copy.ts`). Add a form in `FORMS`. A verdict must never cross a misheard word; keep those tests.
 - **`db/localStore.ts`** `writeCompanionAll()` writes differences only (never clear the table: overlapping saves lost rows); await `companionSaved()` before saying "saved".
 - Guide: `parseMisheard()` may only open screens, lists and forms, never save or change. Spellings the offline model really writes are in the tests.
@@ -97,10 +97,11 @@ npm run build                   # Production Next.js build
 - `docs/DEMO-SCRIPT.md`: stage script and what not to claim.
 - `speak()` closes the microphone first; a starting session cancels speech. Keep it that way.
 
-### Referral flags, morning route and offline switch
+### Referral flags and morning route
 - **`clinical/`**: `referralRules.ts` (limits + sources, `householdPriorities`), `signs.ts` (danger signs with negation), `pregnancy.ts` (weeks, LMP, EDD), `copy.ts`, `slip.ts`. UI: `SafetyAlert` (offers `refer` to the voice guide), `ReferralSlip`, `/referrals/slip?id=`.
 - A household past a limit stays first in `currentWorklist()` (`worklist.ts`) until the value is measured again or the referral is marked attended. Always use `currentWorklist()`, not `buildDueList()`, in screens.
-- **`villageMode.ts`**: one switch for "voice only on this phone" + sync paused; it restores the earlier voice setting.
+- There is no offline switch (removed on request, 13 Dec 2026: left on by mistake, it blocked the voice). `providers.ts` uses the online recogniser with internet and a downloaded one without. Do not bring a switch back without asking.
+- **One language at a time**: copy written once in Roman Hindi is shown in Devanagari for `hi` by `hindiCopy.ts` (through `getTranslations`, `langPick`, `pick`); a new Roman Hindi word goes into `voice/spoken/words.ts`. Labels typed in screens go through `ui(lang, "English")` in `uiWords.ts`. Never write `lang === "en" ? … : …` in a screen. Saved names and her own words are never respelled. Tests: `oneLanguage.test.ts`.
 - **`pregnancyRegister.ts`** + `/registers/pregnancy`: table and CSV for copying by hand. Keep the formula guard.
 - **`offlineHeard.test.ts`**: text the offline recognisers really wrote ("wait fifty four kilos"). When changing number or command parsing, play real audio to the models and add what they write; typed guesses miss these.
 - `BottomSheet` renders on `document.body`: inside an animated card, `position: fixed` is trapped.
@@ -122,7 +123,7 @@ npm run build                   # Production Next.js build
   - `sessionLock.ts`: logging out, or 7 days without opening the app, locks it: `AppShell` sends every work page to `/login`, and "Start without an account" is hidden. Records stay on the phone. Idle logout waits for internet, because offline she could not sign in again.
   - Role choice is `/welcome` (after `/language`): ASHA → `/login`, family → `/citizen`; `asha.role` sends a returning family straight to `/citizen`.
   - First login: `GuidedTour` (targets are `data-tour="…"`), then the Voice Guide. `askForGreeting()` is set by the login tap, read once by the dashboard.
-  - **Optional online AI** (`src/lib/ai/`, `POST /api/ai/chat`, server-only `GEMINI_API_KEY`): only for questions the guide and glossary cannot answer, only after a yes, never in offline mode. Only the question is sent: no records, names removed. `checkAnswer()` drops doses and diagnoses. It never fills or changes a visit.
+  - **Optional online AI** (`src/lib/ai/`, `POST /api/ai/chat`, server-only `GEMINI_API_KEY`): only for questions the guide and glossary cannot answer, only after a yes. Only the question is sent: no records, names removed. `checkAnswer()` drops doses and diagnoses. It never fills or changes a visit.
   - Glossary `kit` entries say what a thing is, never who takes it or how much.
   - **ID cards** (`ai/idCard.ts`, `idScans.ts`, `IdScan`, `MemberForm`, `/verify-queue`, `POST /api/ai/id-ocr`): the worker covers the number; the covered part is cut away on the phone before anything is sent or kept. `cleanIdResult()` lets only name, birth date/year and gender through. Needs `GEMINI_ID_SCAN=on` as well as the key (free Google plan: made-up cards only). Photos wait in the `idScans` table (schema v3): never in a backup or sync, erased after the check or 7 days. Members added offline get `check_status`.
   - Daily briefing: `briefing.ts`, opened with `openGuide(BRIEFING)`. Its buttons are commands and must parse (tested).

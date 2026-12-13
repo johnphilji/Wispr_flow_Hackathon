@@ -11,6 +11,7 @@ import { compareVisits } from "@/lib/compare";
 import { formatDisplayDate } from "@/lib/dates";
 import { getTranslations, useAppLang } from "@/lib/i18n";
 import { Card } from "./ui";
+import { ui } from "@/lib/uiWords";
 
 interface VisitComparisonCardProps {
   previousVisit: VisitRecord | null;
@@ -54,11 +55,7 @@ export function VisitComparisonCard({
     <Card className="space-y-3 bg-surface">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-h2 font-bold text-ink">
-          {lang === "en"
-            ? "Comparison with previous visit"
-            : lang === "mr"
-            ? "मागील भेटीशी तुलना"
-            : "Pichhli visit se tulna"}
+          {ui(lang, "Comparison with previous visit")}
         </h3>
         {cmp.previousVisitDate && (
           <span className="text-caption text-ink-soft">
@@ -84,28 +81,12 @@ export function VisitComparisonCard({
 
           const badgeText =
             item.kind === "changed"
-              ? lang === "en"
-                ? "Changed"
-                : lang === "mr"
-                ? "बदलले"
-                : "Badla"
+              ? ui(lang, "Changed")
               : item.kind === "newly_recorded"
-              ? lang === "en"
-                ? "New"
-                : lang === "mr"
-                ? "नवीन"
-                : "Naya"
+              ? ui(lang, "New")
               : item.kind === "unchanged"
-              ? lang === "en"
-                ? "Unchanged"
-                : lang === "mr"
-                ? "तेच आहे"
-                : "Same"
-              : lang === "en"
-              ? "Not recorded now"
-              : lang === "mr"
-              ? "आता नोंद नाही"
-              : "Abhi darj nahi";
+              ? ui(lang, "Unchanged")
+              : ui(lang, "Not recorded now");
 
           const badgeClass =
             item.kind === "changed"

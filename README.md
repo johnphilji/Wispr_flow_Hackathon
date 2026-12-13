@@ -43,7 +43,6 @@ Round 2 proved that voice can fill a visit record. For the finale we focused on 
 - **Referral flags.** When a spoken value passes a limit printed in an official ASHA book (BP 140/90, hemoglobin below 7, danger signs, newborn weight and fever), a card shows it with the book and page. It is not a diagnosis: the ANM or doctor decides. No clinician has reviewed the rules yet.
 - **Referral slip** by tap or voice: reasons, readings, time; print or share. It is saved, and the household stays first on the due list until she has been seen.
 - **Morning route.** "Mera schedule batao" reads the households past a limit first.
-- **Village offline mode.** One switch, or "offline mode chalu karo": recognition only on this phone, sync paused.
 - **Pregnancy register** (`/registers/pregnancy`): table, CSV and print for copying by hand. Not connected to RCH or ANMOL.
 
 See `docs/DEMO-SCRIPT.md` and `docs/PITCH.md`.
@@ -206,7 +205,7 @@ docker-compose.yml              # Single "web" service on 3000:3000 (no .env req
 ```bash
 npx tsc --noEmit               # TypeScript typecheck
 npm run lint                   # ESLint
-npm test                       # Vitest unit & component tests (51 files, 786 tests)
+npm test                       # Vitest unit & component tests (52 files, 785 tests)
 npx tsx scripts/verify-demo.ts # Deterministic Live Register CLI replay
 npm run build                  # Production Next.js build
 ```

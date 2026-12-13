@@ -34,7 +34,6 @@ export type GuideCommand =
   | { kind: "back" }
   /** Make the referral this screen is asking for. */
   | { kind: "refer" }
-  | { kind: "offline"; on: boolean }
   | { kind: "end_visit" | "change" | "repeat" | "save" | "cancel" | "next" | "pause" | "manual" | "help" }
   /** Understood, but never done by voice. */
   | { kind: "refused"; why: "destructive" | "government" }
@@ -122,14 +121,8 @@ const CONTROLS: Array<[GuideCommand["kind"], RegExp]> = [
 const clean = (text: string) =>
   words(text.toLowerCase()).join(" ").replace(/(?:^(?:please|ok|achha|अच्छा) | (?:please|ji|जी|na|ना)$)/g, "").trim();
 
-/** "Offline mode on", "gaon offline mode chalu karo". A whole sentence, like the controls above. */
-const OFFLINE =
-  /^(?:(?:turn|switch) (on|off) )?(?:the )?(?:village |gaon |gaav |गांव |गाँव |गाव )?(?:offline|off line|ऑफलाइन|ऑफ़लाइन|ऑफ लाइन)(?: mode| मोड)?(?: (on|off|chalu|shuru|band|चालू|शुरू|बंद|सुरू|ऑन|ऑफ))?(?: (?:karo|kar do|karein|करो|कर दो|करा))?$/;
-
 export function exactControl(text: string): GuideCommand | null {
   const t = clean(text);
-  const offline = OFFLINE.exec(t);
-  if (offline) return { kind: "offline", on: !/^(?:off|band|बंद|ऑफ)$/.test(offline[1] ?? offline[2] ?? "on") };
   const hit = CONTROLS.find(([, re]) => re.test(t));
   return hit ? ({ kind: hit[0] } as GuideCommand) : null;
 }

@@ -4,6 +4,8 @@
 
 import { NO_RECENT_VISIT_DAYS, type DueBucket, type DueItem } from "./dueList";
 import type { Translations } from "./i18n";
+import { getLang } from "./lang";
+import { titleIn } from "./uiWords";
 
 export function dueReason(item: DueItem, t: Translations): string {
   const d = t.ops.due;
@@ -17,7 +19,7 @@ export function dueReason(item: DueItem, t: Translations): string {
     case "no_recent_visit":
       return d.kindNoRecentVisit(NO_RECENT_VISIT_DAYS);
     default:
-      return item.title ?? d.kindFollowup;
+      return item.title ? titleIn(getLang(), item.title) : d.kindFollowup;
   }
 }
 

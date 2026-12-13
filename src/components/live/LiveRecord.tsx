@@ -16,6 +16,7 @@ import { formatDisplayDate } from "@/lib/dates";
 import { getTranslations, useAppLang, type Translations } from "@/lib/i18n";
 import { BottomSheet, Card, Chip, Icon } from "@/components/ui";
 import { FieldEditor } from "@/components/FieldEditors";
+import { ui } from "@/lib/uiWords";
 
 interface LiveRecordProps {
   state: LiveState;
@@ -74,7 +75,7 @@ export function LiveRecord({
 
   function getFieldLabel(field: LiveField): string {
     if (field === "last_visit_date") {
-      return lang === "en" ? "Last Visit" : lang === "mr" ? "मागील भेट" : "Pichhli Visit";
+      return ui(lang, "Last visit");
     }
     return t.fields[field as FieldKey];
   }
@@ -153,7 +154,7 @@ export function LiveRecord({
 
       {/* Correction chips */}
       {state.corrections.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="Detected corrections">
+        <div className="flex flex-wrap gap-2" aria-label={ui(lang, "Corrections")}>
           {state.corrections.map((c, idx) => (
             <span
               key={`${c.field}-${c.cueSpan[0]}-${idx}`}
@@ -211,7 +212,7 @@ export function LiveRecord({
                     </span>
                   ) : isCorrected ? (
                     <span className="rounded-full bg-primary-tint text-primary-ink px-2.5 py-0.5 text-caption font-semibold shrink-0">
-                      {lang === "en" ? "Corrected" : lang === "mr" ? "दुरुस्त" : "Corrected"}
+                      {ui(lang, "Corrected")}
                     </span>
                   ) : isNeedsCheck ? (
                     <span className="rounded-full bg-[var(--red-soft)] text-[var(--red-dk)] px-2.5 py-0.5 text-caption font-semibold shrink-0">

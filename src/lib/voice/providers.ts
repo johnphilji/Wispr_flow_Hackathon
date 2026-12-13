@@ -6,8 +6,8 @@
  *   local_offline    a model this app downloaded with permission and verified
  *   manual           typing; always available
  *
- * "Only on this phone" is a promise: with it on, the online service is never used, not even as a
- * fallback. Without it, being offline moves to an on-device recogniser if there is one.
+ * With internet the browser's service is used, because it hears better. Without internet, an
+ * on-device recogniser takes over by itself if there is one. There is no switch to get wrong.
  */
 
 "use client";
@@ -28,12 +28,10 @@ export interface Capabilities {
   /** Our own model for this language is installed. */
   local: boolean;
   online: boolean;
-  onlyDevice: boolean;
 }
 
 export function chooseProvider(c: Capabilities): ProviderId {
   const onDevice: ProviderId | null = c.device ? "browser_device" : c.local ? "local_offline" : null;
-  if (c.onlyDevice) return onDevice ?? "manual";
   if (c.online && c.api) return "browser_online";
   return onDevice ?? (c.api ? "browser_online" : "manual");
 }
@@ -89,33 +87,12 @@ export async function installPack(lang: AppLang): Promise<boolean> {
   return packState(lang) === "available";
 }
 
-/* ── The worker's choice ────────────────────────────────────────────────── */
-
-const ONLY_DEVICE_KEY = "asha.voice.only_device";
-export function getOnlyDevice(): boolean {
-  try {
-    return localStorage.getItem(ONLY_DEVICE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-export function setOnlyDevice(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(ONLY_DEVICE_KEY, "1");
-    else localStorage.removeItem(ONLY_DEVICE_KEY);
-  } catch {
-    // Storage blocked: the choice lasts for this page only
-  }
-  notify();
-}
-
 export function currentProvider(lang: AppLang): ProviderId {
   return chooseProvider({
     api: Boolean(nativeRecognition()),
     device: packState(lang) === "available",
     local: getModelState().installed[modelLang(lang)] !== undefined,
     online: typeof navigator === "undefined" || navigator.onLine !== false,
-    onlyDevice: getOnlyDevice(),
   });
 }
 

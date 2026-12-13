@@ -34,7 +34,6 @@ export interface FinaleCopy {
     levelLabel: string;
     retry: string;
     typeInstead: string;
-    useOnline: string;
     dismiss: string;
     kept: string;
     err: Record<VoiceErrorCode, string>;
@@ -180,7 +179,6 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
       levelLabel: "Mic me awaaz",
       retry: "Phir se bolein",
       typeInstead: "Likh kar darj karein",
-      useOnline: "Online awaaz chalu karein",
       dismiss: "Theek hai",
       kept: "Ab tak ka text safe hai.",
       err: {
@@ -191,7 +189,6 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
         service_unavailable: "Is browser ne awaaz pehchaan seva band rakhi hai. Chrome try karein, ya likhein.",
         language_unsupported: "Is bhasha me awaaz yahan nahi chalti. Upar se dusri bhasha chunein, ya likhein.",
         unsupported_browser: "Is browser me awaaz nahi chalti. Chrome ya Edge me kholein, ya likhein.",
-        offline_voice_missing: "Offline mode chalu hai, par is bhasha ki offline awaaz is phone par nahi hai. Online awaaz chalu karein, ya likhein.",
         interrupted: "Mic apne aap band ho gaya. Phir se bolein.",
         start_failed: "Mic shuru nahi hua. Phir se koshish karein.",
         unknown: "Awaaz me dikkat aayi. Phir se bolein, ya likhein.",
@@ -335,7 +332,6 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
       levelLabel: "Sound at the mic",
       retry: "Try again",
       typeInstead: "Type instead",
-      useOnline: "Use online voice",
       dismiss: "OK",
       kept: "Everything heard so far is kept.",
       err: {
@@ -346,7 +342,6 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
         service_unavailable: "This browser has the speech service turned off. Try Chrome, or type.",
         language_unsupported: "Voice in this language is not available here. Pick another language at the top, or type.",
         unsupported_browser: "Voice does not work in this browser. Open it in Chrome or Edge, or type.",
-        offline_voice_missing: "Offline mode is on, but the offline voice for this language is not on this phone. Use online voice, or type.",
         interrupted: "The mic closed by itself. Tap to speak again.",
         start_failed: "The mic did not start. Try again.",
         unknown: "Voice had a problem. Try again, or type.",
@@ -490,7 +485,6 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
       levelLabel: "माइकमधील आवाज",
       retry: "पुन्हा बोला",
       typeInstead: "लिहून नोंद करा",
-      useOnline: "ऑनलाइन आवाज सुरू करा",
       dismiss: "ठीक आहे",
       kept: "आतापर्यंतचा मजकूर सुरक्षित आहे.",
       err: {
@@ -501,7 +495,6 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
         service_unavailable: "या ब्राउझरने आवाज ओळख सेवा बंद ठेवली आहे. Chrome वापरा किंवा लिहा.",
         language_unsupported: "या भाषेत इथे आवाज चालत नाही. वर दुसरी भाषा निवडा किंवा लिहा.",
         unsupported_browser: "या ब्राउझरमध्ये आवाज चालत नाही. Chrome किंवा Edge वापरा, किंवा लिहा.",
-        offline_voice_missing: "ऑफलाइन मोड सुरू आहे, पण या भाषेचा ऑफलाइन आवाज या फोनवर नाही. ऑनलाइन आवाज सुरू करा, किंवा लिहा.",
         interrupted: "माइक आपोआप बंद झाला. पुन्हा बोला.",
         start_failed: "माइक सुरू झाला नाही. पुन्हा प्रयत्न करा.",
         unknown: "आवाजात अडचण आली. पुन्हा बोला किंवा लिहा.",
@@ -633,10 +626,8 @@ export const FINALE_COPY: Record<AppLang, FinaleCopy> = (() => {
       micLabel: "ಮೈಕ್ರೋಫೋನ್",
       retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
       typeInstead: "ಬದಲಿಗೆ ಟೈಪ್ ಮಾಡಿ",
-      useOnline: "ಆನ್‌ಲೈನ್ ಧ್ವನಿ ಬಳಸಿ",
       err: {
         ...base.en.voice.err,
-        offline_voice_missing: "ಆಫ್‌ಲೈನ್ ಮೋಡ್ ಆನ್ ಇದೆ, ಆದರೆ ಈ ಭಾಷೆಯ ಆಫ್‌ಲೈನ್ ಧ್ವನಿ ಈ ಫೋನ್‌ನಲ್ಲಿ ಇಲ್ಲ. ಆನ್‌ಲೈನ್ ಧ್ವನಿ ಬಳಸಿ, ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
       },
       dismiss: "ಮುಚ್ಚಿ",
     },

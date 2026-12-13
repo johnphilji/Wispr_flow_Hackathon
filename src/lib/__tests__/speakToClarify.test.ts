@@ -55,7 +55,7 @@ describe("spoken dates", () => {
 const COMPLETE =
   "Sunita ke ghar gayi. Aathva mahina. Wajan 54 kilo. Iron ki goli di. Hemoglobin 10.5.";
 
-function askingNextVisit(lang: AppLang = "hi"): DialogueState {
+function askingNextVisit(lang: AppLang = "hinglish"): DialogueState {
   const { values, meta } = extractDraft(COMPLETE, lang);
   const s = start({ transcript: COMPLETE, input_mode: "microphone", lang, values, meta }).state;
   expect(s.currentField).toBe("next_visit");
@@ -133,8 +133,8 @@ describe("next visit conversation", () => {
 
 describe("other spoken answers", () => {
   function asking(transcript: string) {
-    const { values, meta } = extractDraft(transcript, "hi");
-    return start({ transcript, input_mode: "microphone", lang: "hi", values, meta }).state;
+    const { values, meta } = extractDraft(transcript, "hinglish");
+    return start({ transcript, input_mode: "microphone", lang: "hinglish", values, meta }).state;
   }
 
   test("54 nahi, 56 answers the weight question with 56", () => {

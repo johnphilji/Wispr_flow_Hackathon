@@ -23,6 +23,7 @@ import { getProgrammeDef, PROGRAMMES, SENSITIVE_MODULES } from "@/lib/programmes
 import { createReferral, displayReferralReason, listReferrals, updateReferralStatus } from "@/lib/referrals";
 import type { ActivityModule, HouseholdProfile, MemberProfile, ReferralRecord, ReferralStatus, ReferralUrgency } from "@/lib/types";
 import { useAppLang } from "@/lib/i18n";
+import { REFERRAL_STATUS_WORD, titleIn, ui, type UiWord } from "@/lib/uiWords";
 
 const STATUS_BADGE: Record<ReferralStatus, string> = {
   draft: "badge-grey",
@@ -130,7 +131,7 @@ function ReferralsInner() {
   return (
     <AppShell>
       <TopBar
-        title={lang === "en" ? "Referrals" : lang === "mr" ? "संदर्भ (Referrals)" : "Referrals"}
+        title={ui(lang, "Referrals")}
         showBack
       />
 
@@ -138,12 +139,10 @@ function ReferralsInner() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="page-title text-[24px] sm:text-[30px]">
-              {lang === "en" ? "Universal Referral Tracker" : lang === "mr" ? "संदर्भ व्यवस्थापन" : "Referral Register"}
+              {ui(lang, "Referrals")}
             </h1>
             <p className="text-[13.5px] text-ink-soft mt-1">
-              {lang === "en"
-                ? "Track facility referrals, transport/escort support & attendance confirmation. Referrals never close automatically."
-                : "Hospital/AAM referral, gadi/saathi madad aur check-up confirmation yahan rakhein."}
+              {ui(lang, "Who was sent where, and whether they were seen. Nothing closes by itself.")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -154,16 +153,16 @@ function ReferralsInner() {
               aria-pressed={revealPrivate}
             >
               {revealPrivate ? <EyeOff size={15} /> : <Eye size={15} />}
-              <span>{revealPrivate ? "Hide private" : "Reveal private"}</span>
+              <span>{ui(lang, revealPrivate ? "Hide private" : "Show private")}</span>
             </button>
             <button type="button" onClick={() => setCreateOpen(true)} className="btn-accent min-h-[48px]">
               <Plus size={17} />
-              <span>{lang === "en" ? "New Referral" : "Naya Referral"}</span>
+              <span>{ui(lang, "New referral")}</span>
             </button>
           </div>
         </div>
 
-        <div className="seg" role="group" aria-label="Filter referrals">
+        <div className="seg" role="group" aria-label={ui(lang, "Referrals")}>
           {(["all", "open", "attended", "closed"] as const).map((f) => (
             <button
               key={f}
@@ -172,7 +171,7 @@ function ReferralsInner() {
               aria-pressed={filter === f}
               className="seg-btn capitalize"
             >
-              {f}
+              {ui(lang, { all: "All", open: "Open", attended: "Seen", closed: "Closed" }[f] as UiWord)}
             </button>
           ))}
         </div>
@@ -180,8 +179,8 @@ function ReferralsInner() {
         {visible.length === 0 ? (
           <div className="card p-8 text-center space-y-2">
             <ArrowRightLeft size={24} className="mx-auto text-ink-faint" />
-            <p className="font-semibold text-ink">No referrals in this view</p>
-            <p className="text-[13px] text-ink-soft">Tap &ldquo;New Referral&rdquo; to log a referral with facility and transport details.</p>
+            <p className="font-semibold text-ink">{ui(lang, "No referrals here")}</p>
+            <p className="text-[13px] text-ink-soft">{ui(lang, "Tap “New referral” to add one.")}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -191,27 +190,27 @@ function ReferralsInner() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-bold text-[16px] text-ink">{r.person_name}</h2>
-                      <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status.replace(/_/g, " ")}</span>
-                      {r.private_sensitive && <span className="badge badge-grey">Discreet</span>}
-                      {r.is_demo && <span className="badge badge-amber">Demo</span>}
+                      <span className={`badge ${STATUS_BADGE[r.status]}`}>{ui(lang, REFERRAL_STATUS_WORD[r.status])}</span>
+                      {r.private_sensitive && <span className="badge badge-grey">{ui(lang, "Private")}</span>}
+                      {r.is_demo && <span className="badge badge-amber">{ui(lang, "Demo")}</span>}
                     </div>
-                    <p className="text-[14px] text-ink mt-1">{displayReferralReason(r, revealPrivate)}</p>
+                    <p className="text-[14px] text-ink mt-1">{titleIn(lang, displayReferralReason(r, revealPrivate))}</p>
                     <p className="text-[12.5px] text-ink-soft mt-1">
                       {getProgrammeDef(r.module).label[lang]} · {r.facility} · {formatDisplayDate(r.referral_date)}
-                      {r.follow_up_date ? ` · Follow-up: ${formatDisplayDate(r.follow_up_date)}` : ""}
+                      {r.follow_up_date ? ` · ${ui(lang, "Follow-up")}: ${formatDisplayDate(r.follow_up_date)}` : ""}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 shrink-0">
-                    {r.transport_needed && <span className="badge badge-teal">Transport</span>}
-                    {r.escort_needed && <span className="badge badge-teal">Escort</span>}
-                    {r.urgency !== "routine" && <span className="badge badge-orange">{r.urgency.replace("_", " ")}</span>}
+                    {r.transport_needed && <span className="badge badge-teal">{ui(lang, "Transport needed")}</span>}
+                    {r.escort_needed && <span className="badge badge-teal">{ui(lang, "Escort needed")}</span>}
+                    {r.urgency !== "routine" && <span className="badge badge-orange">{ui(lang, r.urgency === "priority" ? "Priority" : "Urgent")}</span>}
                   </div>
                 </div>
 
                 {r.outcome_notes && (
                   <p className="text-[13px] rounded-xl bg-bg-deep px-3 py-2 text-ink-soft">
-                    Outcome: {r.private_sensitive && !revealPrivate ? "Hidden in discreet mode" : r.outcome_notes}
+                    {ui(lang, "Outcome")}: {r.private_sensitive && !revealPrivate ? ui(lang, "Hidden") : r.outcome_notes}
                   </p>
                 )}
 
@@ -226,7 +225,7 @@ function ReferralsInner() {
                     className="btn-secondary min-h-[44px] text-[13.5px]"
                   >
                     <CheckCircle2 size={15} />
-                    <span>Update / Confirm Attendance</span>
+                    <span>{ui(lang, "Update status")}</span>
                   </button>
                   <Link href={referralSlipHref(r.id)} className="btn-secondary min-h-[44px] text-[13.5px] gap-1.5" style={{ textDecoration: "none" }}>
                     <FileText size={15} />
@@ -239,15 +238,15 @@ function ReferralsInner() {
         )}
       </main>
 
-      <BottomSheet open={createOpen} onClose={() => setCreateOpen(false)} title="Create Referral">
+      <BottomSheet open={createOpen} onClose={() => setCreateOpen(false)} title={ui(lang, "New referral")}>
         <form onSubmit={handleCreate} className="space-y-3.5">
           <div className="rounded-xl bg-[var(--amber-soft)] text-[var(--amber-dk)] p-3 text-[12.5px] flex items-start gap-2">
             <ShieldAlert size={16} className="shrink-0 mt-0.5" />
-            <span>Referrals log coordination only. Clinical urgency must follow ANM/CHO/authorised triage guidance.</span>
+            <span>{ui(lang, "This only keeps a note. How urgent it is must come from the ANM, CHO or doctor.")}</span>
           </div>
 
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Household</span>
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Household")}</span>
             <select
               className="input-field"
               value={householdId}
@@ -267,7 +266,7 @@ function ReferralsInner() {
 
           {hhMembers.length > 0 && (
             <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Individual Member (optional)</span>
+              <span className="text-[13px] font-semibold text-ink">{ui(lang, "Family member (optional)")}</span>
               <select
                 className="input-field"
                 value={memberId}
@@ -278,21 +277,21 @@ function ReferralsInner() {
                   if (m) setPersonName(m.name);
                 }}
               >
-                <option value="">Household / enter person below</option>
+                <option value="">{ui(lang, "Write the name below")}</option>
                 {hhMembers.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} {m.age ? `(${m.age}y)` : ""}</option>
+                  <option key={m.id} value={m.id}>{m.name} {m.age ? `(${m.age})` : ""}</option>
                 ))}
               </select>
             </label>
           )}
 
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Person Name</span>
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Person's name")}</span>
             <input className="input-field" value={personName} onChange={(e) => setPersonName(e.target.value)} required />
           </label>
 
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Programme</span>
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Programme")}</span>
             <select
               className="input-field"
               value={mod}
@@ -309,53 +308,53 @@ function ReferralsInner() {
           </label>
 
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Reason for referral</span>
-            <input className="input-field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. HWC BP check / Sputum microscopy" required />
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "Reason for referral")}</span>
+            <input className="input-field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={ui(lang, "e.g. BP check")} required />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Facility</span>
+              <span className="text-[13px] font-semibold text-ink">{ui(lang, "Hospital or centre")}</span>
               <input className="input-field" value={facility} onChange={(e) => setFacility(e.target.value)} required />
             </label>
             <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Follow-up Date</span>
+              <span className="text-[13px] font-semibold text-ink">{ui(lang, "Follow-up date")}</span>
               <input type="date" className="input-field" value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} />
             </label>
           </div>
 
           <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-ink">Urgency (per authorised protocol)</span>
+            <span className="text-[13px] font-semibold text-ink">{ui(lang, "How urgent (as the ANM or doctor said)")}</span>
             <select className="input-field" value={urgency} onChange={(e) => setUrgency(e.target.value as ReferralUrgency)}>
-              <option value="routine">Routine</option>
-              <option value="priority">Priority</option>
-              <option value="urgent_authorised">Urgent (ANM/MO advised)</option>
+              <option value="routine">{ui(lang, "Routine")}</option>
+              <option value="priority">{ui(lang, "Priority")}</option>
+              <option value="urgent_authorised">{ui(lang, "Urgent")}</option>
             </select>
           </label>
 
           <div className="flex flex-wrap gap-4 pt-1">
             <label className="flex items-center gap-2 text-[14px] text-ink min-h-[44px]">
               <input type="checkbox" checked={transport} onChange={(e) => setTransport(e.target.checked)} className="w-5 h-5" />
-              <span>Transport needed</span>
+              <span>{ui(lang, "Transport needed")}</span>
             </label>
             <label className="flex items-center gap-2 text-[14px] text-ink min-h-[44px]">
               <input type="checkbox" checked={escort} onChange={(e) => setEscort(e.target.checked)} className="w-5 h-5" />
-              <span>Escort needed</span>
+              <span>{ui(lang, "Escort needed")}</span>
             </label>
             <label className="flex items-center gap-2 text-[14px] text-ink min-h-[44px]">
               <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} className="w-5 h-5" />
-              <span>Mask sensitive details</span>
+              <span>{ui(lang, "Hide private details")}</span>
             </label>
           </div>
 
-          <button type="submit" className="btn-accent w-full min-h-[52px]">Save Referral</button>
+          <button type="submit" className="btn-accent w-full min-h-[52px]">{ui(lang, "Save")}</button>
         </form>
       </BottomSheet>
 
       <BottomSheet
         open={confirmTarget !== null}
         onClose={() => setConfirmTarget(null)}
-        title="Confirm Referral Status"
+        title={ui(lang, "Update status")}
       >
         {confirmTarget && (
           <div className="space-y-4">
@@ -369,16 +368,16 @@ function ReferralsInner() {
                 onChange={(e) => setAttendanceConfirmed(e.target.checked)}
                 className="w-5 h-5 mt-0.5"
               />
-              <span>I confirmed with the beneficiary or ANM/facility that the person attended.</span>
+              <span>{ui(lang, "I checked with the person or the ANM: they were seen.")}</span>
             </label>
             <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-ink">Outcome / Notes</span>
+              <span className="text-[13px] font-semibold text-ink">{ui(lang, "Notes")}</span>
               <textarea
                 rows={3}
                 className="input-field"
                 value={outcomeNotes}
                 onChange={(e) => setOutcomeNotes(e.target.value)}
-                placeholder="Visited facility, ANM advice noted..."
+                placeholder={ui(lang, "What did the hospital or ANM say?")}
               />
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -388,7 +387,7 @@ function ReferralsInner() {
                 onClick={() => handleConfirmAttendance("attended")}
                 className="btn-primary min-h-[48px] disabled:opacity-40"
               >
-                Mark Attended
+                {ui(lang, "Seen")}
               </button>
               <button
                 type="button"
@@ -396,21 +395,21 @@ function ReferralsInner() {
                 onClick={() => handleConfirmAttendance("closed")}
                 className="btn-secondary min-h-[48px] disabled:opacity-40"
               >
-                Close Referral
+                {ui(lang, "Close referral")}
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmAttendance("follow_up_required")}
                 className="btn-secondary min-h-[48px]"
               >
-                Follow-up Needed
+                {ui(lang, "Follow-up needed")}
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmAttendance("unable_to_contact")}
                 className="btn-secondary min-h-[48px]"
               >
-                Unable to Contact
+                {ui(lang, "Could not reach")}
               </button>
             </div>
           </div>

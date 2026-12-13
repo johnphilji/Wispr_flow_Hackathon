@@ -6,8 +6,6 @@
 import type { AppLang } from "../lang";
 import { langPick } from "../lang";
 import { nameFits } from "../nameMatch";
-import { isVillageMode } from "../villageMode";
-import { getOnlyDevice } from "../voice/providers";
 import type { AiAnswer } from "./answer";
 
 const CONSENT = "asha.ai.v1";
@@ -46,7 +44,7 @@ async function post(body: object, ms: number): Promise<{ ready?: boolean; answer
 
 /** Is there anything to offer: online, not in offline mode, and a key on the server. */
 export async function aiReady(): Promise<boolean> {
-  if (typeof navigator === "undefined" || !navigator.onLine || isVillageMode() || getOnlyDevice()) return false;
+  if (typeof navigator === "undefined" || !navigator.onLine) return false;
   return (await post({ check: true }, READY_MS))?.ready === true;
 }
 

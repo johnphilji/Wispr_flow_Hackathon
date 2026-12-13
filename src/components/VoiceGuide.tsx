@@ -20,8 +20,6 @@ import { detectIntent } from "@/lib/spokenIntent";
 import { tourCopy } from "@/lib/tourCopy";
 import { getWorker } from "@/lib/worker";
 import { safetyCopy, spokenReasons } from "@/lib/clinical/copy";
-import { setVillageMode } from "@/lib/villageMode";
-import { OnlineVoiceButton } from "./OnlineVoiceButton";
 import { getPendingFollowUps, listFollowUps } from "@/lib/followups";
 import { BRIEFING, WAKE, connectGuide, currentActions, openGuide } from "@/lib/guide/bus";
 import { buildBriefing } from "@/lib/briefing";
@@ -337,13 +335,6 @@ export function VoiceGuide() {
         say(line, "speaking", made ? close : listen); // the slip is on screen now
         return;
       }
-      case "offline":
-        if (!setVillageMode(e.on)) {
-          show({ say: t.off.store.writeFailed, pending: null });
-          say(t.off.store.writeFailed, "speaking");
-          return;
-        }
-        break;
       case "confirm_date":
         actions.saveBlocked?.confirm?.();
         // The screen updates first; then ask about saving (or the next open point).
@@ -518,9 +509,6 @@ export function VoiceGuide() {
           </p>
         )}
         {phase === "error" && error && <p className="text-[14px] text-[var(--red-dk)]">{t.finale.voice.err[error]}</p>}
-        {phase === "error" && error === "offline_voice_missing" && (
-          <OnlineVoiceButton label={t.finale.voice.useOnline} onDone={() => (newTurn(), listen())} />
-        )}
         <div className="flex flex-wrap gap-2">
           {(reply?.options ?? (pendingRef.current ? [] : g.examples)).map((o) => (
             <Chip key={o} onClick={() => void handle(o)}>

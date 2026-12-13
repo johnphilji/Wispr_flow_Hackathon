@@ -11,6 +11,8 @@
  * Wrapped in try/catch so SSR and private-browsing never crash.
  */
 
+import { hindiCopy } from "./hindiCopy";
+
 export type AppLang = "hi" | "en" | "mr" | "kn" | "hinglish";
 
 export interface LangOption {
@@ -46,7 +48,7 @@ export function langPick<T>(
 ): T {
   if (lang === "kn") return map.kn ?? map.en;
   if (lang === "hinglish") return map.hinglish ?? map.hi;
-  return map[lang] ?? map.hi;
+  return lang === "hi" ? hindiCopy(map.hi) : map[lang] ?? map.hi;
 }
 
 export function isValidLang(value: string | null): value is AppLang {

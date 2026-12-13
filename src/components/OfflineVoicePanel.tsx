@@ -19,7 +19,7 @@ import {
   removeModel,
   subscribeModels,
 } from "@/lib/voice/models";
-import { getOnlyDevice, installPack, setOnlyDevice, useProvider } from "@/lib/voice/providers";
+import { installPack, useProvider } from "@/lib/voice/providers";
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
 
@@ -29,10 +29,8 @@ export function OfflineVoicePanel() {
   const online = useOnlineStatus();
   const { mode, pack } = useProvider(lang);
   const [models, setModels] = useState(getModelState);
-  const [onlyDevice, setOnly] = useState(false);
 
   useEffect(() => {
-    setOnly(getOnlyDevice());
     const stop = subscribeModels(() => setModels(getModelState()));
     void refreshModels();
     return stop;
@@ -87,22 +85,6 @@ export function OfflineVoicePanel() {
           {s.err[error]}
         </p>
       )}
-
-      <label className="flex items-start gap-3 min-h-[44px] py-1 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={onlyDevice}
-          onChange={(e) => {
-            setOnlyDevice(e.target.checked);
-            setOnly(e.target.checked);
-          }}
-          className="mt-1 w-5 h-5 shrink-0 accent-[var(--accent)]"
-        />
-        <span className="text-[14px] text-ink min-w-0">
-          <strong className="block">{s.onlyDevice}</strong>
-          <span className="text-ink-soft">{s.onlyDeviceHelp}</span>
-        </span>
-      </label>
 
       {(Object.keys(installed) as AppLang[]).length > 0 && !busy && (
         <div className="flex flex-wrap gap-2">

@@ -11,6 +11,8 @@
 import React, { useState } from "react";
 import type { FieldKey, FieldMeta, Status } from "@/lib/types";
 import { Button, Icon, SegmentedControl } from "@/components/ui";
+import { useAppLang } from "@/lib/i18n";
+import { ui } from "@/lib/uiWords";
 
 interface FieldEditorProps {
   fieldKey: FieldKey;
@@ -29,6 +31,7 @@ export function FieldEditor({
   onSave,
   onCancel,
 }: FieldEditorProps) {
+  const [lang] = useAppLang();
   const initialStr =
     currentValue === undefined || currentValue === "not_recorded"
       ? ""
@@ -69,8 +72,8 @@ export function FieldEditor({
             type="text"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
-            placeholder="Mahila ka naam likhein"
-            aria-label="Edit woman's name"
+            placeholder={ui(lang, "Write the woman's name")}
+            aria-label={ui(lang, "Write the woman's name")}
             className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex gap-2">
@@ -93,7 +96,7 @@ export function FieldEditor({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label="Decrease"
+              aria-label={ui(lang, "Less")}
               onClick={() =>
                 fieldKey === "weight_kg"
                   ? stepNumber(-1, 1, 250)
@@ -118,7 +121,7 @@ export function FieldEditor({
 
             <button
               type="button"
-              aria-label="Increase"
+              aria-label={ui(lang, "More")}
               onClick={() =>
                 fieldKey === "weight_kg"
                   ? stepNumber(1, 1, 250)
@@ -150,7 +153,7 @@ export function FieldEditor({
               variant="secondary"
               onClick={() => onSave(undefined, "not_recorded")}
             >
-              Not recorded
+              {ui(lang, "Not recorded")}
             </Button>
           </div>
         </div>
@@ -193,8 +196,8 @@ export function FieldEditor({
             step="0.1"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
-            placeholder="Hemoglobin (e.g. 10.5)"
-            aria-label="Edit hemoglobin"
+            placeholder={`${ui(lang, "Haemoglobin")} (10.5)`}
+            aria-label={ui(lang, "Haemoglobin")}
             className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex flex-wrap gap-2">
@@ -214,7 +217,7 @@ export function FieldEditor({
               variant="secondary"
               onClick={() => onSave("not_recorded", "not_recorded")}
             >
-              Not recorded
+              {ui(lang, "Not recorded")}
             </Button>
           </div>
         </div>
@@ -242,7 +245,7 @@ export function FieldEditor({
                 variant="secondary"
                 onClick={() => onSave(undefined, "not_recorded")}
               >
-                Not recorded
+                {ui(lang, "Not recorded")}
               </Button>
             )}
           </div>
@@ -255,8 +258,8 @@ export function FieldEditor({
             type="text"
             value={textVal}
             onChange={(e) => setTextVal(e.target.value)}
-            placeholder="e.g. 120/80"
-            aria-label="Edit blood pressure"
+            placeholder="120/80"
+            aria-label={ui(lang, "Blood pressure")}
             className="w-full rounded-input border border-line bg-surface-raised px-4 py-3 min-h-[56px] text-body text-ink focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <div className="flex flex-wrap gap-2">
@@ -271,7 +274,7 @@ export function FieldEditor({
               variant="secondary"
               onClick={() => onSave(undefined, "not_recorded")}
             >
-              Not recorded
+              {ui(lang, "Not recorded")}
             </Button>
           </div>
         </div>

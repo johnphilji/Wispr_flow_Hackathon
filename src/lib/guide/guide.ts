@@ -44,7 +44,6 @@ export type Effect =
   | { kind: "back" }
   | { kind: "create_household"; name: string; village: string }
   | { kind: "save" | "refer" | "next" | "discard" | "confirm_date" | "repeat_page" | "pause" | "manual" }
-  | { kind: "offline"; on: boolean }
   | { kind: "correct"; text: string };
 
 export interface GuideReply {
@@ -272,12 +271,6 @@ function run(command: GuideCommand, ctx: GuideContext, utterance = ""): GuideRep
       return ctx.referSummary
         ? ask(`${ctx.referSummary} ${ctx.safety.makeSlip}?`, { kind: "confirm_refer" }, c)
         : run({ kind: "page", page: "referrals", query: "new=1" }, ctx);
-    case "offline":
-      return {
-        say: command.on ? `${ctx.safety.villageOn}. ${ctx.safety.villageHint}` : ctx.safety.villageIsOff,
-        pending: null,
-        effect: { kind: "offline", on: command.on },
-      };
     case "back":
       return { say: c.goingBack, pending: null, effect: { kind: "back" } };
     case "previous_visit":

@@ -98,12 +98,6 @@ const LINES = {
   noneFirst: T("Abhi koi ghar referral ki limit se upar nahi hai.", "No household is past a referral limit right now.", "सध्या कोणतेही घर रेफरल मर्यादेपुढे नाही.", "ಈಗ ಯಾವ ಮನೆಯೂ ರೆಫರಲ್ ಮಿತಿ ದಾಟಿಲ್ಲ."),
   notReferred: T("Referral abhi nahi bana", "No referral yet", "रेफरल अजून नाही", "ರೆಫರಲ್ ಇನ್ನೂ ಆಗಿಲ್ಲ"),
   notSeen: T("Referral bana, dikhaya ya nahi pata nahi", "Referred, not confirmed as seen", "रेफरल बनला, दाखवले की नाही माहीत नाही", "ರೆಫರ್ ಆಗಿದೆ, ನೋಡಿದ್ದು ಖಚಿತವಿಲ್ಲ"),
-  villageOn: T("Gaon offline mode chalu", "Village offline mode is on", "गाव ऑफलाइन मोड सुरू", "ಗ್ರಾಮ ಆಫ್‌ಲೈನ್ ಮೋಡ್ ಆನ್"),
-  villageOff: T("Gaon offline mode", "Village offline mode", "गाव ऑफलाइन मोड", "ಗ್ರಾಮ ಆಫ್‌ಲೈನ್ ಮೋಡ್"),
-  villageIsOff: T("Offline mode band hai", "Offline mode is off", "ऑफलाइन मोड बंद आहे", "ಆಫ್‌ಲೈನ್ ಮೋಡ್ ಆಫ್ ಆಗಿದೆ"),
-  villageHint: T("Aawaz aur record isi phone par rehte hain. Cloud sync ruka rehta hai.", "Voice and records stay on this phone. Cloud sync is paused.", "आवाज आणि नोंदी याच फोनवर राहतात. क्लाउड सिंक थांबलेले असते.", "ಧ್ವನಿ ಮತ್ತು ದಾಖಲೆಗಳು ಈ ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ. ಕ್ಲೌಡ್ ಸಿಂಕ್ ನಿಂತಿರುತ್ತದೆ."),
-  villageNoModel: T("Is bhasha ki offline aawaz abhi download nahi hai. Likhkar kaam chalega.", "Offline voice for this language is not downloaded yet. Typing works.", "या भाषेचा ऑफलाइन आवाज अजून डाउनलोड नाही. लिहून काम चालेल.", "ಈ ಭಾಷೆಯ ಆಫ್‌ಲೈನ್ ಧ್ವನಿ ಇನ್ನೂ ಡೌನ್‌ಲೋಡ್ ಆಗಿಲ್ಲ. ಟೈಪ್ ಮಾಡಬಹುದು."),
-  villageGet: T("Offline aawaz lein", "Get offline voice", "ऑफलाइन आवाज घ्या", "ಆಫ್‌ಲೈನ್ ಧ್ವನಿ ಪಡೆಯಿರಿ"),
   onlyHere: T("Sirf is phone par", "On this phone only", "फक्त या फोनवर", "ಈ ಫೋನ್‌ನಲ್ಲಿ ಮಾತ್ರ"),
   registerTitle: T("Garbhvati register", "Pregnancy register", "गर्भवती नोंदवही", "ಗರ್ಭಿಣಿ ನೋಂದಣಿ"),
   registerNote: T(
