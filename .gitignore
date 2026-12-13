@@ -26,6 +26,9 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+.claude/
+state/
+tsconfig.tsbuildinfo
 
 # ── Offline speech models (npm run speech:models) ───────
 public/models/
