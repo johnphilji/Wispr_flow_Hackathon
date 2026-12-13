@@ -13,6 +13,7 @@ import { getTranslations, useAppLang } from "@/lib/i18n";
 import { useOnlineStatus } from "@/lib/pwa";
 import { recordState } from "@/lib/sync/integrations";
 import { useSync } from "@/lib/sync/manager";
+import { ui, type UiWord } from "@/lib/uiWords";
 
 export function SyncStatusLine() {
   const [lang] = useAppLang();
@@ -59,6 +60,28 @@ export function RecordSyncBadge({ recordId }: { recordId: string }) {
     else if (where === "pending_cloud_sync") text = `${s.savedHere} · ${s.pendingCount(1)}`;
   }
   return <span className="badge badge-grey whitespace-normal">{text}</span>;
+}
+
+/** Right after saving: that it is safe, and where it is now. Changes by itself once the cloud has it. */
+export function savedWord(status: string | null | undefined, cloud: { user: boolean; online: boolean; trouble: boolean }): UiWord {
+  if (status === "local_only") return "Saved on this phone. This is demo data, so it does not go to the cloud.";
+  if (status === "synced") return "Saved on this phone and in the cloud.";
+  if (!cloud.user) return "Saved on this phone. Log in to save it in the cloud too.";
+  if (!cloud.online) return "Saved on this phone. It will go to the cloud by itself when the internet is back.";
+  if (cloud.trouble || status === "failed" || status === "conflict") return "Saved on this phone, but not in the cloud yet. Open Backup to see why.";
+  return "Saved on this phone. Sending to the cloud…";
+}
+
+export function SavedMessage({ recordId }: { recordId: string }) {
+  const [lang] = useAppLang();
+  const online = useOnlineStatus();
+  const sync = useSync();
+  const trouble = !sync.running && (sync.lastOutcome === "server" || sync.lastOutcome === "auth");
+  return (
+    <p role="status" className="text-[15px] font-medium text-ink">
+      {ui(lang, savedWord(syncStatusOf("visit", recordId), { user: sync.configured && sync.user !== null, online, trouble }))}
+    </p>
+  );
 }
 
 /** Shown on every screen, because these will not solve themselves. */

@@ -21,7 +21,7 @@ import {
   Icon,
   SegmentedControl,
 } from "@/components/ui";
-import { RecordSyncBadge } from "@/components/SyncStatus";
+import { RecordSyncBadge, SavedMessage } from "@/components/SyncStatus";
 import { useLocalData } from "@/lib/localData";
 import { handsFreeCopy } from "@/lib/tourCopy";
 import { currentWorklist } from "@/lib/worklist";
@@ -176,7 +176,7 @@ function RegisterDetailInner() {
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-h2 font-bold text-ink">{t.registers.savedTitle}</h2>
-                  <RecordSyncBadge recordId={record.id} />
+                  {justSaved ? <SavedMessage recordId={record.id} /> : <RecordSyncBadge recordId={record.id} />}
                 </div>
               </div>
               {record.household_id && (

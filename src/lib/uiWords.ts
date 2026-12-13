@@ -95,6 +95,14 @@ const W = {
   "Add next follow-up (speak or type)": ["Agla follow-up jodein (bolein ya likhein)", "पुढील काम जोडा (बोला किंवा लिहा)", "ಮುಂದಿನ ಫಾಲೋ-ಅಪ್ ಸೇರಿಸಿ (ಮಾತನಾಡಿ ಅಥವಾ ಬರೆಯಿರಿ)"],
   "e.g. Check Hb next week": ["Jaise: Agle hafte Hb check karwana hai", "उदा. पुढच्या आठवड्यात Hb तपासा", "ಉದಾ. ಮುಂದಿನ ವಾರ Hb ಪರೀಕ್ಷಿಸಿ"],
   "Add follow-up": ["Follow-up jodein", "काम जोडा", "ಫಾಲೋ-ಅಪ್ ಸೇರಿಸಿ"],
+  "Visits today": ["Aaj ki visit", "आजच्या भेटी", "ಇಂದಿನ ಭೇಟಿಗಳು"],
+  // After saving a visit
+  "Saved on this phone and in the cloud.": ["Is phone par aur cloud mein save ho gaya.", "या फोनवर आणि क्लाउडमध्ये जतन झाले.", "ಈ ಫೋನ್ ಮತ್ತು ಕ್ಲೌಡ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ."],
+  "Saved on this phone. Sending to the cloud…": ["Is phone par save ho gaya. Cloud mein bhej rahe hain…", "या फोनवर जतन झाले. क्लाउडमध्ये पाठवत आहे…", "ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಕ್ಲೌಡ್‌ಗೆ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…"],
+  "Saved on this phone. It will go to the cloud by itself when the internet is back.": ["Is phone par save ho gaya. Internet aate hi apne aap cloud mein jayega.", "या फोनवर जतन झाले. इंटरनेट आल्यावर आपोआप क्लाउडमध्ये जाईल.", "ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಇಂಟರ್ನೆಟ್ ಬಂದಾಗ ತಾನಾಗಿಯೇ ಕ್ಲೌಡ್‌ಗೆ ಹೋಗುತ್ತದೆ."],
+  "Saved on this phone. Log in to save it in the cloud too.": ["Is phone par save ho gaya. Cloud mein bhi rakhne ke liye log in karein.", "या फोनवर जतन झाले. क्लाउडमध्येही ठेवण्यासाठी लॉग इन करा.", "ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಕ್ಲೌಡ್‌ನಲ್ಲೂ ಉಳಿಸಲು ಲಾಗಿನ್ ಮಾಡಿ."],
+  "Saved on this phone. This is demo data, so it does not go to the cloud.": ["Is phone par save ho gaya. Yeh demo data hai, isliye cloud mein nahi jata.", "या फोनवर जतन झाले. हा डेमो डेटा आहे, म्हणून क्लाउडमध्ये जात नाही.", "ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಇದು ಡೆಮೊ ಡೇಟಾ, ಆದ್ದರಿಂದ ಕ್ಲೌಡ್‌ಗೆ ಹೋಗುವುದಿಲ್ಲ."],
+  "Saved on this phone, but not in the cloud yet. Open Backup to see why.": ["Is phone par save ho gaya, par cloud mein abhi nahi. Kaaran ke liye backup kholein.", "या फोनवर जतन झाले, पण क्लाउडमध्ये अजून नाही. कारणासाठी बॅकअप उघडा.", "ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ, ಆದರೆ ಕ್ಲೌಡ್‌ನಲ್ಲಿ ಇನ್ನೂ ಇಲ್ಲ. ಕಾರಣಕ್ಕೆ ಬ್ಯಾಕಪ್ ತೆರೆಯಿರಿ."],
   // Titles of the demo tasks
   "Pregnancy check-up & BP": ["Garbhavastha ki jaanch aur BP", "गरोदरपणाची तपासणी आणि बीपी", "ಗರ್ಭಿಣಿ ತಪಾಸಣೆ ಮತ್ತು ಬಿಪಿ"],
   "Deliver iron tablets": ["Iron ki goli dena", "लोहाच्या गोळ्या देणे", "ಕಬ್ಬಿಣದ ಮಾತ್ರೆ ಕೊಡುವುದು"],

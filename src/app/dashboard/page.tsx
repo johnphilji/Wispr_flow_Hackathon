@@ -25,6 +25,8 @@ import { type DueItem } from "@/lib/dueList";
 import { currentWorklist } from "@/lib/worklist";
 import { sosCopy } from "@/lib/sosCopy";
 import { GuidedTour } from "@/components/GuidedTour";
+import { listHouseholds } from "@/lib/households";
+import { ui as word } from "@/lib/uiWords";
 import { WakeSwitch } from "@/components/WakeWord";
 import { PriorityStrip } from "@/components/PriorityStrip";
 import { bucketBadge, dueReason } from "@/lib/dueLabels";
@@ -73,6 +75,7 @@ export default function DashboardPage() {
   const ui = t.ops.ui;
   const [records, setRecords] = useState<VisitRecord[]>([]);
   const [followUps, setFollowUps] = useState<FollowUpAction[]>([]);
+  const [homes, setHomes] = useState(0);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
   const [today, setToday] = useState("");
@@ -81,6 +84,7 @@ export default function DashboardPage() {
     seedDemoDataIfNeeded();
     setRecords(listRecords());
     setFollowUps(listFollowUps());
+    setHomes(listHouseholds().length);
     setLastBackupAt(getLastBackupAt());
   }
 
@@ -126,6 +130,19 @@ export default function DashboardPage() {
             </div>
             <WakeSwitch />
           </div>
+        </div>
+        {/* Counted from the saved records each time one changes, here or on her other phone */}
+        <div className="grid grid-cols-3 gap-2.5" role="group" aria-label={ui.todayLabel}>
+          {([
+            [word(lang, "Visits today"), records.filter((r) => today && visitDateOf(r) === today).length, "/registers"],
+            [t.nav.households, homes, "/households"],
+            [word(lang, "Pending"), followUps.filter((f) => f.status === "pending").length, "/due"],
+          ] as const).map(([label, count, href]) => (
+            <Link key={href} href={href} className="card p-3.5 min-w-0" style={{ textDecoration: "none" }}>
+              <span className="block font-display text-[26px] font-bold leading-none text-ink tabular">{count}</span>
+              <span className="block mt-1.5 text-[13px] leading-tight text-ink-soft break-words">{label}</span>
+            </Link>
+          ))}
         </div>
         <PriorityStrip items={dueItems} />
         <Link href="/sos" data-tour="/sos" className="card p-4 flex items-center gap-3 min-h-[60px] min-w-0">

@@ -151,6 +151,21 @@ function titledName(norm: string): { start: number; end: number } | null {
   // The worker saying who she is
   return /(?:^|\s)(?:main|mai|i\s+am|asha|मैं|आशा|मी)\s+$/.test(norm.slice(0, start)) ? null : { start, end };
 }
+/** Plain English: "I visited Meera Joshi", "her name is Meera", "went to Meera's house". */
+const ENGLISH_NAME = /(?:^|[\s,.])(?:(?:visited|met|name\s+is)\s+([a-z]{3,})(?:\s+([a-z]{3,}))?|([a-z]{3,})['’]s\s+(?:house|home))(?![a-z'’])/g;
+const NOT_A_NAME = /^(?:the|her|his|him|she|them|their|this|that|these|those|one|two|three|four|five|six|seven|eight|nine|ten|some|many|all|every|each|any|another|new|our|your|and|with|for|not|today|yesterday|tomorrow|again|house|houses|home|homes|household|households|family|families|village|patient|patients|woman|women|lady|mother|mothers|baby|child|children|pregnant|people|anganwadi|hospital|clinic|doctor|nurse|anm|asha|neighbou?r|sister|beneficiary|at|who|missing|still)$/;
+function englishName(norm: string, orig: string): { start: number; end: number } | null {
+  for (const m of Array.from(norm.matchAll(ENGLISH_NAME))) {
+    const first = m[1] ?? m[3];
+    if (NOT_A_NAME.test(first) || NAME_STOPWORDS.has(first)) continue;
+    const start = m.index! + m[0].indexOf(first, m[1] ? m[0].search(/(?:visited|met|is)\s/) + 2 : 0);
+    const end = start + first.length;
+    // A second word only when it was written as a name too: "Meera Joshi", not "Meera today".
+    const surname = m[2] && !NOT_A_NAME.test(m[2]) ? /^\s+[A-Z][a-z]{2,}/.exec(orig.slice(end)) : null;
+    return { start, end: end + (surname ? surname[0].length : 0) };
+  }
+  return null;
+}
 const titleCase = (name: string) => name.split(/\s+/).map(capitaliseRomanName).join(" ");
 
 /** Every blood pressure said, written "148/96"; a single number stays "400" and is asked about. */
@@ -298,7 +313,7 @@ export function extractDraft(
     }
     if (values.woman_name) break;
   }
-  const titled = values.woman_name ? null : titledName(norm);
+  const titled = values.woman_name ? null : titledName(norm) ?? englishName(norm, orig);
   if (titled) {
     const phrase = orig.slice(titled.start, titled.end);
     values.woman_name = titleCase(phrase);
@@ -544,7 +559,7 @@ export function findMentions(text: string, lang: AppLang = "hi"): Mention[] {
     }
   }
 
-  const titled = mentions.length === 0 ? titledName(norm) : null;
+  const titled = mentions.length === 0 ? titledName(norm) ?? englishName(norm, orig) : null;
   if (titled) {
     const phrase = orig.slice(titled.start, titled.end);
     mentions.push({ field: "woman_name", kind: "typed", value: titleCase(phrase), ...titled, phrase });
