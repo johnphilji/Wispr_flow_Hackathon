@@ -15,6 +15,7 @@ import { OFFLINE_COPY, type OfflineCopy } from "./offlineCopy";
 import enINLocale from "./locales/en-IN.json";
 import hiINLocale from "./locales/hi-IN.json";
 import mrINLocale from "./locales/mr-IN.json";
+import { kannadaCopy } from "./kannadaCopy";
 import knINLocale from "./locales/kn-IN.json";
 import hinglishLocale from "./locales/hinglish.json";
 
@@ -690,7 +691,7 @@ const TRANSLATIONS_BASE = {
       continueBtn: "Aage badhein",
       demoSheetTitle: "Demo narrations (simulated)",
       demoSheetBanner: "Demo narrations (simulated) – asli aawaz nahi",
-      progressLabel: (a, t) => `${a} of ${t} pata chal gaya`,
+      progressLabel: (a, t) => `${t} mein se ${a} pata chal gaya`,
       tapToViewFields: "Nikali gayi jaankari dekhne ke liye dabao",
       backToEditNarration: "← Wapas / Baat badlein",
       extractedSheetTitle: "Abhi tak mili jaankari",
@@ -1852,6 +1853,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
 };
 
 export function getTranslations(lang: AppLang): Translations {
+  if (lang === "kn") return kannadaCopy(TRANSLATIONS.kn);
   return lang === "hi" ? hindiCopy(TRANSLATIONS.hi) : TRANSLATIONS[lang] ?? TRANSLATIONS.hinglish;
 }
 

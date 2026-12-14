@@ -10,6 +10,7 @@ import { ReferralSlip, SlipActions } from "@/components/ReferralSlip";
 import { safetyCopy } from "@/lib/clinical/copy";
 import { getHousehold } from "@/lib/households";
 import { useAppLang } from "@/lib/i18n";
+import { ui } from "@/lib/uiWords";
 import { useLocalData } from "@/lib/localData";
 import { listReferrals } from "@/lib/referrals";
 import type { HouseholdProfile, ReferralRecord } from "@/lib/types";
@@ -31,7 +32,7 @@ function SlipInner() {
         {found && !found.referral && (
           <div className="card p-6 space-y-3 text-center">
             <p className="text-[15px] text-ink">{c.notFound}</p>
-            <Link href="/referrals" className="btn-secondary" style={{ textDecoration: "none" }}>Referrals</Link>
+            <Link href="/referrals" className="btn-secondary" style={{ textDecoration: "none" }}>{ui(lang, "Referrals")}</Link>
           </div>
         )}
         {found?.referral && (

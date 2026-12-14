@@ -95,6 +95,10 @@ const W = {
   "Add next follow-up (speak or type)": ["Agla follow-up jodein (bolein ya likhein)", "पुढील काम जोडा (बोला किंवा लिहा)", "ಮುಂದಿನ ಫಾಲೋ-ಅಪ್ ಸೇರಿಸಿ (ಮಾತನಾಡಿ ಅಥವಾ ಬರೆಯಿರಿ)"],
   "e.g. Check Hb next week": ["Jaise: Agle hafte Hb check karwana hai", "उदा. पुढच्या आठवड्यात Hb तपासा", "ಉದಾ. ಮುಂದಿನ ವಾರ Hb ಪರೀಕ್ಷಿಸಿ"],
   "Add follow-up": ["Follow-up jodein", "काम जोडा", "ಫಾಲೋ-ಅಪ್ ಸೇರಿಸಿ"],
+  "Referral saved.": ["Referral save ho gaya.", "रेफरल जतन झाले.", "ರೆಫರಲ್ ಉಳಿಸಲಾಗಿದೆ."],
+  "Status updated.": ["Status badal gaya.", "स्थिती बदलली.", "ಸ್ಥಿತಿ ಬದಲಾಗಿದೆ."],
+  "Not saved. Please try again.": ["Save nahi hua. Phir koshish karein.", "जतन झाले नाही. पुन्हा प्रयत्न करा.", "ಉಳಿಸಲಾಗಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."],
+  "First tick the box above: you checked that they were seen.": ["Pehle upar ke box par tick karein: aapne pata kiya ki unhe dekha gaya.", "आधी वरच्या चौकटीत खूण करा: त्यांना तपासले गेले हे तुम्ही विचारले.", "ಮೊದಲು ಮೇಲಿನ ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ ಗುರುತು ಹಾಕಿ: ಅವರನ್ನು ನೋಡಲಾಗಿದೆ ಎಂದು ನೀವು ಕೇಳಿದ್ದೀರಿ."],
   "Visits today": ["Aaj ki visit", "आजच्या भेटी", "ಇಂದಿನ ಭೇಟಿಗಳು"],
   // After saving a visit
   "Saved on this phone and in the cloud.": ["Is phone par aur cloud mein save ho gaya.", "या फोनवर आणि क्लाउडमध्ये जतन झाले.", "ಈ ಫೋನ್ ಮತ್ತು ಕ್ಲೌಡ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ."],

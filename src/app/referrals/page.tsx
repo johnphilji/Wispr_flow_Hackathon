@@ -18,6 +18,7 @@ import { formatDisplayDate, todayISO } from "@/lib/dates";
 import { seedDemoDataIfNeeded } from "@/lib/demo-seed";
 import { listHouseholds } from "@/lib/households";
 import { listMembers } from "@/lib/members";
+import { companionSaved } from "@/lib/db/localStore";
 import { useLocalData } from "@/lib/localData";
 import { getProgrammeDef, PROGRAMMES, SENSITIVE_MODULES } from "@/lib/programmes";
 import { createReferral, displayReferralReason, listReferrals, updateReferralStatus } from "@/lib/referrals";
@@ -62,6 +63,8 @@ function ReferralsInner() {
   const [confirmTarget, setConfirmTarget] = useState<ReferralRecord | null>(null);
   const [outcomeNotes, setOutcomeNotes] = useState("");
   const [attendanceConfirmed, setAttendanceConfirmed] = useState(false);
+  const [tickFirst, setTickFirst] = useState(false);
+  const [notice, setNotice] = useState<"saved" | "updated" | "failed" | null>(null);
 
   function refresh() {
     seedDemoDataIfNeeded();
@@ -89,10 +92,24 @@ function ReferralsInner() {
     return true;
   });
 
+  /** Says so only once the phone has really kept it. */
+  async function keep(write: () => unknown, done: "saved" | "updated") {
+    try {
+      write();
+      await companionSaved();
+      setNotice(done);
+    } catch {
+      setNotice("failed");
+    }
+    setFilter("all"); // never hide what was just saved
+    refresh();
+    window.scrollTo({ top: 0 });
+  }
+
   function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!householdId || !personName.trim() || !reason.trim()) return;
-    createReferral({
+    const write = () => createReferral({
       household_id: householdId,
       member_id: memberId || undefined,
       person_name: personName,
@@ -111,21 +128,20 @@ function ReferralsInner() {
     setFollowUpDate("");
     setTransport(false);
     setEscort(false);
+    setIsPrivate(false);
     setCreateOpen(false);
-    refresh();
+    void keep(write, "saved");
   }
 
   function handleConfirmAttendance(nextStatus: ReferralStatus) {
     if (!confirmTarget) return;
-    if ((nextStatus === "attended" || nextStatus === "closed") && !attendanceConfirmed) return;
-    updateReferralStatus(confirmTarget.id, nextStatus, {
-      attendance_confirmed: attendanceConfirmed,
-      outcome_notes: outcomeNotes.trim() || undefined,
-    });
+    if ((nextStatus === "attended" || nextStatus === "closed") && !attendanceConfirmed) return setTickFirst(true);
+    const id = confirmTarget.id;
+    const patch = { attendance_confirmed: attendanceConfirmed, outcome_notes: outcomeNotes.trim() || undefined };
     setConfirmTarget(null);
     setOutcomeNotes("");
     setAttendanceConfirmed(false);
-    refresh();
+    void keep(() => updateReferralStatus(id, nextStatus, patch), "updated");
   }
 
   return (
@@ -161,6 +177,12 @@ function ReferralsInner() {
             </button>
           </div>
         </div>
+
+        {notice && (
+          <p role={notice === "failed" ? "alert" : "status"} className={`card p-4 text-[15px] font-semibold ${notice === "failed" ? "text-[var(--red-dk)]" : "text-ink"}`}>
+            {ui(lang, notice === "saved" ? "Referral saved." : notice === "updated" ? "Status updated." : "Not saved. Please try again.")}
+          </p>
+        )}
 
         <div className="seg" role="group" aria-label={ui(lang, "Referrals")}>
           {(["all", "open", "attended", "closed"] as const).map((f) => (
@@ -219,6 +241,8 @@ function ReferralsInner() {
                     type="button"
                     onClick={() => {
                       setConfirmTarget(r);
+                      setTickFirst(false);
+                      setNotice(null);
                       setAttendanceConfirmed(Boolean(r.attendance_confirmed));
                       setOutcomeNotes(r.outcome_notes ?? "");
                     }}
@@ -365,7 +389,10 @@ function ReferralsInner() {
               <input
                 type="checkbox"
                 checked={attendanceConfirmed}
-                onChange={(e) => setAttendanceConfirmed(e.target.checked)}
+                onChange={(e) => {
+                  setAttendanceConfirmed(e.target.checked);
+                  setTickFirst(false);
+                }}
                 className="w-5 h-5 mt-0.5"
               />
               <span>{ui(lang, "I checked with the person or the ANM: they were seen.")}</span>
@@ -380,20 +407,23 @@ function ReferralsInner() {
                 placeholder={ui(lang, "What did the hospital or ANM say?")}
               />
             </label>
+            {tickFirst && (
+              <p role="alert" className="text-[14px] font-semibold text-[var(--red-dk)]">
+                {ui(lang, "First tick the box above: you checked that they were seen.")}
+              </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
-                disabled={!attendanceConfirmed}
                 onClick={() => handleConfirmAttendance("attended")}
-                className="btn-primary min-h-[48px] disabled:opacity-40"
+                className="btn-primary min-h-[48px]"
               >
                 {ui(lang, "Seen")}
               </button>
               <button
                 type="button"
-                disabled={!attendanceConfirmed}
                 onClick={() => handleConfirmAttendance("closed")}
-                className="btn-secondary min-h-[48px] disabled:opacity-40"
+                className="btn-secondary min-h-[48px]"
               >
                 {ui(lang, "Close referral")}
               </button>
@@ -421,7 +451,7 @@ function ReferralsInner() {
 
 export default function ReferralsPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-ink-soft">Loading referrals…</div>}>
+    <Suspense fallback={null}>
       <ReferralsInner />
     </Suspense>
   );

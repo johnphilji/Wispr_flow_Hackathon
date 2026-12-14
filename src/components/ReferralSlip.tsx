@@ -8,6 +8,7 @@ import { levelLabel, readingLabel, reasonText, safetyCopy, sourceLine } from "@/
 import { topLevel } from "@/lib/clinical/referralRules";
 import { slipText, slipTime } from "@/lib/clinical/slip";
 import { useAppLang } from "@/lib/i18n";
+import { titleIn } from "@/lib/uiWords";
 import type { HouseholdProfile, ReferralRecord } from "@/lib/types";
 
 export function ReferralSlip({ referral: r, household: h }: { referral: ReferralRecord; household: HouseholdProfile | null }) {
@@ -54,7 +55,7 @@ export function ReferralSlip({ referral: r, household: h }: { referral: Referral
             ))}
           </ul>
         ) : (
-          <p className="text-[15px] text-ink">{r.reason}</p>
+          <p className="text-[15px] text-ink">{titleIn(lang, r.reason)}</p>
         )}
       </section>
 
